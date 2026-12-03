@@ -1,0 +1,14 @@
+{
+  "name": "johnny-docs-site",
+  "private": true,
+  "type": "module",
+  "description": "The Node steps of johnny.web.ap.it: pictures and icons (media.mjs), the social cards (og.mjs). The pages are built by build.php.",
+  "scripts": {
+    "media": "node media.mjs",
+    "og": "node og.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.50.0",
+    "sharp": "^0.34.0"
+  }
+}

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Connect your apps to Johnny — Johnny</title>
+<meta name="description" content="Use Johnny from Laravel’s s3 disk, the AWS CLI, rclone, Python (boto3) and Node.js: the endpoint, region johnny and path-style addressing.">
+<link rel="canonical" href="https://johnny.web.ap.it/docs/connect/">
+<meta name="author" content="Andrea Pollastri">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0d11" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Johnny">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Point your app at it">
+<meta property="og:description" content="Use Johnny from Laravel’s s3 disk, the AWS CLI, rclone, Python (boto3) and Node.js: the endpoint, region johnny and path-style addressing.">
+<meta property="og:url" content="https://johnny.web.ap.it/docs/connect/">
+<meta property="og:image" content="https://johnny.web.ap.it/og/connect.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Point your app at it — Johnny, your own S3 on one server">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Point your app at it">
+<meta name="twitter:description" content="Use Johnny from Laravel’s s3 disk, the AWS CLI, rclone, Python (boto3) and Node.js: the endpoint, region johnny and path-style addressing.">
+<meta name="twitter:image" content="https://johnny.web.ap.it/og/connect.png">
+<meta name="twitter:image:alt" content="Point your app at it — Johnny, your own S3 on one server">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="sitemap" type="application/xml" href="/sitemap.xml">
+<link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css?v=02e40600e2">
+<script>(function(){try{var t=localStorage.getItem('johnny-theme');}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');})();</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"Point your app at it","description":"Use Johnny from Laravel’s s3 disk, the AWS CLI, rclone, Python (boto3) and Node.js: the endpoint, region johnny and path-style addressing.","url":"https://johnny.web.ap.it/docs/connect/","image":"https://johnny.web.ap.it/og/connect.png","inLanguage":"en","dateModified":"2026-12-03","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"Connect your apps","item":"https://johnny.web.ap.it/docs/connect/"}]}]}</script></head>
+<body class="layout-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.0.2</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="/docs/" aria-current="page">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/">What’s new</a>    </nav>
+    <div class="header-actions">
+      <button type="button" class="search-btn" data-search aria-label="Search the docs"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="label">Search the docs…</span><kbd data-kbd>Ctrl K</kbd></button>
+      <a class="icon-btn" href="https://github.com/andreapollastri/johnny" aria-label="Johnny on GitHub"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg></a>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch between light and dark"><svg class="theme-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="theme-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button type="button" class="icon-btn menu-btn" data-menu aria-label="Menu" aria-expanded="false"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="docs">
+  <nav class="docs-nav" aria-label="Documentation">
+          <h5>Start</h5>
+      <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/quickstart/">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul>
+          <h5>The panel</h5>
+      <ul><li><a href="/docs/panel/">A tour of the panel</a></li><li><a href="/docs/buckets/">Buckets and files</a></li><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers and syncs</a></li><li><a href="/docs/account/">Sign-in and 2FA</a></li></ul>
+          <h5>Use it</h5>
+      <ul><li><a href="/docs/connect/" aria-current="page">Connect your apps</a></li><li><a href="/docs/api/">The API</a></li><li><a href="/docs/cli/">The CLI</a></li></ul>
+          <h5>Run it</h5>
+      <ul><li><a href="/docs/backups/">Backups</a></li><li><a href="/docs/updates/">Updates</a></li><li><a href="/docs/email/">Email</a></li><li><a href="/docs/security/">Security</a></li></ul>
+          <h5>Deep dive</h5>
+      <ul><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/local-demo/">Local demo</a></li></ul>
+      </nav>
+  <main id="main" class="docs-main">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Use it</span></nav>
+    <header class="docs-head">
+      <h1>Point your app at it</h1>
+      <p class="lead">Johnny is S3: any client works with three settings — the <strong>endpoint</strong> (your S3 hostname over HTTPS), the <strong>region</strong> <code>johnny</code>, and <strong>path-style</strong> addressing — and an access key. The panel’s <em>Connect</em> tab, and every new key, give you these lines ready to paste.</p>    </header>
+    <article class="prose">
+<div class="table-wrap"><table><thead><tr><th>Setting</th><th>Value</th></tr></thead><tbody><tr><td>Endpoint</td><td><code>https://s3.example.com</code> — the hostname you gave the installer</td></tr><tr><td>Region</td><td><code>johnny</code></td></tr><tr><td>Addressing</td><td>Path-style: <code>https://s3.example.com/&lt;bucket&gt;/&lt;key&gt;</code></td></tr><tr><td>Credentials</td><td>An <a href="/docs/access-keys/">access key</a> — its ID starts with <code>GK</code> — and its secret</td></tr></tbody></table></div>
+<h2 id="laravel">Laravel<a class="anchor" href="#laravel" aria-label="Link to this section">#</a></h2>
+<p>Laravel’s <code>s3</code> disk works as it is. Install the Flysystem adapter:</p>
+<div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">composer</span> require league/flysystem-aws-s3-v3 <span class="s">&quot;^3.0&quot;</span> <span class="f">--with-all-dependencies</span></code></pre></div><p>and set the disk in <code>.env</code>:</p>
+<div class="code"><div class="code-bar"><span>.env</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">FILESYSTEM_DISK</span>=s3
+<span class="k">AWS_ACCESS_KEY_ID</span>=GK31c9d2a7e5b84f60a1d7c3e9
+<span class="k">AWS_SECRET_ACCESS_KEY</span>=…
+<span class="k">AWS_DEFAULT_REGION</span>=johnny
+<span class="k">AWS_BUCKET</span>=media-library
+<span class="k">AWS_ENDPOINT</span>=https://s3.example.com
+<span class="k">AWS_USE_PATH_STYLE_ENDPOINT</span>=true</code></pre></div><p>Then use <code>Storage</code> as with any S3 bucket — including temporary URLs, which are presigned URLs:</p>
+<div class="code"><div class="code-bar"><span>PHP</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="f">use</span> Illuminate\Support\Facades\Storage;
+
+Storage::put(&#039;avatars/&#039;.$user-&gt;id.&#039;.jpg&#039;, $contents);
+$url = Storage::temporaryUrl(&#039;invoices/2026/0042.pdf&#039;, now()-&gt;addMinutes(30));</code></pre></div><div class="callout tip"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z"/></svg><div><p>For a bucket per tenant, the <a href="/docs/api/#provisioning">provisioning API</a> returns these values as an <code>env</code> map, ready to store with the tenant.</p></div></div>
+<h2 id="aws-cli">AWS CLI<a class="anchor" href="#aws-cli" aria-label="Link to this section">#</a></h2>
+<div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code>export AWS_ACCESS_KEY_ID=GK31c9d2a7e5b84f60a1d7c3e9
+export AWS_SECRET_ACCESS_KEY=…
+export AWS_DEFAULT_REGION=johnny
+export AWS_ENDPOINT_URL=https://s3.example.com
+<span class="k">aws</span> s3 ls s3://media-library
+<span class="k">aws</span> s3 cp ./report.pdf s3://media-library/reports/report.pdf</code></pre></div><p>Recent versions of the AWS CLI read <code>AWS_ENDPOINT_URL</code>; with an older one, add <code>--endpoint-url https://s3.example.com</code> to each command.</p>
+<h2 id="rclone">rclone<a class="anchor" href="#rclone" aria-label="Link to this section">#</a></h2>
+<div class="code"><div class="code-bar"><span>~/.config/rclone/rclone.conf</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">[johnny]</span>
+<span class="k">type</span> = s3
+<span class="k">provider</span> = Other
+<span class="k">access_key_id</span> = GK31c9d2a7e5b84f60a1d7c3e9
+<span class="k">secret_access_key</span> = …
+<span class="k">endpoint</span> = https://s3.example.com
+<span class="k">region</span> = johnny
+<span class="k">force_path_style</span> = true</code></pre></div><div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">rclone</span> ls johnny:media-library
+<span class="k">rclone</span> sync ./site johnny:website-assets <span class="f">--progress</span></code></pre></div>
+<h2 id="python">Python<a class="anchor" href="#python" aria-label="Link to this section">#</a></h2>
+<div class="code"><div class="code-bar"><span>Python</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="f">import</span> boto3
+
+s3 = boto3.client(
+    <span class="s">&quot;s3&quot;</span>,
+    endpoint_url=<span class="s">&quot;https://s3.example.com&quot;</span>,
+    region_name=<span class="s">&quot;johnny&quot;</span>,
+    aws_access_key_id=<span class="s">&quot;GK31c9d2a7e5b84f60a1d7c3e9&quot;</span>,
+    aws_secret_access_key=<span class="s">&quot;…&quot;</span>,
+)
+s3.upload_file(<span class="s">&quot;report.pdf&quot;</span>, <span class="s">&quot;media-library&quot;</span>, <span class="s">&quot;reports/report.pdf&quot;</span>)</code></pre></div>
+<h2 id="node">Node.js<a class="anchor" href="#node" aria-label="Link to this section">#</a></h2>
+<div class="code"><div class="code-bar"><span>JavaScript</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="f">import</span> { S3Client, PutObjectCommand } <span class="f">from</span> <span class="s">&quot;@aws-sdk/client-s3&quot;</span>;
+
+<span class="f">const</span> s3 = <span class="f">new</span> S3Client({
+  endpoint: &quot;https:<span class="c">//s3.example.com&quot;,</span>
+  region: <span class="s">&quot;johnny&quot;</span>,
+  forcePathStyle: <span class="f">true</span>,
+  credentials: { accessKeyId: <span class="s">&quot;GK31c9d2a7e5b84f60a1d7c3e9&quot;</span>, secretAccessKey: <span class="s">&quot;…&quot;</span> },
+});
+<span class="f">await</span> s3.send(<span class="f">new</span> PutObjectCommand({ Bucket: <span class="s">&quot;media-library&quot;</span>, Key: <span class="s">&quot;hello.txt&quot;</span>, Body: <span class="s">&quot;hello&quot;</span> }));</code></pre></div>
+<h2 id="browser-uploads">Uploads straight from the browser<a class="anchor" href="#browser-uploads" aria-label="Link to this section">#</a></h2>
+<p>To let a web page upload to a bucket without going through your server, sign a <code>PUT</code> URL on the server (<code>Storage::temporaryUploadUrl()</code> in Laravel, <code>getSignedUrl</code> with a <code>PutObjectCommand</code> in Node), then allow the page’s origin and <code>PUT</code> in the bucket’s <a href="/docs/buckets/#cors">CORS rule</a>.</p>
+<h2 id="troubleshooting">When it does not connect<a class="anchor" href="#troubleshooting" aria-label="Link to this section">#</a></h2>
+<ul>
+  <li><strong>The bucket name ends up in the hostname</strong> (<code>media-library.s3.example.com</code>): path-style is off. Turn it on.</li>
+  <li><strong><code>AccessDenied</code></strong>: the key has no scope on that bucket, or not the one the request needs — reading with a write-only key, changing CORS without full control. See <a href="/docs/access-keys/#scopes">scopes</a>.</li>
+  <li><strong>A signature error</strong>: the region is not <code>johnny</code>, or the secret is wrong.</li>
+  <li><strong>A 404 page in the browser</strong> at <code>https://s3.example.com</code>: that is expected — requests without credentials get a friendly page instead of S3’s XML.</li>
+</ul>
+    </article>
+    <nav class="pager" aria-label="Next and previous">
+      <a class="prev" href="/docs/account/"><small>← Previous</small>Sign-in and 2FA</a>      <a class="next" href="/docs/api/"><small>Next →</small>The API</a>    </nav>
+  </main>
+  <aside class="toc" aria-label="On this page">
+          <h5>On this page</h5>
+      <ul><li class=""><a href="#laravel">Laravel</a></li><li class=""><a href="#aws-cli">AWS CLI</a></li><li class=""><a href="#rclone">rclone</a></li><li class=""><a href="#python">Python</a></li><li class=""><a href="#node">Node.js</a></li><li class=""><a href="#browser-uploads">Uploads straight from the browser</a></li><li class=""><a href="#troubleshooting">When it does not connect</a></li></ul>
+        <a class="edit" href="https://github.com/andreapollastri/johnny/edit/main/tools/docs-site/pages/connect.php"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit this page</a>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span></a>
+        <p>Your own S3, on one server.<br>Open source, MIT. Made in Milan by <a href="https://web.ap.it">Andrea Pollastri</a>.</p>
+      </div>
+      <div><h4>Start</h4><ul><li><a href="/docs/quickstart/">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul></div>
+      <div><h4>Docs</h4><ul><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers</a></li><li><a href="/docs/api/">API</a></li><li><a href="/docs/updates/">Updates</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/andreapollastri/johnny">GitHub</a></li><li><a href="https://github.com/andreapollastri/johnny/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/andreapollastri/johnny/releases">Releases</a></li><li><a href="https://github.com/andreapollastri/johnny/issues">Issues</a></li></ul></div>
+      <div><h4>Family</h4><ul><li><a href="https://studio.web.ap.it/">Studio</a></li><li><a href="https://larapilot.web.ap.it/">Larapilot</a></li><li><a href="https://cipi.sh/">Cipi</a></li><li><a href="https://boogle.web.ap.it/">Boogle</a></li><li><a href="https://hackly.web.ap.it/">Hackly</a></li></ul></div>
+    </div>
+    <p class="footer-note">An independent project, not affiliated with or endorsed by Amazon Web Services or Deuxfleurs. Amazon S3 is a trademark of Amazon.com, Inc. Johnny installs <a href="https://garagehq.deuxfleurs.fr/">Garage</a>, free software by Deuxfleurs, as it is, and speaks the part of the S3 API that Garage implements — see <a href="/docs/how-it-works/#what-garage-does-not-do">what Garage does not do</a>.</p>
+    <div class="footer-bottom"><span>© 2026 Andrea Pollastri · MIT License</span><span><a href="/llms.txt">llms.txt</a> · <a href="/sitemap.xml">Sitemap</a></span></div>
+  </div>
+</footer>
+<div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search the docs" hidden>
+  <div class="search-panel">
+    <label class="search-input"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="sr-only">Search the docs</span><input type="search" placeholder="Search the docs — buckets, keys, syncs, commands…" autocomplete="off" spellcheck="false"></label>
+    <div class="search-results" role="listbox" aria-label="Results"></div>
+    <div class="search-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>↵</kbd> to open</span><span><kbd>esc</kbd> to close</span></div>
+  </div>
+</div>
+<script src="/assets/site.js?v=5c15af5154" defer></script>
+</body>
+</html>

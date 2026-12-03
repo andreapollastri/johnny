@@ -1,0 +1,63 @@
+<?php
+
+return [
+    'path' => '/docs/panel/',
+    'title' => 'The web panel',
+    'nav' => 'A tour of the panel',
+    'h1' => 'A panel you will actually open',
+    'description' => 'A tour of the Johnny panel: the bar, the dashboard, Jump to…, light and dark, who can sign in, and how to install the panel on a server that skipped it.',
+    'lead' => 'The panel is a quiet, keyboard-friendly interface to everything on the node: buckets and their files, access keys, transfers to and from other providers, updates. One bar on top, light and dark, no build step.',
+    'og' => ['title' => 'A panel you will actually open', 'kicker' => 'Docs · The panel'],
+    'body' => function () { ?>
+
+<?= clips(['operate'], ['caption' => 'Jump to…, bucket settings, updates, two-factor and the dark theme, on the real panel.']) ?>
+
+<h2 id="bar">The bar</h2>
+<p>Everything starts from one bar on top: <strong>Dashboard</strong>, <strong>Buckets</strong>, <strong>Access keys</strong> and <strong>Transfers</strong> (with the number of transfers under way), then <em>Jump to…</em>, the <strong>Updates</strong> page (the arrow, with a dot when a release is waiting), the theme, and the account menu with <em>Settings</em>, <em>Updates</em> and <em>Log out</em>.</p>
+
+<h2 id="dashboard">The dashboard</h2>
+<?= shot('dashboard', 'The dashboard: 1.06 GB stored, disk 43.6% used with 259.69 GB free, 8 buckets, 263 objects, 7 access keys; the largest buckets and the ones with most objects; recent transfers with their state') ?>
+<p>What the node stores and how much room is left: stored data against the disk Garage writes to (<code>GARAGE_DATA_DIR</code>), the number of buckets, objects and keys, the largest buckets and those with most objects, and the latest transfers. Counting means listing every object, so the figures are cached for a minute; <em>Refresh</em> counts again.</p>
+
+<h2 id="jump-to">Jump to…</h2>
+<?= shot('palette', 'Jump to… open over the dashboard, with “me” typed: media-library, customer-exports and tenant-acme listed as buckets') ?>
+<p><kbd>⌘</kbd> <kbd>K</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd> opens it anywhere: type part of the name of a page or a bucket, move with the arrows, <kbd>Enter</kbd> to open.</p>
+
+<h2 id="pages">The pages</h2>
+<?= cards([
+    ['/docs/buckets/', 'Buckets', 'Create and delete buckets; inside one, its files, its access keys, its settings and the lines to connect to it.', 'folder'],
+    ['/docs/access-keys/', 'Access keys', 'Keys for chosen buckets or for all of them, each with one scope.', 'key'],
+    ['/docs/transfers/', 'Transfers', 'Connections, imports, exports and scheduled syncs.', 'swap'],
+    ['/docs/updates/', 'Updates', 'The installed build, the channel, the nightly switches and the server’s packages.', 'refresh'],
+    ['/docs/account/', 'Settings', 'Two-factor authentication and the tokens of the API.', 'lock'],
+    ['/docs/api/', 'API docs', 'Swagger UI at <code>/api/docs</code>, linked from Settings.', 'code'],
+]) ?>
+
+<h2 id="theme">Light and dark</h2>
+<?= shots(
+    shot('objects-dark', 'The file browser in the dark theme'),
+    shot('transfers-dark', 'The Transfers page in the dark theme')
+) ?>
+<p>The panel follows the appearance of the system; the toggle in the bar overrides it, on that browser.</p>
+
+<h2 id="who">Who can sign in</h2>
+<p>The panel has no roles: every account is an administrator and can do everything, including starting an update. Accounts are created on the server with <code>artisan johnny:admin</code> — there is no sign-up page. Keep the list short, and turn on <a href="/docs/account/#two-factor">two-factor authentication</a> for each.</p>
+<?= callout('<p>To give someone access to <em>data</em> without access to the panel, give them an <a href="/docs/access-keys/">access key</a> with the scope they need, on the buckets they need.</p>', 'tip') ?>
+
+<h2 id="install-later">Install the panel later</h2>
+<p>If you skipped the panel during the autoinstall, add it at any time:</p>
+<?= code(<<<'TXT'
+sudo bash scripts/install-panel.sh /opt/johnny https://panel.example.com
+TXT, 'bash') ?>
+<p>The script installs PHP 8.6-FPM (from <code>packages.sury.org</code>) and Composer, runs the migrations and caches, writes the Garage credentials of <code>default-s3.env</code> into <code>panel/.env</code>, installs the scheduler (<code>/etc/cron.d/johnny-panel</code>) and the sudoers file the panel needs. Then add a Caddy site for it — <code>config/caddy-panel.caddy.example</code>:</p>
+<?= code(<<<'TXT'
+panel.example.com {
+    root * /opt/johnny/panel/public
+    encode gzip zstd
+    php_fastcgi unix//run/php/php8.6-fpm.sock
+    file_server
+}
+TXT, 'caddy', '/etc/caddy/johnny-panel.caddy') ?>
+<p>Import it from <code>/etc/caddy/Caddyfile</code>, reload Caddy, and <a href="/docs/quickstart/#first-account">create the first account</a>.</p>
+<?php },
+];

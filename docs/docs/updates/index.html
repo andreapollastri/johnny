@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Updates — Johnny</title>
+<meta name="description" content="How Johnny updates: stable and beta channels, what one update does, the automatic rollback, forced updates, the nightly schedule of Johnny and of the server’s packages, and update.env.">
+<link rel="canonical" href="https://johnny.web.ap.it/docs/updates/">
+<meta name="author" content="Andrea Pollastri">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0d11" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Johnny">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="It updates itself">
+<meta property="og:description" content="How Johnny updates: stable and beta channels, what one update does, the automatic rollback, forced updates, the nightly schedule of Johnny and of the server’s packages, and update.env.">
+<meta property="og:url" content="https://johnny.web.ap.it/docs/updates/">
+<meta property="og:image" content="https://johnny.web.ap.it/og/updates.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="It updates itself — Johnny, your own S3 on one server">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="It updates itself">
+<meta name="twitter:description" content="How Johnny updates: stable and beta channels, what one update does, the automatic rollback, forced updates, the nightly schedule of Johnny and of the server’s packages, and update.env.">
+<meta name="twitter:image" content="https://johnny.web.ap.it/og/updates.png">
+<meta name="twitter:image:alt" content="It updates itself — Johnny, your own S3 on one server">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="sitemap" type="application/xml" href="/sitemap.xml">
+<link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css?v=02e40600e2">
+<script>(function(){try{var t=localStorage.getItem('johnny-theme');}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');})();</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"It updates itself, and comes back if it fails","description":"How Johnny updates: stable and beta channels, what one update does, the automatic rollback, forced updates, the nightly schedule of Johnny and of the server’s packages, and update.env.","url":"https://johnny.web.ap.it/docs/updates/","image":"https://johnny.web.ap.it/og/updates.png","inLanguage":"en","dateModified":"2026-12-03","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"Updates","item":"https://johnny.web.ap.it/docs/updates/"}]}]}</script></head>
+<body class="layout-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.0.2</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="/docs/" aria-current="page">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/">What’s new</a>    </nav>
+    <div class="header-actions">
+      <button type="button" class="search-btn" data-search aria-label="Search the docs"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="label">Search the docs…</span><kbd data-kbd>Ctrl K</kbd></button>
+      <a class="icon-btn" href="https://github.com/andreapollastri/johnny" aria-label="Johnny on GitHub"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg></a>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch between light and dark"><svg class="theme-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="theme-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button type="button" class="icon-btn menu-btn" data-menu aria-label="Menu" aria-expanded="false"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="docs">
+  <nav class="docs-nav" aria-label="Documentation">
+          <h5>Start</h5>
+      <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/quickstart/">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul>
+          <h5>The panel</h5>
+      <ul><li><a href="/docs/panel/">A tour of the panel</a></li><li><a href="/docs/buckets/">Buckets and files</a></li><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers and syncs</a></li><li><a href="/docs/account/">Sign-in and 2FA</a></li></ul>
+          <h5>Use it</h5>
+      <ul><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/api/">The API</a></li><li><a href="/docs/cli/">The CLI</a></li></ul>
+          <h5>Run it</h5>
+      <ul><li><a href="/docs/backups/">Backups</a></li><li><a href="/docs/updates/" aria-current="page">Updates</a></li><li><a href="/docs/email/">Email</a></li><li><a href="/docs/security/">Security</a></li></ul>
+          <h5>Deep dive</h5>
+      <ul><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/local-demo/">Local demo</a></li></ul>
+      </nav>
+  <main id="main" class="docs-main">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Run it</span></nav>
+    <header class="docs-head">
+      <h1>It updates itself, and comes back if it fails</h1>
+      <p class="lead">Johnny updates itself in place, in the checkout it was installed from: from the panel’s Updates page, every night, or by hand. It backs up the panel’s database first, and if the new build does not answer, the previous one comes back. An hour before, the server’s own packages update too.</p>    </header>
+    <article class="prose">
+<figure class="shot"><div class="frame"><div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>panel.example.com/updates</span></div><a href="/img/shots/updates.webp?v=b2e1a4bcbd" data-zoom aria-label="Open the full screenshot: The Updates page: Johnny installed and newest release with Update and Force update, the channel (stable releases or beta), automatic updates on; the server with its last update, reboot required, nightly server updates on"><img src="/img/shots/updates.webp?v=b2e1a4bcbd" srcset="/img/shots/updates-1080.webp?v=44e241e740 1080w, /img/shots/updates.webp?v=b2e1a4bcbd 2560w" sizes="(max-width: 980px) 100vw, 780px" width="2560" height="2228" alt="The Updates page: Johnny installed and newest release with Update and Force update, the channel (stable releases or beta), automatic updates on; the server with its last update, reboot required, nightly server updates on" loading="lazy" decoding="async"></a></div></figure>
+<div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">sudo</span> <span class="k">johnny</span> update check     <span class="c"># what the channel would install (JSON)</span>
+<span class="k">sudo</span> <span class="k">johnny</span> update apply     <span class="c"># install it now</span>
+<span class="k">sudo</span> <span class="k">johnny</span> update status    <span class="c"># the last check and the last run (JSON)</span></code></pre></div>
+<h2 id="channels">Channels<a class="anchor" href="#channels" aria-label="Link to this section">#</a></h2>
+<ul>
+  <li><strong><code>stable</code></strong> (the default) — the newest release tag. Releases are tagged <code>X.Y.Z</code>; <code>vX.Y.Z</code> and <code>X.Y</code> tags are read too, and a tag is installed only when its <code>VERSION</code> file says the same version.</li>
+  <li><strong><code>beta</code></strong> — the head of the <code>main</code> branch, for a server you test on.</li>
+</ul>
+<p>Switch with <code>sudo johnny update channel stable|beta</code> or on the Updates page. Builds come from <code>JOHNNY_REPO</code> in <code>/etc/johnny/update.env</code>: the checkout’s <code>origin</code> when it is an <code>https://</code>, <code>ssh://</code> or <code>git@</code> URL, otherwise the GitHub repository.</p>
+<p>An update <strong>never goes backwards</strong>: a build is installed only when it contains the installed commit. Back on stable after beta, Johnny keeps its <code>main</code> build until a release contains it — and so does a fresh clone, which runs the head of <code>main</code>. When nothing moves, <code>check</code> and the Updates page say why: no release yet, the installed build is newer (<code>behind</code>), the history differs (<code>diverged</code>), or the repository cannot be reached.</p>
+<h2 id="one-update">What one update does<a class="anchor" href="#one-update" aria-label="Link to this section">#</a></h2>
+<ol class="numbered">
+  <li><strong>Fetch</strong> the build into the checkout — refused when tracked files have local changes, unless forced.</li>
+  <li><strong>Back up</strong> the panel’s database — SQLite, MySQL/MariaDB or PostgreSQL, from <code>panel/.env</code> — into <code>/var/backups/johnny</code>; the newest 5 are kept.</li>
+  <li><strong>Switch</strong>: the panel in maintenance mode, <code>git checkout --force --detach &lt;build&gt;</code>.</li>
+  <li><strong>Install</strong> the build’s steps (<code>scripts/update.sh</code>): scripts to <code>/usr/local/share/johnny</code>, the panel’s <code>composer install</code>, migrations and caches, the pending numbered migrations of <code>scripts/migrations/</code>, the system keys on every bucket.</li>
+  <li><strong>Check</strong>: maintenance off, PHP-FPM reloaded, then <code>garage status</code>, and the panel must boot and — when this server’s Caddy serves it — answer <code>/up</code>.</li>
+</ol>
+<p><strong>The rollback.</strong> If a step after the checkout fails, the health check included, the previous commit is checked out again, the panel’s database is restored from the backup, and its install steps run again. A failure before the checkout — the repository not reachable, a tag whose <code>VERSION</code> does not match, the backup — changes nothing. One run at a time: the nightly runs wait for each other, and the panel’s buttons are disabled while one is under way.</p>
+<p><strong>Force update</strong> — <code>sudo johnny update apply --force</code>, or the button — installs the channel’s newest build again even when it is the installed one, and also when the history differs; it discards local changes to tracked files. It never installs an older build.</p>
+<h2 id="nightly">Every night<a class="anchor" href="#nightly" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Time</th><th>Command</th><th>Switch</th></tr></thead><tbody><tr><td>02:00</td><td><code>johnny update system --auto</code> — the server’s packages</td><td><code>sudo johnny update system-auto on|off</code> (<code>SYSTEM_UPDATE</code>)</td></tr><tr><td>02:30</td><td><code>johnny update apply --auto</code> — the newest build of the channel</td><td><code>sudo johnny update auto on|off</code> (<code>AUTO_UPDATE</code>)</td></tr><tr><td>03:00</td><td>The <a href="/docs/backups/">SFTP backup</a></td><td>—</td></tr></tbody></table></div><p>From <code>/etc/cron.d/johnny-nightly</code>, logged to <code>/var/log/johnny-update.log</code>. With a switch off, the line still runs: <code>apply --auto</code> only checks, so the Updates page stays current; <code>system --auto</code> does nothing. <em>Update</em> and <em>Update the server now</em> on the panel, and <code>apply</code> or <code>system</code> by hand, run whatever the switches say.</p>
+<div class="code"><div class="code-bar"><span>/etc/cron.d/johnny-nightly</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code>0 2 * * * root /usr/local/bin/johnny update system --auto &gt;&gt; /var/log/johnny-update.log 2&gt;&amp;1
+30 2 * * * root /usr/local/bin/johnny update apply --auto &gt;&gt; /var/log/johnny-update.log 2&gt;&amp;1
+0 3 * * * root /usr/local/share/johnny/scripts/johnny-nightly-backup.sh &gt;&gt; /var/log/johnny-nightly.log 2&gt;&amp;1</code></pre></div>
+<h2 id="server">The server itself<a class="anchor" href="#server" aria-label="Link to this section">#</a></h2>
+<p><code>sudo johnny update system</code>, <em>Update the server now</em>, or the night at 02:00: <code>apt-get update</code>, <code>full-upgrade</code> and <code>autoremove</code> — Ubuntu and its security fixes, PHP, Caddy, rclone — keeping your changed configuration files; then <code>composer self-update</code> and <code>rclone selfupdate</code> when they were not installed from apt. PHP-FPM, Caddy and <code>johnny-garage</code> restart only if their packages changed, then the health check runs, with one more restart of all three if Johnny does not answer. The Updates page lists what changed.</p>
+<p>Garage itself is a binary installed by <code>scripts/install.sh</code> (<code>GARAGE_VERSION</code>), not an apt package: neither update changes its version.</p>
+<p><strong>Reboots.</strong> When an update needs one (<code>/run/reboot-required</code>), the Updates page says so with the packages that need it. Johnny never reboots on its own unless you set <code>SYSTEM_REBOOT=1</code> — and then only after a nightly run that needs it, five minutes later.</p>
+<h2 id="update-env">update.env<a class="anchor" href="#update-env" aria-label="Link to this section">#</a></h2>
+<p>Written with these defaults on the first run; <code>channel</code>, <code>auto</code> and <code>system-auto</code> edit it, <code>SYSTEM_REBOOT</code> and <code>JOHNNY_REPO</code> are edited by hand.</p>
+<div class="code"><div class="code-bar"><span>/etc/johnny/update.env</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">UPDATE_CHANNEL</span>=stable   <span class="c"># or beta</span>
+<span class="k">AUTO_UPDATE</span>=1           <span class="c"># Johnny, nightly at 02:30</span>
+<span class="k">SYSTEM_UPDATE</span>=1         <span class="c"># server packages, nightly at 02:00</span>
+<span class="k">SYSTEM_REBOOT</span>=0         <span class="c"># 1: reboot 5 minutes after a nightly server update that needs it</span>
+<span class="k">JOHNNY_REPO</span>=https://github.com/andreapollastri/johnny.git</code></pre></div>
+<h2 id="from-1-2">From 1.2.x<a class="anchor" href="#from-1-2" aria-label="Link to this section">#</a></h2>
+<p>Nothing to do. The update that installs 2.0 migrates the panel’s database — connections, transfers, syncs, global keys — and runs three migrations: <code>009</code> installs the panel’s scheduler, <code>010</code> moves the panel to PHP 8.6, <code>011</code> takes PHP from <code>packages.sury.org</code> instead of the retired ondrej/php PPA. Buckets, keys and permissions are not touched.</p>
+<p>The PHP switch (<code>scripts/switch-php.sh</code>) installs PHP 8.6 beside 8.5 with the same extensions, carries the FPM pools over, checks that the panel boots on 8.6, then points Caddy and <code>php</code> at it and stops the 8.5 FPM (its packages stay). If a step fails, the panel stays on 8.5, which 2.0 still supports, and the update goes on. Run it again by hand with <code>sudo bash /opt/johnny/scripts/switch-php.sh /opt/johnny 8.6</code>.</p>
+<h2 id="from-1-1">From 1.1.x<a class="anchor" href="#from-1-1" aria-label="Link to this section">#</a></h2>
+<p>Nothing to do either: on the next night the old line <code>johnny update --pull</code> (02:30) pulls <code>main</code> one last time, and its install steps run migration <code>008</code>, which moves <code>/etc/cron.d/johnny-nightly</code> to the schedule above, installs <code>jq</code>, writes <code>update.env</code> with the defaults (stable, automatic updates and nightly server updates on), adds the update commands to the panel’s sudoers file, and runs a first check. To move over at once, run <code>sudo johnny update --pull</code>. A server set up without the autoinstaller has no nightly file: add the two <code>johnny update</code> lines yourself.</p>
+<h2 id="version">Which version is installed<a class="anchor" href="#version" aria-label="Link to this section">#</a></h2>
+<div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">johnny</span> version</code></pre></div>    </article>
+    <nav class="pager" aria-label="Next and previous">
+      <a class="prev" href="/docs/backups/"><small>← Previous</small>Backups</a>      <a class="next" href="/docs/email/"><small>Next →</small>Email</a>    </nav>
+  </main>
+  <aside class="toc" aria-label="On this page">
+          <h5>On this page</h5>
+      <ul><li class=""><a href="#channels">Channels</a></li><li class=""><a href="#one-update">What one update does</a></li><li class=""><a href="#nightly">Every night</a></li><li class=""><a href="#server">The server itself</a></li><li class=""><a href="#update-env">update.env</a></li><li class=""><a href="#from-1-2">From 1.2.x</a></li><li class=""><a href="#from-1-1">From 1.1.x</a></li><li class=""><a href="#version">Which version is installed</a></li></ul>
+        <a class="edit" href="https://github.com/andreapollastri/johnny/edit/main/tools/docs-site/pages/updates.php"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit this page</a>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span></a>
+        <p>Your own S3, on one server.<br>Open source, MIT. Made in Milan by <a href="https://web.ap.it">Andrea Pollastri</a>.</p>
+      </div>
+      <div><h4>Start</h4><ul><li><a href="/docs/quickstart/">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul></div>
+      <div><h4>Docs</h4><ul><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers</a></li><li><a href="/docs/api/">API</a></li><li><a href="/docs/updates/">Updates</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/andreapollastri/johnny">GitHub</a></li><li><a href="https://github.com/andreapollastri/johnny/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/andreapollastri/johnny/releases">Releases</a></li><li><a href="https://github.com/andreapollastri/johnny/issues">Issues</a></li></ul></div>
+      <div><h4>Family</h4><ul><li><a href="https://studio.web.ap.it/">Studio</a></li><li><a href="https://larapilot.web.ap.it/">Larapilot</a></li><li><a href="https://cipi.sh/">Cipi</a></li><li><a href="https://boogle.web.ap.it/">Boogle</a></li><li><a href="https://hackly.web.ap.it/">Hackly</a></li></ul></div>
+    </div>
+    <p class="footer-note">An independent project, not affiliated with or endorsed by Amazon Web Services or Deuxfleurs. Amazon S3 is a trademark of Amazon.com, Inc. Johnny installs <a href="https://garagehq.deuxfleurs.fr/">Garage</a>, free software by Deuxfleurs, as it is, and speaks the part of the S3 API that Garage implements — see <a href="/docs/how-it-works/#what-garage-does-not-do">what Garage does not do</a>.</p>
+    <div class="footer-bottom"><span>© 2026 Andrea Pollastri · MIT License</span><span><a href="/llms.txt">llms.txt</a> · <a href="/sitemap.xml">Sitemap</a></span></div>
+  </div>
+</footer>
+<div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search the docs" hidden>
+  <div class="search-panel">
+    <label class="search-input"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="sr-only">Search the docs</span><input type="search" placeholder="Search the docs — buckets, keys, syncs, commands…" autocomplete="off" spellcheck="false"></label>
+    <div class="search-results" role="listbox" aria-label="Results"></div>
+    <div class="search-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>↵</kbd> to open</span><span><kbd>esc</kbd> to close</span></div>
+  </div>
+</div>
+<script src="/assets/site.js?v=5c15af5154" defer></script>
+</body>
+</html>

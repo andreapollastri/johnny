@@ -1,0 +1,1591 @@
+# Johnny 2.0.2 — the documentation
+
+Source: https://johnny.web.ap.it/
+
+# One key per app, one scope per bucket
+
+URL: https://johnny.web.ap.it/docs/access-keys/
+
+S3 access keys in Johnny: four scopes (read only, read and write, write only, full control), keys for chosen buckets or for all buckets, the secret shown once, and the two keys Johnny keeps for itself.
+
+A key for one bucket, the secret shown once, the lines to paste, and a key’s own page.
+
+The four scopes
+
+ScopeGarage permissionsWhat the key can do
+Read only · readreadList and download objects
+Read and write · read-writeread + writeList, download, upload, overwrite and delete objects
+Write only · writewriteUpload, overwrite and delete, without reading back
+Full control · fullread + write + ownerEverything above, plus the bucket settings (CORS, expiry rules) and deleting the bucket
+
+ Garage enforces read, write and owner and nothing finer: there is no permission to upload but not to overwrite or delete. To protect files from removal, hand out read-only keys — and keep a backup.
+
+A good default: one key per application, named after it, with the smallest scope that works — read and write for an app’s uploads, write only for a job that drops backups into a bucket, read only for a CDN or a report.
+
+Create a key
+
+ Name it after the application that will use it: one key per application makes it easy to revoke just one.
+
+ What it may do: the scope.
+
+ Where it works: Selected buckets (tick them), All buckets, or No bucket yet — grant it later, from a bucket.
+
+The new key appears on top with its access key ID, its secret and the endpoint. Copy the secret now: Garage keeps it, but the panel never shows it again. Under Ready to paste are the same values written for Laravel, the AWS CLI, rclone, Python and Node.js — see Connect your apps.
+
+Keys for all buckets
+
+Garage has no such thing as a key for every bucket, so the panel keeps the list: it records the key and its scope, and grants it on every bucket — the existing ones at once, new ones as soon as they are created from the panel or the API. Buckets created elsewhere — with the CLI or an S3 client — are picked up by the scheduler within five minutes, or right away with:
+
+Terminal
+sudo -u www-data php /opt/johnny/panel/artisan johnny:keys:apply # new buckets
+sudo -u www-data php /opt/johnny/panel/artisan johnny:keys:apply --all # every bucket again
+
+In the list, such a key shows All buckets with its scope.
+
+A key’s page
+
+Manage opens it: the key ID, when it was created, and every bucket it can use with its scope and the Garage permissions behind it. Change the scope bucket by bucket, Revoke one, Grant access to another — or turn on Access to all buckets to give it exactly one scope everywhere. Turning that off stops granting it on new buckets; what it has stays.
+
+Delete key removes it from Garage: every application that used it stops working at once.
+
+From a bucket
+
+A bucket’s Access keys tab does the same from the other side: a new key for this bucket — credentials that work there and nowhere else — or a scope for an existing key, which replaces what that key had on this bucket. The list shows every key that can use the bucket; a key for all buckets is managed from its own page.
+
+The keys Johnny keeps
+
+johnny-default (the panel) and johnny-backup (the nightly backup) always have access to every bucket and are not listed. The API refuses to read, change or delete them (403). See How it works.
+
+Keys without the panel
+
+The API creates a key and grants it in one call — POST /api/keys with access, scope and buckets — and POST /api/buckets/provision creates a bucket and its key together. See the API. On the server, sudo -u johnny johnny key … runs Garage’s own commands: see the CLI.
+
+---
+
+# Sign-in, two-factor and tokens
+
+URL: https://johnny.web.ap.it/docs/account/
+
+Panel accounts in Johnny: create them on the server, sign in with two-factor authentication (TOTP) and recovery codes, reset a password by email, and create tokens for the API.
+
+Accounts
+
+There is no sign-up page. Create an account — or set a new password for an existing one — on the server:
+
+Terminal
+sudo -u www-data php /opt/johnny/panel/artisan johnny:admin you@example.com 'a-strong-password'
+
+Every account can do everything in the panel: there are no roles. See Who can sign in.
+
+Sign in
+
+Email and password; Keep me signed in on this device keeps the session after the browser closes. Sign-in attempts are limited to five a minute for one email from one address.
+
+Forgot password? sends a reset link by email — once the panel can send email. Until then the link is only written to the Laravel log. See Email.
+
+Two-factor authentication
+
+Open Settings from the account menu and Enable 2FA. Scan the QR code with an authenticator app (any TOTP app), confirm with a code, and save the recovery codes shown once: each works one time if you lose the authenticator. From then on, signing in asks for a code, or a recovery code instead.
+
+Recovery codes are not shown again after setup: Regenerate codes makes a new set and shows it once; the old ones stop working.
+
+ Turn two-factor on for every account: anyone signed in to the panel can read every bucket, create keys, and start an update.
+
+API tokens
+
+The API uses Laravel Sanctum personal access tokens. In Settings → Panel API tokens, type a label — CI, backup script, Terraform — and Create token. Copy it: it is shown once. The list shows when each token was last used; Revoke stops it at once.
+
+From the server, for a script that sets things up:
+
+Terminal
+sudo -u www-data php /opt/johnny/panel/artisan johnny:api-token you@example.com --name=provisioning
+
+The command prints the token. A token acts as the account it belongs to.
+
+---
+
+# The API
+
+URL: https://johnny.web.ap.it/docs/api/
+
+The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 38 endpoints for buckets and their settings, keys and scopes, connections, transfers and syncs.
+
+Authentication
+
+Every endpoint except the documentation takes a Laravel Sanctum personal access token — created in Settings → Panel API tokens or with artisan johnny:api-token. Send it with every request:
+
+HTTP
+Authorization: Bearer <your-token>
+Accept: application/json
+
+The base URL is the panel’s: https://panel.example.com/api.
+
+The spec and Swagger UI
+
+The full contract, with every field and response, is an OpenAPI 3 spec served by the panel at /api/openapi.yaml. /api/docs renders it with Swagger UI, in the browser, without a token. Generate a client from it, or import it into Postman or Insomnia.
+
+Conventions
+
+ Reads answer {"data": …}; errors answer {"message": "…", "detail": "…"}.
+
+ 422 is a validation error, 409 a resource that is busy or in use — a transfer running, a connection used by a sync — 404 an unknown bucket, key or id, 403 a system key.
+
+ Sizes are bytes, intervals minutes, dates ISO 8601.
+
+ Garage cannot rename buckets or keys: there are no routes for that.
+
+Provision a bucket and its key
+
+POST /api/buckets/provision creates a bucket, creates a key, gives the key its scope on the bucket, and gives the panel’s own key full access so the panel can manage it — one call to onboard a tenant, a CI job or an internal tool.
+
+FieldTypeDescription
+bucketstring, optionalThe bucket name, matching ^[a-z0-9][a-z0-9._-]{1,254}$. Without it, a unique name is generated: b- and random hex.
+scopestring, optionalWhat the new key may do in its bucket: read, read-write, write or full (default full).
+
+Terminal
+curl -sS -X POST "https://panel.example.com/api/buckets/provision" \
+ -H "Authorization: Bearer $TOKEN" \
+ -H "Accept: application/json" \
+ -H "Content-Type: application/json" \
+ -d '{"bucket":"customer-orders","scope":"read-write"}'
+
+The answer, 201 Created:
+
+FieldDescription
+bucketThe bucket created
+regionGARAGE_DEFAULT_REGION of panel/.env — johnny
+endpointThe public S3 URL, GARAGE_ENDPOINT
+path_styletrue: use path-style addressing
+key_nameThe key’s name: the bucket name and a random suffix
+scopeThe scope the key got
+credentialsaccess_key_id and secret_access_key
+envAWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION, AWS_ENDPOINT_URL
+
+A bad name answers 422. If the bucket is created but a later step fails, the answer is 500 with what was created so far and the error in detail.
+
+Buckets and their settings
+
+MethodPathWhat it does
+GET/api/bucketsList buckets.
+POST/api/bucketsCreate one: {"name":"my-bucket"}. System keys and keys for all buckets are granted on it.
+GET/api/buckets/{bucket}Size, object count, quotas, and the keys that can use it, each with its scope.
+DELETE/api/buckets/{bucket}Delete an empty bucket; default is protected.
+GET/api/buckets/{bucket}/settingsUsage, quotas, the CORS rule and the expiry rules, in one call.
+PUT/api/buckets/{bucket}/quotas{"max_size": 10737418240, "max_objects": null} — bytes and a count; null removes a limit.
+PUT/api/buckets/{bucket}/cors{"origins":["https://app.example.com"],"methods":["GET","PUT"]}; empty origins removes the rule.
+PUT/api/buckets/{bucket}/lifecycle{"expire_days": 30, "expire_prefix": "tmp/", "abort_days": 7}; null turns a rule off.
+
+Keys and scopes
+
+MethodPathWhat it does
+GET/api/scopesThe four scopes and the Garage permissions behind each.
+GET/api/keysList keys, with all_buckets and scope for the global ones; system keys are left out.
+POST/api/keysCreate a key and grant it: {"name":"reports","access":"buckets","scope":"read","buckets":["media"]}, or "access":"all". The secret is returned once.
+GET/api/keys/{keyId}One key, with the buckets it can use and their scopes.
+DELETE/api/keys/{keyId}Delete a key.
+PUT/api/keys/{keyId}/all-buckets{"scope":"read"} — exactly this scope on every bucket, new ones included.
+DELETE/api/keys/{keyId}/all-bucketsStop granting it on new buckets; what it has stays.
+POST/api/buckets/{bucket}/keysGrant a key on one bucket: {"key_id":"GK…","scope":"read-write"} sets exactly that scope; read / write / owner flags add to what it has.
+DELETE/api/buckets/{bucket}/keys/{keyId}Remove permissions: the flags to remove, in the query string or the body.
+
+Connections, transfers and syncs
+
+MethodPathWhat it does
+GET/api/providersThe providers and what each needs: endpoint, region, path-style.
+GET POST/api/connectionsList connections; add one, an S3 account or an SFTP server. Secrets are never returned.
+GET PUT DELETE/api/connections/{id}Read, change or delete one (409 while a transfer or a sync uses it).
+POST/api/connections/{id}/checkTry the credentials: {"reachable": true, "error": null}.
+GET/api/connections/{id}/bucketsThe provider’s buckets, or the SFTP server’s folders.
+GET POST/api/transfersList transfers (?status=, ?sync_id=, ?limit=); start an import or an export.
+GET DELETE/api/transfers/{id}Progress, counters and log — poll while active is true; remove a finished one.
+POST/api/transfers/{id}/cancelCancel a waiting or running transfer.
+POST/api/transfers/{id}/retryRun it again; {"for_real": true} turns a dry run into a real one.
+GET POST/api/syncsList syncs, with scheduler_running; create one with interval_minutes.
+GET PUT DELETE/api/syncs/{id}A sync with its latest runs; change interval_minutes or mode, pause or resume with enabled; delete.
+POST/api/syncs/{id}/runRun it now (409 while a run is in progress).
+
+Example: a sync out to an SFTP server
+
+Terminal
+API=https://panel.example.com/api; AUTH="Authorization: Bearer $TOKEN"
+
+curl -s -X POST "$API/connections" -H "$AUTH" -H 'Accept: application/json' -H 'Content-Type: application/json' \
+ -d '{"name":"Office NAS","provider":"sftp","host":"nas.example.com","username":"backup","password":"…"}'
+
+curl -s -X POST "$API/syncs" -H "$AUTH" -H 'Accept: application/json' -H 'Content-Type: application/json' \
+ -d '{"direction":"export","connection_id":1,"local_bucket":"media","remote_bucket":"backups/media","mode":"copy","interval_minutes":15}'
+
+curl -s "$API/syncs/1" -H "$AUTH" -H 'Accept: application/json' # .data.runs[0].status
+
+Objects
+
+The API manages buckets, keys and transfers; it does not carry files. Read and write objects with the S3 API of the storage endpoint, using an access key — see Connect your apps.
+
+Requirements
+
+The panel’s database needs Sanctum’s personal_access_tokens table — php artisan migrate after an upgrade, which the updater does for you — and PHP must be allowed to run sudo -u johnny /usr/local/bin/johnny, as for the rest of the panel (the sudoers file).
+
+---
+
+# Every bucket, every night, somewhere else
+
+URL: https://johnny.web.ap.it/docs/backups/
+
+Nightly backups in Johnny: every bucket copied to one or more SFTP servers at 03:00, in a folder per day, with date-based retention; plus syncs to other providers and Garage-to-Garage replication.
+
+Add a target
+
+Terminal
+sudo johnny backup create nas --host nas.example.com --port 22 --user backup
+sudo johnny backup list
+sudo johnny backup run # try it now instead of waiting for tonight
+
+Without --password, create asks for it. A target needs SSH/SFTP reachable from this server, a user that can write under the backup path, and disk space. Add as many targets as you like: every bucket goes to each of them.
+
+CommandWhat it does
+backup listThe targets, the retention and the remote base path
+backup create NAMEAdd a target, interactively or with --host, --port, --user, --password
+backup update NAMEChange its fields; -p asks for a new password
+backup delete NAMERemove it
+backup set-retention NKeep N days (90 by default)
+backup runRun the backup now
+
+What lands on the target
+
+On the backup server
+johnny-backups/ # remote_base_path
+├── 2026-12-02/
+│ ├── default/
+│ └── media-library/
+└── 2026-12-03/
+ ├── default/
+ └── media-library/
+
+One folder per day, one folder per bucket inside it. Every bucket is included — new ones from the night after they are created. Dated folders older than the retention are deleted after each run.
+
+ Each day’s folder is a full copy of every bucket. With 90 days of retention, a target holds up to 90 copies of your data: set the retention to what its disk can take.
+
+How it runs
+
+ /etc/cron.d/johnny-nightly starts johnny-nightly-backup.sh at 03:00, after the nightly updates; it logs to /var/log/johnny-nightly.log.
+
+ It reads the buckets with the johnny-backup key — read only, on http://127.0.0.1:3900 — and makes sure that key can read every bucket first.
+
+ For each target and bucket, rclone sync copies johnny_local:<bucket> to sftp:<base>/<date>/<bucket>/. A bucket that fails is reported and the others go on.
+
+Targets and retention live in /etc/johnny/backup.json (mode 600), passwords included in plain text: keep that file to root.
+
+More than one copy
+
+The nightly backup is the baseline. For more:
+
+ Syncs — an export from Transfers keeps a bucket in sync with Cloudflare R2, Backblaze B2, another Johnny or an SFTP server, as often as every minute. SFTP connections there take a private key, and secrets are stored encrypted.
+
+ Garage to Garage — for S3-to-S3 replication outside the panel, the repository has scripts/replicate-run.sh, driven by an env file:
+
+Terminal
+sudo install -d -m 700 /etc/johnny/replication
+sudo install -m 600 config/replication/media-to-eu.env.example /etc/johnny/replication/media-to-eu.env
+# edit it with the remote Garage's credentials, then:
+sudo bash scripts/replicate-run.sh /etc/johnny/replication/media-to-eu.env
+
+Restore
+
+A backup is a plain folder tree of files: copy back what you need with any tool — or add the backup server as an SFTP connection and import a day’s folder into a bucket, from the panel.
+
+ rclone sync makes each dated folder match its bucket, deleting files there that the bucket no longer has. Keep the dated folders read-only to anything but the backup user. See rclone sync.
+
+---
+
+# Buckets, and the files in them
+
+URL: https://johnny.web.ap.it/docs/buckets/
+
+Create and delete buckets in the Johnny panel; browse, upload, preview, share, rename and delete files; set quotas, expiry rules and CORS.
+
+From the dashboard to a file and a link that expires.
+
+Create a bucket
+
+Type a name and Create bucket. Names are lowercase letters, digits, dots and dashes, starting with a letter or a digit; Garage cannot rename a bucket later, so pick one you will keep. A new bucket is part of the nightly backup from the next night, and every key for all buckets gets its scope on it at once.
+
+Import from another provider opens Transfers to bring a bucket in from another S3 provider or an SFTP server.
+
+The default bucket, created by the installer, is protected: it cannot be deleted from the panel or the API.
+
+Objects: the file browser
+
+ Folders — S3 has none, only names with slashes; the browser shows them as folders, with a path you can click back through. New folder creates an empty one.
+
+ Upload — the button, or drag and drop of files and whole folders onto the list. The browser sends each file in chunks smaller than PHP’s own limits (8 MB at most), so uploads work on a stock php.ini and a file is limited only by the disk. Pieces of uploads that never finish are removed after a day.
+
+ Filter — Names starting with… narrows the folder to the names with that prefix.
+
+ Select several files to delete them at once.
+
+Preview, share, rename
+
+Click a file to open it beside the list: images, video, audio, PDF and text are shown, with the key, size, date, content type, ETag and S3 URI. Below:
+
+ Download the file.
+
+ Share link — a presigned URL that works for 1 hour, 1 day, 3 days or 7 days: anyone with it can download this one file, without a key, until it expires. The panel signs it with its own key and stores nothing, so a link cannot be revoked before it expires.
+
+ Rename or move — to another name or folder in the same bucket.
+
+ Delete — there is no versioning in Garage: a deleted file is gone, except in last night’s backup.
+
+Settings: quotas, expiry, CORS
+
+Quotas
+
+A ceiling for the bucket: a largest size (in MB, GB or TB) and a largest number of objects. Garage refuses the uploads that would go over it. Leave a field empty for no limit. The bars show how much of each is used.
+
+Expiry rules
+
+Let Garage delete old objects on its own — logs, exports, temporary files:
+
+ Delete objects after a number of days, in the whole bucket or only in one folder (a prefix such as tmp/).
+
+ Clean up unfinished uploads after a number of days. A large upload goes up in parts; one that never finishes leaves its parts behind, using disk without showing up as a file.
+
+Rules are applied once a day, so an object can outlive its limit by a few hours.
+
+Browser access (CORS)
+
+Needed only when a web page talks to the bucket straight from the browser — for example an upload with a presigned URL. Server-side clients ignore it. List the websites allowed, one origin per line without a path (* allows any), and tick the methods: GET, HEAD, PUT, POST, DELETE. An empty list removes the rule.
+
+Delete a bucket
+
+A bucket can be deleted once it is empty. Its keys keep existing; they only lose this bucket.
+
+The other tabs
+
+ Access keysA new key that works on this bucket alone, or a scope here for a key you already have.
+ ConnectThe endpoint, the region and ready-to-paste configuration for Laravel, the AWS CLI, rclone, Python and Node.js.
+
+The same, without the panel
+
+Buckets and their settings are in the API (/api/buckets, …/quotas, …/lifecycle, …/cors) and in the CLI. Objects are read and written with the S3 API itself, using an access key.
+
+---
+
+# The johnny CLI
+
+URL: https://johnny.web.ap.it/docs/cli/
+
+Reference of the johnny command on the server: version and status, Garage buckets and keys, SFTP backup targets and retention, and the updater.
+
+General
+
+Terminal
+johnny version # the installed version
+sudo johnny status # Garage's cluster status
+
+Buckets and keys
+
+Everything Garage’s own CLI does, passed through:
+
+Terminal
+sudo johnny bucket list
+sudo -u johnny johnny bucket create my-bucket
+sudo -u johnny johnny bucket info my-bucket
+sudo johnny key list
+sudo -u johnny johnny key create my-key
+sudo -u johnny johnny bucket allow --read --write my-bucket --key my-key
+sudo -u johnny johnny bucket deny --write my-bucket --key my-key
+
+A bucket created here gets the system keys at the next update, and the keys for all buckets within five minutes — or at once with artisan johnny:keys:apply. The scopes of the panel are combinations of --read, --write and --owner: see scopes.
+
+Backup targets
+
+CommandWhat it does
+sudo johnny backup listThe targets, the retention and the remote base path
+sudo johnny backup create NAMEAdd a target: interactive, or with --host, --port, --user, --password
+sudo johnny backup update NAMEChange its fields; -p asks for a new password
+sudo johnny backup delete NAMERemove a target
+sudo johnny backup set-retention NKeep the dated folders for N days (90 by default)
+sudo johnny backup runRun the backup now
+
+See Backups.
+
+Updates
+
+CommandWhat it does
+sudo johnny update checkWhat the channel would install, as JSON — also recorded for the panel
+sudo johnny update apply [--force]Install the newest build of the channel; --force installs it again even when it is installed; --auto is what the nightly runs, a check only while AUTO_UPDATE=0
+sudo johnny update statusThe last check and the last run, as JSON
+sudo johnny update channel stable|betaFollow the release tags, or the head of main
+sudo johnny update auto on|offThe nightly Johnny update (02:30)
+sudo johnny update systemUpdate every package of the server now; --auto is what the nightly runs, nothing while SYSTEM_UPDATE=0
+sudo johnny update system-auto on|offThe nightly server update (02:00)
+sudo johnny update ensureRun the install steps of the checked-out build again (also: sudo johnny update)
+sudo johnny update start [--force] · system-startapply and system, detached through systemd-run — what the panel runs
+
+See Updates.
+
+The panel’s commands
+
+Run as the PHP-FPM user, from the panel:
+
+CommandWhat it does
+php artisan johnny:admin EMAIL PASSWORDCreate a panel account, or set a new password for one
+php artisan johnny:api-token EMAIL --name=NAMECreate an API token for an account and print it
+php artisan johnny:keys:apply [--all]Grant the keys for all buckets on new buckets (--all: on every bucket again)
+
+Terminal
+sudo -u www-data php /opt/johnny/panel/artisan johnny:keys:apply
+
+---
+
+# Configuration
+
+URL: https://johnny.web.ap.it/docs/configuration/
+
+Every setting of the Johnny panel’s .env, and every file Johnny writes on the server: Garage, credentials, backups, updates, cron, sudoers and logs.
+
+The panel’s .env
+
+Besides Laravel’s own settings, panel/.env takes:
+
+VariableDefaultWhat it is for
+GARAGE_ACCESS_KEY_ID · GARAGE_SECRET_ACCESS_KEYfrom default-s3.envThe S3 key the panel uses: johnny-default
+GARAGE_ENDPOINT · GARAGE_DEFAULT_REGIONfrom default-s3.env · johnnyThe public S3 URL and the region, also returned by the provisioning API
+GARAGE_KEY_NAMEjohnny-defaultThe key granted on every bucket created from the panel or the API
+GARAGE_DATA_DIR/var/lib/johnny/dataThe filesystem of the dashboard’s disk gauge
+GARAGE_INTERNAL_ENDPOINTemptyThe endpoint rclone uses for Johnny’s side of a transfer, e.g. http://127.0.0.1:3900 to skip the reverse proxy; empty uses GARAGE_ENDPOINT
+JOHNNY_CLI_BINARY/usr/local/bin/johnnyThe CLI used for buckets, keys and permissions
+JOHNNY_CLI_SUDO_USERjohnnyRun the CLI as this user through sudo -n; empty to call it directly
+JOHNNY_RCLONE_BINARYrcloneThe rclone that runs transfers and syncs
+JOHNNY_PHP_BINARYdetectedThe PHP CLI that runs a transfer in the background — set it when the web server’s PHP is not the one on the PATH
+JOHNNY_TRANSFER_CONCURRENCY2Transfers running at the same time; the others wait their turn
+JOHNNY_UPDATE_STATE/var/lib/johnny-update/state.jsonThe updater’s state, read by the Updates page
+JOHNNY_UPDATE_SUDOtrueRun johnny update … through sudo -n as root; false calls it directly
+JOHNNY_VERSION_FILE../VERSIONThe version shown as Installed on the Updates page
+JOHNNY_REPOSITORY_URLthe GitHub repositoryRelease and commit links, until the updater has recorded its repository
+APP_TIMEZONEUTCThe timezone of the dates the panel shows
+
+After changing it, rebuild the cache: sudo -u www-data php /opt/johnny/panel/artisan config:cache. For email, see Email.
+
+Files on the server
+
+FileWhat it holds
+/etc/johnny/garage.tomlGarage’s configuration
+/etc/johnny/backup.jsonBackup targets and retention (600)
+/etc/johnny/credentials/default-s3.envThe S3 credentials for apps and the panel: johnny-default
+/etc/johnny/credentials/backup-internal-s3.envThe credentials of the nightly backup: johnny-backup
+/etc/johnny/repo.pathWhere the checkout is, for updates
+/etc/johnny/update.envUpdates: UPDATE_CHANNEL, AUTO_UPDATE, SYSTEM_UPDATE, SYSTEM_REBOOT, JOHNNY_REPO — see Updates
+/etc/johnny/migrations.stateThe last migration applied
+/var/lib/johnny/Garage’s data and metadata
+/var/lib/johnny-update/state.jsonThe updater’s last check and last run, read by the panel
+/var/backups/johnny/The panel’s database, backed up before each update (the newest 5)
+/var/log/johnny-update.logThe log of Johnny’s and the server’s updates
+/var/log/johnny-nightly.logThe log of the nightly backup
+/etc/cron.d/johnny-nightlyThe server update at 02:00, Johnny’s at 02:30, the backup at 03:00
+/etc/cron.d/johnny-panelThe panel’s scheduler, every minute: syncs and keys for all buckets
+/etc/sudoers.d/johnny-panelWhat the panel may run: the CLI as johnny, the update commands as root
+/etc/caddy/johnny.caddy · johnny-panel.caddyThe Caddy sites of the S3 hostname and of the panel, imported from /etc/caddy/Caddyfile
+panel/.envThe panel’s environment, above
+
+Examples in the repository
+
+FileWhat it is
+config/caddy-johnny.caddy.exampleThe Caddy site of the S3 hostname
+config/caddy-panel.caddy.exampleThe Caddy site of the panel
+config/nginx-johnny-s3.conf.exampleThe same for nginx, if you use it instead of Caddy
+config/garage.toml.exampleGarage’s configuration
+config/backup.json.exampleBackup targets
+config/rclone.conf.exampleAn rclone remote for Johnny
+config/johnny-panel.sudoers.exampleThe panel’s sudoers file
+config/replication/*.env.exampleGarage-to-Garage replication — see Backups
+
+---
+
+# Point your app at it
+
+URL: https://johnny.web.ap.it/docs/connect/
+
+Use Johnny from Laravel’s s3 disk, the AWS CLI, rclone, Python (boto3) and Node.js: the endpoint, region johnny and path-style addressing.
+
+SettingValue
+Endpointhttps://s3.example.com — the hostname you gave the installer
+Regionjohnny
+AddressingPath-style: https://s3.example.com/<bucket>/<key>
+CredentialsAn access key — its ID starts with GK — and its secret
+
+Laravel
+
+Laravel’s s3 disk works as it is. Install the Flysystem adapter:
+
+Terminal
+composer require league/flysystem-aws-s3-v3 "^3.0" --with-all-dependencies
+
+and set the disk in .env:
+
+.env
+FILESYSTEM_DISK=s3
+AWS_ACCESS_KEY_ID=GK31c9d2a7e5b84f60a1d7c3e9
+AWS_SECRET_ACCESS_KEY=…
+AWS_DEFAULT_REGION=johnny
+AWS_BUCKET=media-library
+AWS_ENDPOINT=https://s3.example.com
+AWS_USE_PATH_STYLE_ENDPOINT=true
+
+Then use Storage as with any S3 bucket — including temporary URLs, which are presigned URLs:
+
+PHP
+use Illuminate\Support\Facades\Storage;
+
+Storage::put('avatars/'.$user->id.'.jpg', $contents);
+$url = Storage::temporaryUrl('invoices/2026/0042.pdf', now()->addMinutes(30));
+
+ For a bucket per tenant, the provisioning API returns these values as an env map, ready to store with the tenant.
+
+AWS CLI
+
+Terminal
+export AWS_ACCESS_KEY_ID=GK31c9d2a7e5b84f60a1d7c3e9
+export AWS_SECRET_ACCESS_KEY=…
+export AWS_DEFAULT_REGION=johnny
+export AWS_ENDPOINT_URL=https://s3.example.com
+aws s3 ls s3://media-library
+aws s3 cp ./report.pdf s3://media-library/reports/report.pdf
+
+Recent versions of the AWS CLI read AWS_ENDPOINT_URL; with an older one, add --endpoint-url https://s3.example.com to each command.
+
+rclone
+
+~/.config/rclone/rclone.conf
+[johnny]
+type = s3
+provider = Other
+access_key_id = GK31c9d2a7e5b84f60a1d7c3e9
+secret_access_key = …
+endpoint = https://s3.example.com
+region = johnny
+force_path_style = true
+
+Terminal
+rclone ls johnny:media-library
+rclone sync ./site johnny:website-assets --progress
+
+Python
+
+Python
+import boto3
+
+s3 = boto3.client(
+ "s3",
+ endpoint_url="https://s3.example.com",
+ region_name="johnny",
+ aws_access_key_id="GK31c9d2a7e5b84f60a1d7c3e9",
+ aws_secret_access_key="…",
+)
+s3.upload_file("report.pdf", "media-library", "reports/report.pdf")
+
+Node.js
+
+JavaScript
+import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+
+const s3 = new S3Client({
+ endpoint: "https://s3.example.com",
+ region: "johnny",
+ forcePathStyle: true,
+ credentials: { accessKeyId: "GK31c9d2a7e5b84f60a1d7c3e9", secretAccessKey: "…" },
+});
+await s3.send(new PutObjectCommand({ Bucket: "media-library", Key: "hello.txt", Body: "hello" }));
+
+Uploads straight from the browser
+
+To let a web page upload to a bucket without going through your server, sign a PUT URL on the server (Storage::temporaryUploadUrl() in Laravel, getSignedUrl with a PutObjectCommand in Node), then allow the page’s origin and PUT in the bucket’s CORS rule.
+
+When it does not connect
+
+ The bucket name ends up in the hostname (media-library.s3.example.com): path-style is off. Turn it on.
+
+ AccessDenied: the key has no scope on that bucket, or not the one the request needs — reading with a write-only key, changing CORS without full control. See scopes.
+
+ A signature error: the region is not johnny, or the secret is wrong.
+
+ A 404 page in the browser at https://s3.example.com: that is expected — requests without credentials get a friendly page instead of S3’s XML.
+
+---
+
+# Documentation
+
+URL: https://johnny.web.ap.it/docs/
+
+The Johnny documentation: install S3-compatible storage on one VPS, run it from the panel, hand out scoped keys, move buckets in and out, and automate it with the API and the CLI.
+
+QuickstartA DNS record, one clone, one script: what the autoinstaller asks, what it installs, where everything lands.
+ How it worksGarage, Caddy, the panel and cron on one server — and what Garage does not do.
+ Buckets and filesThe file browser, uploads, previews and share links; quotas, expiry rules and CORS.
+ Access keysFour scopes, keys for chosen buckets or for all of them, and the two keys Johnny keeps for itself.
+ Transfers and syncsImport, export and keep buckets in sync with other S3 providers and SFTP servers.
+ The API38 JSON endpoints with an OpenAPI spec, and one call to provision a bucket with its key.
+
+Johnny in one minute
+
+Object storage is the part of an app nobody wants to run, and the part a cloud bills by the gigabyte. Johnny makes it a piece of your own server:
+
+ S3, as it is — Garage stores the objects and speaks the S3 API, so the AWS CLI and SDKs, Laravel’s s3 disk, rclone and boto3 work unchanged.
+
+ The chores, done — HTTPS with Let’s Encrypt, a nightly copy of every bucket to SFTP servers with retention, nightly updates of Johnny and of the server with a rollback.
+
+ A panel — a file browser with previews and share links, bucket quotas, expiry rules and CORS, keys with one scope per bucket, transfers and scheduled syncs, two-factor sign-in.
+
+ Automation — a JSON API with Sanctum tokens and an OpenAPI spec, and a johnny CLI on the server.
+
+Where to go next
+
+Connect your appsLaravel, the AWS CLI, rclone, Python and Node.js: the endpoint, the region and path-style addressing.
+BackupsNightly SFTP backups of every bucket, dated folders and retention; replication to another Garage.
+UpdatesChannels, what one update does, the rollback, and the server’s own packages every night.
+The CLIjohnny on the server: status, buckets and keys, backup targets, updates.
+ConfigurationThe panel’s .env and every file Johnny writes under /etc and /var.
+What’s newJohnny 2: a new panel, keys with scopes, transfers and syncs, an API that covers all of it.
+
+ Prefer to read it all at once? The whole documentation is one plain-text file for you or your agent: llms-full.txt. Its index is llms.txt.
+
+---
+
+# Email, for password resets
+
+URL: https://johnny.web.ap.it/docs/email/
+
+Configure SMTP in the Johnny panel so that “Forgot your password?” sends a reset link: the .env lines, common providers, and the config cache.
+
+SMTP in panel/.env
+
+/opt/johnny/panel/.env
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.example.com
+MAIL_PORT=587
+MAIL_USERNAME=your-smtp-user@example.com
+MAIL_PASSWORD=your-smtp-password
+MAIL_SCHEME=tls
+MAIL_FROM_ADDRESS=noreply@yourdomain.com
+MAIL_FROM_NAME="Johnny Panel"
+
+Then rebuild the configuration cache:
+
+Terminal
+sudo -u www-data php /opt/johnny/panel/artisan config:cache
+
+From then on, Forgot your password? on the sign-in page sends a reset link.
+
+Common providers
+
+ProviderHostPortScheme
+Mailgunsmtp.mailgun.org587tls
+Amazon SESemail-smtp.<region>.amazonaws.com587tls
+Brevosmtp-relay.brevo.com587tls
+Postmarksmtp.postmarkapp.com587tls
+Gmailsmtp.gmail.com587tls
+Any SMTP serverits host465 / 587ssl / tls
+
+Without email
+
+Reset links stay in panel/storage/logs/laravel.log, readable on the server. Or skip the link altogether and set a new password from the server with artisan johnny:admin — see Accounts.
+
+---
+
+# Johnny — Your own S3, on one server
+
+URL: https://johnny.web.ap.it/
+
+S3-compatible object storage on your own VPS: Garage underneath, HTTPS, nightly backups and self-updates on top, a clean web panel and a JSON API to run it. One command to install, nothing to rent.
+
+v2.0.2A new panel, keys with scopes, transfers and syncs
+ Your own S3on one server.
+
+ Johnny turns a VPS into S3-compatible object storage: Garage underneath, HTTPS, nightly backups and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — the tools you use keep working, and nothing is billed per gigabyte.
+
+ Install Johnny
+ Watch it work
+
+ $sudo git clone https://github.com/andreapollastri/johnny /opt/johnny && sudo bash /opt/johnny/scripts/autoinstall.sh
+ one clone, one script
+
+ It is just S3. It looks after itself. Nothing to rent.
+
+ the real panel, in motion
+
+ Works with the S3 clients you already use
+ AWS CLI
+AWS SDKs
+Laravel
+rclone
+boto3
+Node.js
+Garage
+
+ Why
+ Object storage you own.
+Without the operations job.
+
+ A bucket on a cloud is easy until the bill grows, or a client wants the data in a country, or the backups are somebody else’s promise. Johnny gives you the bucket on a server of yours, and does the chores that come with it.
+
+ “what’s this month’s S3 bill?”
+
+ It is just S3
+
+ Garage speaks the S3 API, so the SDKs, the CLI and your Laravel disk keep working. The disk is the server’s: no egress, no per-request fees, no lock-in.
+
+ “did last night’s backup run?”
+
+ It looks after itself
+
+ Certificates renew on their own. Every bucket goes to your SFTP servers each night, with retention. Johnny and the server update overnight, with a rollback.
+
+ “can I have a key for the app?”
+
+ Keys you can hand out
+
+ One key per application, with one scope per bucket — read, read and write, write only, full control — or one scope on every bucket, the future ones too.
+
+ How it works
+ One VPS, four pieces
+
+ Garage keeps the objects on the server’s disk. Caddy puts HTTPS in front of it. The panel and its API manage it. Cron keeps it backed up and up to date.
+
+ Any S3 client
+you@laptop:~$ aws s3 cp ./cover.jpg s3://media-library/2026/
+upload: ./cover.jpg to s3://media-library/2026/cover.jpg
+you@laptop:~$ aws s3 ls s3://media-library/2026/
+ PRE 09/
+ PRE 10/
+2026-10-06 22:25:41 2400000 cover.jpg
+2026-10-08 09:12:03 48203776 teaser.mp4
+you@laptop:~$ aws s3 presign s3://media-library/2026/cover.jpg
+https://s3.example.com/media-library/2026/cover.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&…
+
+ Your apps
+
+ S3 clientCaddy :443Garage :3900disk
+
+ Caddy terminates TLS with a Let’s Encrypt certificate and hands signed S3 requests to Garage on the same server. A browser without credentials gets a friendly 404 instead of an XML error.
+
+ The panel
+
+ browserLaraveljohnny CLIGarage
+
+ Buckets, keys and permissions go through the johnny CLI, objects through the S3 API, transfers through rclone in the background.
+
+ Every night
+
+ 02:00 server02:30 Johnny03:00 backupSFTP
+
+ The architecture, piece by piece
+
+ Install
+One clone and sudo bash scripts/autoinstall.sh on a fresh Ubuntu 24.04 VPS: Garage, Caddy, rclone, cron and the panel.
+
+ Create a bucket
+From the panel, the API or the CLI. Set a quota, expiry rules for old files, CORS for the browser.
+
+ Hand out a key
+One per application, with the scope it needs. The panel shows the secret once, with the lines to paste.
+
+ Point your app at it
+Region johnny, a path-style endpoint, and the S3 client you already have.
+
+ 01 — Files
+ A file browser, not a bucket listing
+
+ Open a bucket and work with its files as you would on your laptop. Uploads go up in chunks through the panel, smaller than PHP’s own limits: there is no php.ini setting to raise, and a file can be as large as the disk allows.
+
+ Folders, drag and drop of files and whole folders, bulk delete
+
+ Previews of images, video, audio, PDF and text
+
+ Rename and move; filter by the start of a name
+
+ Share links: presigned URLs that expire, up to seven days
+
+ Buckets and files
+
+ previews, links that expire
+
+ 02 — Access keys
+ One key per app, one scope per bucket
+
+ Garage enforces three permissions — read, write and owner. The panel turns them into four scopes you can explain to anyone, and keeps track of the keys that should work everywhere.
+
+ Read only · Read and write · Write only · Full control
+
+ On the buckets you pick, or on all buckets — including the ones created later
+
+ The secret shown once, with ready-to-paste lines for Laravel, the AWS CLI, rclone, Python and Node.js
+
+ A page per key: its buckets and scopes, changed or revoked one by one
+
+ Access keys and scopes
+
+ 03 — Transfers
+ Bring buckets in. Send them out. Keep them in sync.
+
+ Add a connection to another provider or an SFTP server, then import a bucket, export one, or keep the two sides in sync on a schedule — as often as every minute. rclone does the work on the server, so the data never passes through your browser.
+
+ In or out, a whole bucket or one folder, copy or mirror, with a dry run first
+
+ Several buckets of a provider imported at once
+
+ Live progress, speed, time left and the log; cancel or run again
+
+ Syncs that never overlap: pause, run now, change, delete
+
+ Transfers and syncs
+
+ AWS S3Any region
+ Cloudflare R2Account endpoint
+ DigitalOcean SpacesEvery region
+ Backblaze B2S3 endpoint
+ WasabiS3 endpoint
+ Hetzner · ScalewayObject storage
+ MinIO · another JohnnyAny S3 endpoint
+ SFTP serverA VPS, a NAS, a storage box
+
+ 04 — The panel
+ A panel you will actually open
+
+ Quiet and keyboard-friendly: one bar on top, light and dark, no build step. Every signed-in user can do everything — it is your storage.
+
+ Stored data, disk space, the largest buckets and the latest transfers, at a glance.
+
+ Create, filter and delete buckets; the default bucket is protected. Import from another provider in one click.
+
+ Quotas on size and number of objects, expiry rules that delete old files under a folder, CORS for the browser.
+
+ Create a key for chosen buckets or for all of them; the secret is shown once, with the lines to paste.
+
+ A transfer at work: progress, speed, time left, and the last lines rclone wrote.
+
+ The build installed and the newest release, the channel, the nightly switches, and the server’s own packages.
+
+ ⌘K, Ctrl K or / — any page or bucket by typing its name.
+
+ The panel follows the system appearance, or the toggle in the bar.
+
+ A tour of the panel
+
+ 05 — The API
+ A bucket and its key, in one call
+
+ Everything the panel does, the JSON API does too: 38 endpoints for buckets and their settings, keys and scopes, connections, transfers and syncs. Onboard a tenant, a CI job or an internal tool without opening the panel.
+
+ Laravel Sanctum tokens, created in Settings or with artisan johnny:api-token
+
+ An OpenAPI 3 spec at /api/openapi.yaml, Swagger UI at /api/docs
+
+ Provisioning returns the credentials as an env map, ready for the app
+
+ The API reference
+
+ Provision a tenant
+curl -sS -X POST https://panel.example.com/api/buckets/provision \
+ -H "Authorization: Bearer $TOKEN" \
+ -H "Accept: application/json" -H "Content-Type: application/json" \
+ -d '{"bucket":"customer-orders","scope":"read-write"}'
+
+ 201 Created
+{
+ "bucket": "customer-orders",
+ "region": "johnny",
+ "endpoint": "https://s3.example.com",
+ "path_style": true,
+ "key_name": "customer-orders-3f9a1c7e",
+ "scope": "read-write",
+ "credentials": {
+ "access_key_id": "GK5d510a5dc69f28e6b744a688",
+ "secret_access_key": "…"
+ },
+ "env": {
+ "AWS_ACCESS_KEY_ID": "GK5d510a5dc69f28e6b744a688",
+ "AWS_SECRET_ACCESS_KEY": "…",
+ "AWS_DEFAULT_REGION": "johnny",
+ "AWS_ENDPOINT_URL": "https://s3.example.com"
+ }
+}
+
+ 1script to install
+
+ 4scopes per key and bucket
+
+ 38API endpoints
+
+ 1′the shortest sync interval
+
+ 0fees per gigabyte
+
+ Who it is for
+ One storage, many jobs
+
+ The same node holds an app’s uploads, a client’s tenant, last night’s database dump and the buckets you are moving out of a cloud.
+
+ Laravel appsUploads and media
+The s3 disk on your own server: avatars, invoices, exports, with a key per app and presigned links.
+read-write
+ Agencies & SaaSA bucket per tenant
+One API call creates the bucket and a key that works only there, and returns the .env lines.
+provision
+ BackupsOff the server
+Database dumps and archives in a write-only bucket, then out to a NAS or R2 every night — or every five minutes.
+write
+ Leaving a cloudBring it home
+Import whole buckets from AWS S3, Spaces or R2, keep them in sync while you switch, then stop the sync.
+mirror
+
+ Quickstart
+ From a fresh VPS to your first file
+
+ A fresh Ubuntu 24.04 VPS, a DNS record, ten minutes. Pick a step to watch it run.
+
+Click the terminal to skip to the end of a step. These are the installer’s own questions and lines; the full walkthrough is in the Quickstart.
+
+Step 1 — Point the DNS
+ubuntu@vps:~$ dig +short s3.example.com panel.s3.example.com
+203.0.113.10
+203.0.113.10
+
+ Read the full guide
+
+ QuestionsAsked before installing
+
+ Is Johnny free?
+Yes. Johnny is open source under the MIT license: install it on as many servers as you like. You pay for the VPS and its disk; there is no per-GB or per-request bill.
+Is it really S3?
+Johnny runs Garage, which speaks the S3 API apps use day to day: objects, multipart uploads, presigned URLs, CORS, expiry rules, Signature v4, with path-style addresses. Permissions are Garage’s own — read, write and owner per key and bucket — not IAM policies or ACLs, and there is no versioning or object lock. See what Garage does not do.
+What do I need to install it?
+A fresh Ubuntu 24.04 LTS VPS, a DNS record for the S3 hostname (and one for the panel) pointing at it before you start, and sudo. One clone and one script do the rest; the panel is optional.
+Does it work with Laravel?
+Yes: Laravel’s s3 disk with league/flysystem-aws-s3-v3, region johnny and a path-style endpoint. The panel writes the .env lines for you when it creates a key. See Connect your apps.
+Can I bring my buckets from AWS, R2 or Spaces?
+Yes. Transfers imports buckets from AWS S3, Cloudflare R2, DigitalOcean Spaces, Backblaze B2, Wasabi, Hetzner, Scaleway, MinIO, another Johnny or any S3 endpoint — and exports to them, once or on a schedule. See Transfers.
+How are my files backed up?
+Every night at 03:00 rclone copies every bucket to one or more SFTP servers, in a folder per day, and removes the days older than the retention (90 by default). For more, keep a bucket in sync with another provider or an SFTP server, as often as every minute. See Backups.
+How does it stay up to date?
+Every night the server’s packages update at 02:00 and Johnny installs the newest release of its channel at 02:30, after backing up the panel’s database; if the new build does not answer, the previous one comes back. See Updates.
+Is it a cluster?
+No: Johnny sets up Garage as a single node on one VPS, with the disk of that server. Its safety net is the nightly backup and the syncs to other servers and providers, not replication inside a cluster.
+Can I try it on my laptop?
+Yes. bash demo/up.sh starts a real Garage node, seeds about 1 GB of sample data and serves the panel on 127.0.0.1:8099. Nothing is installed system-wide. See Local demo.
+
+ Your own S3.
+Nothing to rent.
+
+ One clone, one script, one DNS record. Your first bucket can be live this afternoon.
+
+ $sudo git clone https://github.com/andreapollastri/johnny /opt/johnny && sudo bash /opt/johnny/scripts/autoinstall.sh
+
+ Get started Star on GitHub
+
+---
+
+# One VPS, four pieces
+
+URL: https://johnny.web.ap.it/docs/how-it-works/
+
+The architecture of Johnny: Garage stores the objects, Caddy serves S3 over HTTPS, a Laravel panel and API manage it, cron backs it up and updates it — and what Garage does not do.
+
+The pieces
+ ┌─────────────────────────── your VPS ───────────────────────────┐
+S3 clients ──443──▶ │ Caddy ── s3.example.com ────▶ Garage :3900 ──▶ /var/lib/johnny │
+browser ──443──▶ │ Caddy ── panel.example.com ─▶ Laravel panel (PHP-FPM) │
+ │ ├─ johnny CLI ──▶ Garage admin │
+ │ └─ rclone ─────▶ other S3, SFTP │
+ │ cron 02:00 · 02:30 · 03:00 ──▶ updates, rclone ──▶ SFTP │
+ └────────────────────────────────────────────────────────────────┘
+
+The pieces
+
+ GarageThe object store, by Deuxfleurs: one binary, run by systemd as johnny-garage under the johnny user, with its configuration in /etc/johnny/garage.toml and its data and metadata under /var/lib/johnny. It listens for S3 on 127.0.0.1:3900, in region johnny. Johnny sets it up as a single node.
+
+ CaddyServes the S3 hostname over HTTPS with a Let’s Encrypt certificate and passes signed requests to Garage. A request with no credentials — a browser opening the hostname — gets a friendly 404 page instead of Garage’s XML. The panel has a Caddy site of its own.
+
+ The panelA Laravel application in panel/, on PHP 8.6-FPM, with its own database, a scheduler that runs every minute, and the JSON API. It reads and writes objects with the S3 API, using the johnny-default key, and manages buckets, keys and permissions by running the johnny CLI as the johnny user.
+
+ The johnny CLI/usr/local/bin/johnny: Garage’s own commands for buckets, keys and the layout, plus backup targets and the updater. See The CLI.
+
+ rcloneMoves data: transfers and syncs started from the panel, and the nightly backup to SFTP servers. It runs on the server, so data goes from one side to the other without passing through a browser.
+
+ cron/etc/cron.d/johnny-nightly updates the server’s packages at 02:00, installs the newest build of Johnny at 02:30 and backs every bucket up at 03:00. /etc/cron.d/johnny-panel runs the panel’s scheduler every minute, for syncs and keys on all buckets.
+
+The keys Johnny keeps
+
+The autoinstaller creates two keys and writes their credentials under /etc/johnny/credentials/ (mode 700, files 600):
+
+KeyFileUsed byAccess
+johnny-defaultdefault-s3.envThe panel, and your first app if you likeFull control — read, write and owner — on every bucket
+johnny-backupbackup-internal-s3.envThe nightly backup, on http://127.0.0.1:3900 onlyRead only, on every bucket
+
+They are system keys: the panel never lists them among the access keys and the API refuses to change them, and every update makes sure they still reach every bucket — including buckets created with the CLI or an S3 client. Give your applications keys of their own.
+
+Backups are pushed
+
+Everything runs on the primary VPS. A backup server needs nothing installed — only SSH/SFTP, a user that can write under the backup path, and disk space. The same holds for the other side of a transfer: an S3 provider or an SFTP server you add as a connection.
+
+Where things live
+
+Files
+/opt/johnny/ # the checkout (any path outside /root); updates happen here
+├── panel/ # the Laravel panel and API; panel/.env
+└── scripts/ # installer, updater, migrations, backup
+/etc/johnny/
+├── garage.toml # Garage
+├── credentials/ # default-s3.env, backup-internal-s3.env
+├── backup.json # backup targets and retention
+├── update.env # channel and nightly switches
+└── repo.path # where the checkout is
+/var/lib/johnny/ # Garage's data and metadata
+/etc/cron.d/johnny-nightly # 02:00 server · 02:30 Johnny · 03:00 backup
+/etc/cron.d/johnny-panel # the panel's scheduler, every minute
+/etc/sudoers.d/johnny-panel # what the panel may run
+
+Every file, with what it holds: Configuration.
+
+What Garage does not do
+
+Garage implements the S3 API that applications use every day: objects, multipart uploads, presigned URLs, CopyObject, ListObjectsV2, CORS, expiry rules (expiration and aborting unfinished uploads), Signature v4. Johnny serves it with path-style addresses — https://s3.example.com/<bucket>/<key> — so turn path-style on in your clients (Connect your apps). A few parts of Amazon’s API are not there, and Johnny does not add them:
+
+ No IAM, bucket policies or ACLs. Permissions are Garage’s own: read, write and owner per key and bucket. Johnny turns them into four scopes. There is nothing finer — a key that can write can also overwrite and delete.
+
+ No versioning and no object lock. A deleted or overwritten object is gone: protect what matters with read-only keys and with backups.
+
+ No renaming of buckets or keys.
+
+ No replication endpoints, tagging or event notifications.
+
+Garage’s own S3 compatibility table has the details, endpoint by endpoint.
+
+---
+
+# Johnny on your laptop
+
+URL: https://johnny.web.ap.it/docs/local-demo/
+
+Run Johnny locally with a real Garage node and sample data, develop the panel, run the tests, and take the screenshots of the documentation again.
+
+The demo
+
+Terminal
+brew install garage # or put a Garage 2.x binary in PATH, or set GARAGE_BIN
+bash demo/up.sh # Garage + about 1 GB of sample data + the panel on http://127.0.0.1:8099
+bash demo/down.sh --wipe # stop it and delete the demo data
+
+Sign in with demo@johnny.test / johnny-demo. The seed creates eight buckets, seven application keys with different scopes, three API tokens, and provisions tenant-acme through the real API. Details are in demo/README.md.
+
+The screenshots
+
+The pictures of the panel on this site and in the README come from the demo:
+
+Terminal
+npm --prefix demo install
+node demo/screenshots.mjs # docs/img/*.jpg
+cd tools/docs-site && node media.mjs && php build.php
+
+When a screen’s layout moves, check the clips that use it in tools/docs-site/clips.php. See tools/docs-site/README.md.
+
+Developing the panel
+
+Terminal
+cd panel
+composer install
+composer test # PHPUnit: CLI parsers (real Garage 2.4 output), web UI, API, security guards
+vendor/bin/pint # code style
+php artisan schedule:work # scheduled syncs and keys for all buckets, without cron
+cd .. && python3 -m unittest discover -s scripts/tests
+
+GitHub Actions runs the panel’s tests, Pint, composer audit, the Python tests and ShellCheck on every push and pull request.
+
+This site
+
+johnny.web.ap.it is built from tools/docs-site into docs/, which Netlify publishes as it is: change a page in tools/docs-site/pages/, run php tools/docs-site/build.php, and commit both. Every page has an Edit this page link.
+
+---
+
+# A panel you will actually open
+
+URL: https://johnny.web.ap.it/docs/panel/
+
+A tour of the Johnny panel: the bar, the dashboard, Jump to…, light and dark, who can sign in, and how to install the panel on a server that skipped it.
+
+Jump to…, bucket settings, updates, two-factor and the dark theme, on the real panel.
+
+The bar
+
+Everything starts from one bar on top: Dashboard, Buckets, Access keys and Transfers (with the number of transfers under way), then Jump to…, the Updates page (the arrow, with a dot when a release is waiting), the theme, and the account menu with Settings, Updates and Log out.
+
+The dashboard
+
+What the node stores and how much room is left: stored data against the disk Garage writes to (GARAGE_DATA_DIR), the number of buckets, objects and keys, the largest buckets and those with most objects, and the latest transfers. Counting means listing every object, so the figures are cached for a minute; Refresh counts again.
+
+Jump to…
+
+⌘ K, Ctrl K or / opens it anywhere: type part of the name of a page or a bucket, move with the arrows, Enter to open.
+
+The pages
+
+ BucketsCreate and delete buckets; inside one, its files, its access keys, its settings and the lines to connect to it.
+ Access keysKeys for chosen buckets or for all of them, each with one scope.
+ TransfersConnections, imports, exports and scheduled syncs.
+ UpdatesThe installed build, the channel, the nightly switches and the server’s packages.
+ SettingsTwo-factor authentication and the tokens of the API.
+ API docsSwagger UI at /api/docs, linked from Settings.
+
+Light and dark
+
+The panel follows the appearance of the system; the toggle in the bar overrides it, on that browser.
+
+Who can sign in
+
+The panel has no roles: every account is an administrator and can do everything, including starting an update. Accounts are created on the server with artisan johnny:admin — there is no sign-up page. Keep the list short, and turn on two-factor authentication for each.
+
+ To give someone access to data without access to the panel, give them an access key with the scope they need, on the buckets they need.
+
+Install the panel later
+
+If you skipped the panel during the autoinstall, add it at any time:
+
+Terminal
+sudo bash scripts/install-panel.sh /opt/johnny https://panel.example.com
+
+The script installs PHP 8.6-FPM (from packages.sury.org) and Composer, runs the migrations and caches, writes the Garage credentials of default-s3.env into panel/.env, installs the scheduler (/etc/cron.d/johnny-panel) and the sudoers file the panel needs. Then add a Caddy site for it — config/caddy-panel.caddy.example:
+
+/etc/caddy/johnny-panel.caddy
+panel.example.com {
+ root * /opt/johnny/panel/public
+ encode gzip zstd
+ php_fastcgi unix//run/php/php8.6-fpm.sock
+ file_server
+}
+
+Import it from /etc/caddy/Caddyfile, reload Caddy, and create the first account.
+
+---
+
+# One clone, one script
+
+URL: https://johnny.web.ap.it/docs/quickstart/
+
+Install Johnny on a fresh Ubuntu 24.04 VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.
+
+On the VPS
+sudo git clone https://github.com/andreapollastri/johnny /opt/johnny
+cd /opt/johnny
+sudo bash scripts/autoinstall.sh
+
+Requirements
+
+ Ubuntu 24.04 LTS on the server, amd64 or arm64, with sudo. Other releases install with a warning and may need tweaks.
+
+ DNS before you start: an A (or AAAA) record for the S3 hostname — for example s3.example.com — and one for the panel, pointing at the server. Let’s Encrypt validates them while the installer runs.
+
+ Ports 80 and 443 open to the internet: 443 serves S3 and the panel, 80 answers Let’s Encrypt.
+
+ Disk: Garage keeps the objects under /var/lib/johnny/data, on the server’s own disk. Size the VPS, or mount a volume there, for what you will store.
+
+ For nightly backups, later: one or more servers reachable over SSH/SFTP from this one, with a user that can write under the backup path.
+
+Clone outside /root
+
+Clone into /opt/johnny (or any path outside /root): the panel runs as www-data and has to read the checkout. Johnny remembers where it is (/etc/johnny/repo.path) and updates itself in place, in that checkout.
+
+What the autoinstaller does
+
+ Packages. After a Continue? [y/N], it installs Python 3, Caddy, rclone, openssh-client, jq and friends, then runs scripts/install.sh: the Garage binary (v2.4.1 by default; set GARAGE_VERSION=vX.Y.Z for another), the johnny user, /etc/johnny/garage.toml and the johnny-garage service.
+
+ A single-node layout. It starts Garage and assigns the node its zone and capacity (JOHNNY_ZONE, JOHNNY_CAPACITY).
+
+ A bucket and two keys. Bucket default; key johnny-default for your apps and the panel, with full control of it; key johnny-backup, read only, for the nightly backup. Their credentials go to /etc/johnny/credentials/, readable by root only.
+
+ HTTPS. It asks for the public S3 hostname and writes a Caddy site for it, with an automatic Let’s Encrypt certificate, in front of Garage on 127.0.0.1:3900.
+
+ The panel, if you want it. It asks for its hostname (panel.<S3 hostname> by default) and installs PHP 8.6-FPM, Composer, the Laravel panel, its database and its scheduler, and a Caddy site for it. You can skip it and add it later.
+
+ Backups. /etc/johnny/backup.json with a 90-day retention and no targets yet: add them with sudo johnny backup create. See Backups.
+
+ The nightly schedule. /etc/cron.d/johnny-nightly: server packages at 02:00, Johnny at 02:30, the backup at 03:00. See Updates.
+
+Watch it run
+
+The installation as the installer prints it, step by step; the package output is folded into progress bars. Pick a step, or let them follow one another.
+
+Click the terminal to skip to the end of a step. These are the installer’s own questions and lines; the full walkthrough is in the Quickstart.
+
+Step 1 — Point the DNS
+ubuntu@vps:~$ dig +short s3.example.com panel.s3.example.com
+203.0.113.10
+203.0.113.10
+
+The first panel account
+
+The panel has no sign-up page: accounts are created on the server.
+
+Terminal
+sudo -u www-data php /opt/johnny/panel/artisan johnny:admin you@example.com 'a-strong-password'
+
+Open https://panel.<S3 hostname> and sign in. Then open Settings from the account menu, top right, and turn on two-factor authentication. Running the command again with the same email sets a new password.
+
+Store a file
+
+The default key is ready in /etc/johnny/credentials/default-s3.env, as four export lines. Source it on the server, or copy its values to your laptop, and use any S3 client:
+
+Terminal
+source /etc/johnny/credentials/default-s3.env # as root
+aws s3 cp ./cover.jpg s3://default/cover.jpg --endpoint-url "$AWS_ENDPOINT_URL"
+aws s3 ls s3://default --endpoint-url "$AWS_ENDPOINT_URL"
+
+For your applications, create a key of their own in the panel instead — one per application, with the scope it needs. See Access keys and Connect your apps.
+
+ The AWS CLI is not installed on the server by Johnny: use it from your laptop, or install it on the server yourself. Anything that speaks S3 works — rclone is already there.
+
+Without the autoinstaller
+
+To set the pieces up one by one — for example behind your own reverse proxy:
+
+Terminal
+sudo bash scripts/install.sh
+sudo systemctl start johnny-garage
+sudo bash scripts/bootstrap-single-node.sh
+
+Then put TLS in front of Garage yourself — config/caddy-johnny.caddy.example and config/nginx-johnny-s3.conf.example are starting points — and create buckets and keys with sudo -u johnny johnny bucket create … and key create …. The panel installs with scripts/install-panel.sh; see Install the panel later. A server set up this way has no /etc/cron.d/johnny-nightly: add the nightly lines yourself.
+
+Next: a tour of the panel · add a backup target · lock down the server.
+
+---
+
+# Security
+
+URL: https://johnny.web.ap.it/docs/security/
+
+Securing a Johnny server: the firewall, the credential files, panel accounts and two-factor, what the panel may run as root, secrets of connections and backups, and keys that cannot delete.
+
+The firewall
+
+Open 443 (S3 and the panel) and 80 (Let’s Encrypt), and restrict 22 to the addresses you work from. Everything else can stay closed:
+
+Terminal
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw allow from 198.51.100.7 to any port 22 proto tcp
+sudo ufw enable
+
+Garage’s S3, web, K2V and admin APIs listen on 127.0.0.1 only. Its RPC port, 3901, listens on every interface — it is what nodes of a cluster talk on, and it needs Garage’s RPC secret — so a firewall that opens only 22, 80 and 443 keeps it closed too.
+
+Credentials on the server
+
+ /etc/johnny/credentials/ is 700 and its files 600: the keys of the panel and of the backup.
+
+ /etc/johnny/backup.json is 600 and holds the backup targets’ passwords in plain text. Keep it to root, and give each target a user that can write only under the backup path.
+
+ panel/.env holds APP_KEY, which encrypts the secrets of connections in the panel’s database. Keep it out of backups that leave the server unencrypted.
+
+Panel accounts
+
+Every account can do everything: read every bucket, create keys, start an update. Create accounts only for the people who run the storage, turn on two-factor for each, and give everyone else an access key instead. Sign-in attempts are rate-limited; revoke an API token as soon as it may have leaked.
+
+What the panel may run
+
+The panel runs as www-data. /etc/sudoers.d/johnny-panel lets it run:
+
+ the johnny CLI as the johnny user — buckets, keys, permissions;
+
+ as root, only these exact command lines, for the Updates page — no wildcards, sudo matches the arguments as written: johnny update status, check, start, start --force, channel stable, channel beta, auto on, auto off, system-start, system-auto on, system-auto off.
+
+scripts/install-panel.sh installs it. For a manual install, check and copy the example — and change www-data if PHP-FPM runs as another user:
+
+Terminal
+sudo visudo -cf config/johnny-panel.sudoers.example
+sudo install -m 0440 config/johnny-panel.sudoers.example /etc/sudoers.d/johnny-panel
+
+Protecting the data
+
+ Keys that cannot delete: Garage has no permission to write without overwriting or deleting. Give read-only keys to whatever only reads.
+
+ No versioning: a deleted object is gone. The nightly backup and the syncs are your history.
+
+ Share links cannot be revoked before they expire: pick the shortest lifetime that works.
+
+ Mirror and the nightly rclone sync delete at the destination what the source no longer has. Use copy for exports you want to keep, and a dry run before a first mirror.
+
+ SFTP with keys: for off-site copies, prefer a connection with a private key to a password.
+
+Anonymous requests
+
+The S3 hostname answers a request without credentials — no Authorization header and no presigned query — with a static 404 page instead of Garage’s XML, so a browser that opens it sees nothing about the buckets.
+
+---
+
+# Bring buckets in, send them out, keep them in sync
+
+URL: https://johnny.web.ap.it/docs/transfers/
+
+Import buckets into Johnny from AWS S3, R2, Spaces, B2 and any S3 provider or SFTP server, export them, or keep them in sync on a schedule as often as every minute. Run by rclone on the server.
+
+A connection, its buckets, a new sync every 15 minutes, a transfer at work and a sync’s page.
+
+Where data can come from and go to
+
+ProviderWhat it needs
+Amazon S3An IAM access key and the region the bucket lives in; no endpoint
+Cloudflare R2The account endpoint (https://<account-id>.r2.cloudflarestorage.com) and an R2 API token with S3 credentials. A token limited to one bucket cannot list buckets: type the bucket name by hand
+DigitalOcean SpacesThe datacenter’s endpoint (fra1, ams3, nyc3…) and a Spaces key; the region stays us-east-1
+Backblaze B2 · WasabiThe S3 endpoint of the region and a key
+Hetzner · Scaleway Object StorageThe S3 endpoint of the location and a key
+MinIO · Johnny / Garage · other S3-compatibleEndpoint, region, access key, and path-style when the service needs it
+SFTP serverHost, port, user, and a password or a private key — a VPS, a NAS, a storage box
+
+Credentials that can read (to import) or write (to export) are enough. GET /api/providers lists the same providers with what each needs.
+
+Connections
+
+Add a connection on the Transfers page: a name, the provider, and its endpoint and key — or, for an SFTP server, host, port, user and a password or a private key without a passphrase, whose public half is in the user’s authorized_keys. Save and connect saves it and tries the credentials.
+
+ Secrets — keys, passwords and private keys — are stored encrypted in the panel’s database, never shown again, and only used on the server, by rclone, while a transfer runs.
+
+ The host key of an SFTP server is read with ssh-keyscan and pinned the first time it answers: a different server at the same address is refused until you save the connection again.
+
+ Check connection tries it again any time; a connection that does not answer shows not reachable.
+
+A connection’s page
+
+The buckets at the provider — or the folders of the SFTP server — with their creation date. Tick several and Import selected: each one is copied into a Johnny bucket of the same name. Import with options opens a new transfer for one; Export a bucket sends one of yours there.
+
+A new transfer
+
+ Direction — in imports into Johnny, from a bucket at the other provider to a bucket here; out exports from a bucket here to one there.
+
+ Buckets — the connection, the bucket there and the bucket on Johnny: an existing one, or a new name Johnny creates. Exporting to an S3 provider can create the bucket there too, if the key may. Optionally only one folder, such as uploads/2026/; files keep the same path at the destination.
+
+ How to copy — copy adds new and changed files and never deletes at the destination; mirror makes the destination identical to the source, deleting what the source does not have.
+
+ Dry run — for a transfer run once: list what would be copied or deleted, without changing anything. Do it before a first mirror; running a finished dry run again for real makes it real.
+
+ When — once, now, or keep in sync: see Scheduled syncs.
+
+Nothing is ever deleted at the source.
+
+With an SFTP server
+
+The other side is a path, not a bucket: backups/media (inside the folder the user lands in) or /srv/backups/media. Folders that do not exist are created. Files are compared by size and checksum; a server that cannot hash files — no shell access — is compared by size alone.
+
+A transfer at work
+
+Progress, speed, time left, errors, and the last 200 lines rclone wrote, live. Cancel transfer stops it; a cancelled or failed transfer can be started again, and the files already copied are skipped. Two transfers run at the same time by default (JOHNNY_TRANSFER_CONCURRENCY); the others wait their turn.
+
+Scheduled syncs
+
+A transfer with Keep in sync starts now, then repeats on its own; each run moves only what changed. The interval: every minute, 5, 15 or 30 minutes, every hour, 6 or 12 hours, every day, every week — or any number of minutes, hours or days.
+
+ Runs of the same sync never overlap: a run still going when the next is due is not doubled, the next starts when it ends.
+
+ A sync’s page shows its schedule and its latest runs — the newest 30 are kept — and lets you run it now, pause and resume it, change its interval or its mode, or delete it. Deleting a sync leaves the files already copied where they are, on both sides.
+
+The scheduler
+
+Syncs are started by the panel’s scheduler, which /etc/cron.d/johnny-panel runs every minute:
+
+/etc/cron.d/johnny-panel
+* * * * * www-data php /opt/johnny/panel/artisan schedule:run >/dev/null 2>&1
+
+scripts/install-panel.sh installs it, and migration 009 adds it to servers updated from 1.2.x. Without it, syncs only start while a Transfers page is open — and the page says so.
+
+Good to know
+
+ Leaving a cloud: import with keep in sync while your apps still write there, switch the apps to Johnny, let one more run go, then delete the sync.
+
+ Off-site copies: an export with copy to R2 or a NAS every hour is a second backup beside the nightly SFTP backup.
+
+ Faster on the server: set GARAGE_INTERNAL_ENDPOINT=http://127.0.0.1:3900 in panel/.env to let rclone reach Garage directly instead of through Caddy. See Configuration.
+
+From the API
+
+Connections, transfers and syncs have their own routes — /api/connections, /api/transfers, /api/syncs — with the same rules. See the API, with an example that starts a sync out to an SFTP server.
+
+---
+
+# It updates itself, and comes back if it fails
+
+URL: https://johnny.web.ap.it/docs/updates/
+
+How Johnny updates: stable and beta channels, what one update does, the automatic rollback, forced updates, the nightly schedule of Johnny and of the server’s packages, and update.env.
+
+Terminal
+sudo johnny update check # what the channel would install (JSON)
+sudo johnny update apply # install it now
+sudo johnny update status # the last check and the last run (JSON)
+
+Channels
+
+ stable (the default) — the newest release tag. Releases are tagged X.Y.Z; vX.Y.Z and X.Y tags are read too, and a tag is installed only when its VERSION file says the same version.
+
+ beta — the head of the main branch, for a server you test on.
+
+Switch with sudo johnny update channel stable|beta or on the Updates page. Builds come from JOHNNY_REPO in /etc/johnny/update.env: the checkout’s origin when it is an https://, ssh:// or git@ URL, otherwise the GitHub repository.
+
+An update never goes backwards: a build is installed only when it contains the installed commit. Back on stable after beta, Johnny keeps its main build until a release contains it — and so does a fresh clone, which runs the head of main. When nothing moves, check and the Updates page say why: no release yet, the installed build is newer (behind), the history differs (diverged), or the repository cannot be reached.
+
+What one update does
+
+ Fetch the build into the checkout — refused when tracked files have local changes, unless forced.
+
+ Back up the panel’s database — SQLite, MySQL/MariaDB or PostgreSQL, from panel/.env — into /var/backups/johnny; the newest 5 are kept.
+
+ Switch: the panel in maintenance mode, git checkout --force --detach <build>.
+
+ Install the build’s steps (scripts/update.sh): scripts to /usr/local/share/johnny, the panel’s composer install, migrations and caches, the pending numbered migrations of scripts/migrations/, the system keys on every bucket.
+
+ Check: maintenance off, PHP-FPM reloaded, then garage status, and the panel must boot and — when this server’s Caddy serves it — answer /up.
+
+The rollback. If a step after the checkout fails, the health check included, the previous commit is checked out again, the panel’s database is restored from the backup, and its install steps run again. A failure before the checkout — the repository not reachable, a tag whose VERSION does not match, the backup — changes nothing. One run at a time: the nightly runs wait for each other, and the panel’s buttons are disabled while one is under way.
+
+Force update — sudo johnny update apply --force, or the button — installs the channel’s newest build again even when it is the installed one, and also when the history differs; it discards local changes to tracked files. It never installs an older build.
+
+Every night
+
+TimeCommandSwitch
+02:00johnny update system --auto — the server’s packagessudo johnny update system-auto on|off (SYSTEM_UPDATE)
+02:30johnny update apply --auto — the newest build of the channelsudo johnny update auto on|off (AUTO_UPDATE)
+03:00The SFTP backup—
+
+From /etc/cron.d/johnny-nightly, logged to /var/log/johnny-update.log. With a switch off, the line still runs: apply --auto only checks, so the Updates page stays current; system --auto does nothing. Update and Update the server now on the panel, and apply or system by hand, run whatever the switches say.
+
+/etc/cron.d/johnny-nightly
+0 2 * * * root /usr/local/bin/johnny update system --auto >> /var/log/johnny-update.log 2>&1
+30 2 * * * root /usr/local/bin/johnny update apply --auto >> /var/log/johnny-update.log 2>&1
+0 3 * * * root /usr/local/share/johnny/scripts/johnny-nightly-backup.sh >> /var/log/johnny-nightly.log 2>&1
+
+The server itself
+
+sudo johnny update system, Update the server now, or the night at 02:00: apt-get update, full-upgrade and autoremove — Ubuntu and its security fixes, PHP, Caddy, rclone — keeping your changed configuration files; then composer self-update and rclone selfupdate when they were not installed from apt. PHP-FPM, Caddy and johnny-garage restart only if their packages changed, then the health check runs, with one more restart of all three if Johnny does not answer. The Updates page lists what changed.
+
+Garage itself is a binary installed by scripts/install.sh (GARAGE_VERSION), not an apt package: neither update changes its version.
+
+Reboots. When an update needs one (/run/reboot-required), the Updates page says so with the packages that need it. Johnny never reboots on its own unless you set SYSTEM_REBOOT=1 — and then only after a nightly run that needs it, five minutes later.
+
+update.env
+
+Written with these defaults on the first run; channel, auto and system-auto edit it, SYSTEM_REBOOT and JOHNNY_REPO are edited by hand.
+
+/etc/johnny/update.env
+UPDATE_CHANNEL=stable # or beta
+AUTO_UPDATE=1 # Johnny, nightly at 02:30
+SYSTEM_UPDATE=1 # server packages, nightly at 02:00
+SYSTEM_REBOOT=0 # 1: reboot 5 minutes after a nightly server update that needs it
+JOHNNY_REPO=https://github.com/andreapollastri/johnny.git
+
+From 1.2.x
+
+Nothing to do. The update that installs 2.0 migrates the panel’s database — connections, transfers, syncs, global keys — and runs three migrations: 009 installs the panel’s scheduler, 010 moves the panel to PHP 8.6, 011 takes PHP from packages.sury.org instead of the retired ondrej/php PPA. Buckets, keys and permissions are not touched.
+
+The PHP switch (scripts/switch-php.sh) installs PHP 8.6 beside 8.5 with the same extensions, carries the FPM pools over, checks that the panel boots on 8.6, then points Caddy and php at it and stops the 8.5 FPM (its packages stay). If a step fails, the panel stays on 8.5, which 2.0 still supports, and the update goes on. Run it again by hand with sudo bash /opt/johnny/scripts/switch-php.sh /opt/johnny 8.6.
+
+From 1.1.x
+
+Nothing to do either: on the next night the old line johnny update --pull (02:30) pulls main one last time, and its install steps run migration 008, which moves /etc/cron.d/johnny-nightly to the schedule above, installs jq, writes update.env with the defaults (stable, automatic updates and nightly server updates on), adds the update commands to the panel’s sudoers file, and runs a first check. To move over at once, run sudo johnny update --pull. A server set up without the autoinstaller has no nightly file: add the two johnny update lines yourself.
+
+Which version is installed
+
+Terminal
+johnny version
+
+---
+
+# What's new in 2.0
+
+URL: https://johnny.web.ap.it/docs/whats-new/
+
+What Johnny 2 brought: a new panel, access keys with scopes, imports, exports and scheduled syncs with other providers and SFTP servers, an API from 11 to 38 endpoints, and PHP 8.6.
+
+2.0.2 and 2.0.1
+
+ Updates started from the panel (2.0.2)
+The Update button starts the update through systemd-run, where root has no HOME: the install steps stopped at once and the previous build came back. The updater now takes HOME from /etc/passwd when it is missing. The nightly update and sudo johnny update apply were not affected.
+
+ A release to update to (2.0.1)
+No change to Johnny itself, published right after 2.0.0 so that servers have a newer release to install. The 1.3.0 tag is not a Johnny version: the updater refuses it, because its VERSION file says 2.0.0.
+
+The panel
+
+Neutral and minimal: white surfaces, hairline borders, colour only for state, and a light bar on top instead of the sidebar.
+
+ A new design
+One typeface, hairline borders, colour only for state; a bar on top with the pages, Jump to…, updates, the theme and an account menu. Light and dark. See The panel.
+
+ Jump to…
+⌘ K, Ctrl K or /: any page or bucket by name.
+
+ Dashboard
+Stored data, disk space, the largest buckets, the latest transfers.
+
+ File browser
+Drag and drop of files and whole folders; uploads in chunks, with no php.ini limits to raise; previews of images, video, audio, PDF and text; rename and move; bulk delete; share links up to 7 days; filter by name prefix. See Buckets and files.
+
+ Bucket settings
+Quotas on size and number of objects, expiry rules (optionally under one folder, and for unfinished multipart uploads), CORS.
+
+ Connect tab
+Ready-to-paste configuration for Laravel, the AWS CLI, rclone, Python and Node.js. See Connect your apps.
+
+Access keys and scopes
+
+ One scope per bucket
+Read only, read and write, write only, full control. Garage enforces read, write and owner and nothing finer. See Access keys.
+
+ Keys for all buckets
+A key can get one scope on every bucket, including the ones created later — from the panel or the API at once, and within five minutes when created elsewhere.
+
+ A page per key
+Its buckets and scopes, revoke, or one scope everywhere.
+
+ From a bucket
+Create a key that works only there, or give an existing key a scope.
+
+Transfers and scheduled syncs
+
+ Connections
+To AWS S3, Cloudflare R2, DigitalOcean Spaces, Backblaze B2, Wasabi, Hetzner, Scaleway, MinIO, another Johnny or any S3 endpoint — and to SFTP servers, with a password or a private key and a pinned host key. Secrets are stored encrypted.
+
+ Import and export
+A whole bucket or one folder, copy or mirror, dry run, several buckets at once; run by rclone in the background with live progress, speed, log, cancel and retry.
+
+ Scheduled syncs
+In or out, every minute, 5, 15 or 30 minutes, every hour, 6 or 12 hours, every day or week, or any number of minutes, hours or days. Runs never overlap; the latest 30 are kept.
+
+ The scheduler
+Migration 009 installs /etc/cron.d/johnny-panel, which runs the panel’s scheduler every minute. See The scheduler.
+
+The API
+
+From 11 to 38 endpoints, all in the OpenAPI spec (/api/openapi.yaml, Swagger UI at /api/docs): bucket settings (…/settings, …/quotas, …/cors, …/lifecycle), scopes and keys for all buckets, providers and connections, transfers and syncs. POST /api/buckets/provision takes an optional scope for the new key (full by default, as before). See The API.
+
+The server
+
+ PHP 8.6
+New servers get PHP 8.6. Migration 010 moves existing ones from 8.5 with scripts/switch-php.sh, checking the panel on 8.6 before switching; on any problem the server stays on 8.5, still supported.
+
+ PHP from packages.sury.org
+The ondrej/php PPA is being retired. PHP now comes from packages.sury.org (same maintainer, same packages); migration 011 moves existing servers over.
+
+ New panel settings
+GARAGE_INTERNAL_ENDPOINT, JOHNNY_RCLONE_BINARY, JOHNNY_PHP_BINARY, JOHNNY_TRANSFER_CONCURRENCY. See Configuration.
+
+ Dependencies
+Laravel 13.43, Symfony 8.1.11 with its security fixes; composer audit is clean.
+
+Upgrading from 1.2.x
+
+Nothing to do: the nightly update — or Update on the Updates page — migrates the panel’s database and runs migrations 009 (scheduler), 010 (PHP 8.6) and 011 (PHP from sury.org). Existing buckets, keys and permissions are not touched. From 1.1.x, see Updates.
+
+Earlier
+
+ 1.2.0
+The updater: release channels (stable, beta), nightly updates of Johnny and of the server, manual and forced updates, automatic rollback, and the panel’s Updates page.
+
+ 1.2.1
+Composer dependency updates.
+
+The full changelog

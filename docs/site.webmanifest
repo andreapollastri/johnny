@@ -1,0 +1,27 @@
+{
+    "name": "Johnny",
+    "short_name": "Johnny",
+    "description": "Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.",
+    "start_url": "/",
+    "display": "standalone",
+    "background_color": "#f7f8fa",
+    "theme_color": "#12151c",
+    "icons": [
+        {
+            "src": "/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "/icon-maskable.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

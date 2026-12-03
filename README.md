@@ -439,6 +439,8 @@ cd .. && python3 -m unittest discover -s scripts/tests
 
 GitHub Actions runs the panel tests, Pint, `composer audit`, the Python tests and ShellCheck on every push and pull request.
 
+The website, [johnny.web.ap.it](https://johnny.web.ap.it), is built from `tools/docs-site` into `docs/`, which Netlify publishes as it is: change a page in `tools/docs-site/pages/`, run `php tools/docs-site/build.php`, and commit both. See [`tools/docs-site/README.md`](tools/docs-site/README.md).
+
 ---
 
 ## Configuring SMTP for Password Reset
