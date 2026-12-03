@@ -1,0 +1,122 @@
+[
+    {
+        "slug": "404.html",
+        "title": "Page not found",
+        "kicker": "Johnny",
+        "path": "/404.html"
+    },
+    {
+        "slug": "access-keys",
+        "title": "One key per app, one scope per bucket",
+        "kicker": "Docs · The panel",
+        "path": "/docs/access-keys/"
+    },
+    {
+        "slug": "account",
+        "title": "Sign-in, two-factor and tokens",
+        "kicker": "Docs · The panel",
+        "path": "/docs/account/"
+    },
+    {
+        "slug": "api",
+        "title": "A bucket and its key, {in one call}",
+        "kicker": "Docs · Use it",
+        "path": "/docs/api/"
+    },
+    {
+        "slug": "backups",
+        "title": "Every bucket, every night",
+        "kicker": "Docs · Run it",
+        "path": "/docs/backups/"
+    },
+    {
+        "slug": "buckets",
+        "title": "Buckets, and the files in them",
+        "kicker": "Docs · The panel",
+        "path": "/docs/buckets/"
+    },
+    {
+        "slug": "cli",
+        "title": "The johnny CLI",
+        "kicker": "Docs · Use it",
+        "path": "/docs/cli/"
+    },
+    {
+        "slug": "configuration",
+        "title": "Configuration",
+        "kicker": "Docs · Deep dive",
+        "path": "/docs/configuration/"
+    },
+    {
+        "slug": "connect",
+        "title": "Point your app at it",
+        "kicker": "Docs · Use it",
+        "path": "/docs/connect/"
+    },
+    {
+        "slug": "docs",
+        "title": "The Johnny documentation",
+        "kicker": "Docs",
+        "path": "/docs/"
+    },
+    {
+        "slug": "email",
+        "title": "Email, for password resets",
+        "kicker": "Docs · Run it",
+        "path": "/docs/email/"
+    },
+    {
+        "slug": "home",
+        "title": "Your own S3. {Nothing to rent.}",
+        "kicker": "Self-hosted object storage",
+        "path": "/"
+    },
+    {
+        "slug": "how-it-works",
+        "title": "One VPS, four pieces",
+        "kicker": "Docs · Start",
+        "path": "/docs/how-it-works/"
+    },
+    {
+        "slug": "local-demo",
+        "title": "Johnny on your laptop",
+        "kicker": "Docs · Deep dive",
+        "path": "/docs/local-demo/"
+    },
+    {
+        "slug": "panel",
+        "title": "A panel you will actually open",
+        "kicker": "Docs · The panel",
+        "path": "/docs/panel/"
+    },
+    {
+        "slug": "quickstart",
+        "title": "One clone, one script",
+        "kicker": "Docs · Start",
+        "path": "/docs/quickstart/"
+    },
+    {
+        "slug": "security",
+        "title": "Security",
+        "kicker": "Docs · Run it",
+        "path": "/docs/security/"
+    },
+    {
+        "slug": "transfers",
+        "title": "In, out, and in sync",
+        "kicker": "Docs · The panel",
+        "path": "/docs/transfers/"
+    },
+    {
+        "slug": "updates",
+        "title": "It updates itself",
+        "kicker": "Docs · Run it",
+        "path": "/docs/updates/"
+    },
+    {
+        "slug": "whats-new",
+        "title": "What's new in 2.0",
+        "kicker": "Docs · Start",
+        "path": "/docs/whats-new/"
+    }
+]

@@ -1,0 +1,67 @@
+<?php
+
+return [
+    'path' => '/docs/whats-new/',
+    'title' => 'What’s new in Johnny 2',
+    'nav' => 'What’s new',
+    'h1' => 'What\'s new in 2.0',
+    'description' => 'What Johnny 2 brought: a new panel, access keys with scopes, imports, exports and scheduled syncs with other providers and SFTP servers, an API from 11 to 38 endpoints, and PHP 8.6.',
+    'lead' => 'A new panel: a new look, data that moves in and out of Johnny, keys with scopes, and an API that covers all of it. Servers on 1.2.x move over on their own with the nightly update. The full list is in <code>CHANGELOG.md</code>.',
+    'og' => ['title' => 'What\'s new in 2.0', 'kicker' => 'Docs · Start'],
+    'body' => function () { ?>
+
+<h3 id="v2-0-2">2.0.2 and 2.0.1</h3>
+<div class="defs">
+  <dl><dt>Updates started from the panel (2.0.2)</dt><dd>The <em>Update</em> button starts the update through <code>systemd-run</code>, where root has no <code>HOME</code>: the install steps stopped at once and the previous build came back. The updater now takes <code>HOME</code> from <code>/etc/passwd</code> when it is missing. The nightly update and <code>sudo johnny update apply</code> were not affected.</dd></dl>
+  <dl><dt>A release to update to (2.0.1)</dt><dd>No change to Johnny itself, published right after 2.0.0 so that servers have a newer release to install. The <code>1.3.0</code> tag is not a Johnny version: the updater refuses it, because its <code>VERSION</code> file says 2.0.0.</dd></dl>
+</div>
+
+<h2 id="panel">The panel</h2>
+<?= shot('dashboard', 'The 2.0 dashboard: 1.06 GB stored, 43.6% of the disk used, 8 buckets, 263 objects, 7 access keys, the largest buckets, and the recent transfers', ['caption' => 'Neutral and minimal: white surfaces, hairline borders, colour only for state, and a light bar on top instead of the sidebar.']) ?>
+<div class="defs">
+  <dl><dt>A new design</dt><dd>One typeface, hairline borders, colour only for state; a bar on top with the pages, <em>Jump to…</em>, updates, the theme and an account menu. Light and dark. See <a href="/docs/panel/">The panel</a>.</dd></dl>
+  <dl><dt>Jump to…</dt><dd><kbd>⌘</kbd> <kbd>K</kbd>, <kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>/</kbd>: any page or bucket by name.</dd></dl>
+  <dl><dt>Dashboard</dt><dd>Stored data, disk space, the largest buckets, the latest transfers.</dd></dl>
+  <dl><dt>File browser</dt><dd>Drag and drop of files and whole folders; uploads in chunks, with no <code>php.ini</code> limits to raise; previews of images, video, audio, PDF and text; rename and move; bulk delete; share links up to 7 days; filter by name prefix. See <a href="/docs/buckets/">Buckets and files</a>.</dd></dl>
+  <dl><dt>Bucket settings</dt><dd>Quotas on size and number of objects, expiry rules (optionally under one folder, and for unfinished multipart uploads), CORS.</dd></dl>
+  <dl><dt>Connect tab</dt><dd>Ready-to-paste configuration for Laravel, the AWS CLI, rclone, Python and Node.js. See <a href="/docs/connect/">Connect your apps</a>.</dd></dl>
+</div>
+
+<h2 id="keys">Access keys and scopes</h2>
+<div class="defs">
+  <dl><dt>One scope per bucket</dt><dd><em>Read only</em>, <em>read and write</em>, <em>write only</em>, <em>full control</em>. Garage enforces read, write and owner and nothing finer. See <a href="/docs/access-keys/">Access keys</a>.</dd></dl>
+  <dl><dt>Keys for all buckets</dt><dd>A key can get one scope on every bucket, including the ones created later — from the panel or the API at once, and within five minutes when created elsewhere.</dd></dl>
+  <dl><dt>A page per key</dt><dd>Its buckets and scopes, revoke, or one scope everywhere.</dd></dl>
+  <dl><dt>From a bucket</dt><dd>Create a key that works only there, or give an existing key a scope.</dd></dl>
+</div>
+
+<h2 id="transfers">Transfers and scheduled syncs</h2>
+<div class="defs">
+  <dl><dt>Connections</dt><dd>To AWS S3, Cloudflare R2, DigitalOcean Spaces, Backblaze B2, Wasabi, Hetzner, Scaleway, MinIO, another Johnny or any S3 endpoint — and to SFTP servers, with a password or a private key and a pinned host key. Secrets are stored encrypted.</dd></dl>
+  <dl><dt>Import and export</dt><dd>A whole bucket or one folder, copy or mirror, dry run, several buckets at once; run by rclone in the background with live progress, speed, log, cancel and retry.</dd></dl>
+  <dl><dt>Scheduled syncs</dt><dd>In or out, every minute, 5, 15 or 30 minutes, every hour, 6 or 12 hours, every day or week, or any number of minutes, hours or days. Runs never overlap; the latest 30 are kept.</dd></dl>
+  <dl><dt>The scheduler</dt><dd>Migration <code>009</code> installs <code>/etc/cron.d/johnny-panel</code>, which runs the panel’s scheduler every minute. See <a href="/docs/transfers/#scheduler">The scheduler</a>.</dd></dl>
+</div>
+
+<h2 id="api">The API</h2>
+<p>From 11 to 38 endpoints, all in the OpenAPI spec (<code>/api/openapi.yaml</code>, Swagger UI at <code>/api/docs</code>): bucket settings (<code>…/settings</code>, <code>…/quotas</code>, <code>…/cors</code>, <code>…/lifecycle</code>), scopes and keys for all buckets, providers and connections, transfers and syncs. <code>POST /api/buckets/provision</code> takes an optional <code>scope</code> for the new key (<code>full</code> by default, as before). See <a href="/docs/api/">The API</a>.</p>
+
+<h2 id="server">The server</h2>
+<div class="defs">
+  <dl><dt>PHP 8.6</dt><dd>New servers get PHP 8.6. Migration <code>010</code> moves existing ones from 8.5 with <code>scripts/switch-php.sh</code>, checking the panel on 8.6 before switching; on any problem the server stays on 8.5, still supported.</dd></dl>
+  <dl><dt>PHP from packages.sury.org</dt><dd>The ondrej/php PPA is being retired. PHP now comes from <code>packages.sury.org</code> (same maintainer, same packages); migration <code>011</code> moves existing servers over.</dd></dl>
+  <dl><dt>New panel settings</dt><dd><code>GARAGE_INTERNAL_ENDPOINT</code>, <code>JOHNNY_RCLONE_BINARY</code>, <code>JOHNNY_PHP_BINARY</code>, <code>JOHNNY_TRANSFER_CONCURRENCY</code>. See <a href="/docs/configuration/">Configuration</a>.</dd></dl>
+  <dl><dt>Dependencies</dt><dd>Laravel 13.43, Symfony 8.1.11 with its security fixes; <code>composer audit</code> is clean.</dd></dl>
+</div>
+
+<h2 id="upgrading">Upgrading from 1.2.x</h2>
+<p>Nothing to do: the nightly update — or <em>Update</em> on the Updates page — migrates the panel’s database and runs migrations <code>009</code> (scheduler), <code>010</code> (PHP 8.6) and <code>011</code> (PHP from sury.org). Existing buckets, keys and permissions are not touched. From 1.1.x, see <a href="/docs/updates/#from-1-1">Updates</a>.</p>
+
+<h2 id="earlier">Earlier</h2>
+<div class="defs">
+  <dl><dt>1.2.0</dt><dd>The updater: release channels (stable, beta), nightly updates of Johnny and of the server, manual and forced updates, automatic rollback, and the panel’s Updates page.</dd></dl>
+  <dl><dt>1.2.1</dt><dd>Composer dependency updates.</dd></dl>
+</div>
+<p><a class="more" href="<?= REPO ?>/blob/main/CHANGELOG.md">The full changelog <?= icon('arrow') ?></a></p>
+<?php },
+];

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quickstart: install Johnny on a VPS — Johnny</title>
+<meta name="description" content="Install Johnny on a fresh Ubuntu 24.04 VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.">
+<link rel="canonical" href="https://johnny.web.ap.it/docs/quickstart/">
+<meta name="author" content="Andrea Pollastri">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0d11" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Johnny">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="One clone, one script">
+<meta property="og:description" content="Install Johnny on a fresh Ubuntu 24.04 VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.">
+<meta property="og:url" content="https://johnny.web.ap.it/docs/quickstart/">
+<meta property="og:image" content="https://johnny.web.ap.it/og/quickstart.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="One clone, one script — Johnny, your own S3 on one server">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="One clone, one script">
+<meta name="twitter:description" content="Install Johnny on a fresh Ubuntu 24.04 VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.">
+<meta name="twitter:image" content="https://johnny.web.ap.it/og/quickstart.png">
+<meta name="twitter:image:alt" content="One clone, one script — Johnny, your own S3 on one server">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="sitemap" type="application/xml" href="/sitemap.xml">
+<link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css?v=02e40600e2">
+<script>(function(){try{var t=localStorage.getItem('johnny-theme');}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');})();</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"One clone, one script","description":"Install Johnny on a fresh Ubuntu 24.04 VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.","url":"https://johnny.web.ap.it/docs/quickstart/","image":"https://johnny.web.ap.it/og/quickstart.png","inLanguage":"en","dateModified":"2026-12-03","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"Quickstart","item":"https://johnny.web.ap.it/docs/quickstart/"}]}]}</script></head>
+<body class="layout-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.0.2</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="/docs/">Docs</a><a href="/docs/quickstart/" aria-current="page">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/">What’s new</a>    </nav>
+    <div class="header-actions">
+      <button type="button" class="search-btn" data-search aria-label="Search the docs"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="label">Search the docs…</span><kbd data-kbd>Ctrl K</kbd></button>
+      <a class="icon-btn" href="https://github.com/andreapollastri/johnny" aria-label="Johnny on GitHub"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg></a>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch between light and dark"><svg class="theme-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="theme-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button type="button" class="icon-btn menu-btn" data-menu aria-label="Menu" aria-expanded="false"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="docs">
+  <nav class="docs-nav" aria-label="Documentation">
+          <h5>Start</h5>
+      <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/quickstart/" aria-current="page">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul>
+          <h5>The panel</h5>
+      <ul><li><a href="/docs/panel/">A tour of the panel</a></li><li><a href="/docs/buckets/">Buckets and files</a></li><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers and syncs</a></li><li><a href="/docs/account/">Sign-in and 2FA</a></li></ul>
+          <h5>Use it</h5>
+      <ul><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/api/">The API</a></li><li><a href="/docs/cli/">The CLI</a></li></ul>
+          <h5>Run it</h5>
+      <ul><li><a href="/docs/backups/">Backups</a></li><li><a href="/docs/updates/">Updates</a></li><li><a href="/docs/email/">Email</a></li><li><a href="/docs/security/">Security</a></li></ul>
+          <h5>Deep dive</h5>
+      <ul><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/local-demo/">Local demo</a></li></ul>
+      </nav>
+  <main id="main" class="docs-main">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Start</span></nav>
+    <header class="docs-head">
+      <h1>One clone, one script</h1>
+      <p class="lead">A fresh Ubuntu 24.04 LTS VPS and a DNS record that already points at it. The autoinstaller asks for the S3 hostname and whether you want the panel, and does the rest.</p>    </header>
+    <article class="prose">
+<div class="code"><div class="code-bar"><span>On the VPS</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">sudo</span> <span class="k">git</span> clone https://github.com/andreapollastri/johnny /opt/johnny
+<span class="k">cd</span> /opt/johnny
+<span class="k">sudo</span> <span class="k">bash</span> scripts/autoinstall.sh</code></pre></div>
+<h2 id="requirements">Requirements<a class="anchor" href="#requirements" aria-label="Link to this section">#</a></h2>
+<ul>
+  <li><strong>Ubuntu 24.04 LTS</strong> on the server, amd64 or arm64, with <code>sudo</code>. Other releases install with a warning and may need tweaks.</li>
+  <li><strong>DNS before you start</strong>: an <code>A</code> (or <code>AAAA</code>) record for the S3 hostname — for example <code>s3.example.com</code> — and one for the panel, pointing at the server. Let’s Encrypt validates them while the installer runs.</li>
+  <li><strong>Ports 80 and 443</strong> open to the internet: 443 serves S3 and the panel, 80 answers Let’s Encrypt.</li>
+  <li><strong>Disk</strong>: Garage keeps the objects under <code>/var/lib/johnny/data</code>, on the server’s own disk. Size the VPS, or mount a volume there, for what you will store.</li>
+  <li>For <a href="/docs/backups/">nightly backups</a>, later: one or more servers reachable over <strong>SSH/SFTP</strong> from this one, with a user that can write under the backup path.</li>
+</ul>
+<h2 id="clone">Clone outside <code>/root</code><a class="anchor" href="#clone" aria-label="Link to this section">#</a></h2>
+<p>Clone into <code>/opt/johnny</code> (or any path outside <code>/root</code>): the panel runs as <code>www-data</code> and has to read the checkout. Johnny remembers where it is (<code>/etc/johnny/repo.path</code>) and <a href="/docs/updates/">updates itself in place</a>, in that checkout.</p>
+<h2 id="autoinstall">What the autoinstaller does<a class="anchor" href="#autoinstall" aria-label="Link to this section">#</a></h2>
+<ol class="numbered">
+  <li><strong>Packages.</strong> After a <em>Continue? [y/N]</em>, it installs Python 3, Caddy, rclone, <code>openssh-client</code>, <code>jq</code> and friends, then runs <code>scripts/install.sh</code>: the Garage binary (v2.4.1 by default; set <code>GARAGE_VERSION=vX.Y.Z</code> for another), the <code>johnny</code> user, <code>/etc/johnny/garage.toml</code> and the <code>johnny-garage</code> service.</li>
+  <li><strong>A single-node layout.</strong> It starts Garage and assigns the node its zone and capacity (<code>JOHNNY_ZONE</code>, <code>JOHNNY_CAPACITY</code>).</li>
+  <li><strong>A bucket and two keys.</strong> Bucket <code>default</code>; key <code>johnny-default</code> for your apps and the panel, with full control of it; key <code>johnny-backup</code>, read only, for the nightly backup. Their credentials go to <code>/etc/johnny/credentials/</code>, readable by root only.</li>
+  <li><strong>HTTPS.</strong> It asks for the public S3 hostname and writes a Caddy site for it, with an automatic Let’s Encrypt certificate, in front of Garage on <code>127.0.0.1:3900</code>.</li>
+  <li><strong>The panel</strong>, if you want it. It asks for its hostname (<code>panel.&lt;S3 hostname&gt;</code> by default) and installs PHP 8.6-FPM, Composer, the Laravel panel, its database and its scheduler, and a Caddy site for it. You can skip it and <a href="/docs/panel/#install-later">add it later</a>.</li>
+  <li><strong>Backups.</strong> <code>/etc/johnny/backup.json</code> with a 90-day retention and no targets yet: add them with <code>sudo johnny backup create</code>. See <a href="/docs/backups/">Backups</a>.</li>
+  <li><strong>The nightly schedule.</strong> <code>/etc/cron.d/johnny-nightly</code>: server packages at 02:00, Johnny at 02:30, the backup at 03:00. See <a href="/docs/updates/">Updates</a>.</li>
+</ol>
+<h3 id="watch-it-run">Watch it run<a class="anchor" href="#watch-it-run" aria-label="Link to this section">#</a></h3>
+<p>The installation as the installer prints it, step by step; the package output is folded into progress bars. Pick a step, or let them follow one another.</p>
+<div class="qs" data-qs id="install-player-2"><div><ol class="qs-steps" role="tablist" aria-label="The installation, step by step"><li class="qs-step"><button type="button" role="tab" data-step="0" aria-selected="true" tabindex="0"><b>Point the DNS</b><small>An <code>A</code> (or <code>AAAA</code>) record for the S3 hostname, and one for the panel, at the VPS — before you start: Let’s Encrypt checks them.</small></button></li><li class="qs-step"><button type="button" role="tab" data-step="1" aria-selected="false" tabindex="-1"><b>Clone the repository</b><small>Into <code>/opt/johnny</code>, not under <code>/root</code>: the panel runs as <code>www-data</code>, and updates happen in this checkout.</small></button></li><li class="qs-step"><button type="button" role="tab" data-step="2" aria-selected="false" tabindex="-1"><b>Run the autoinstaller</b><small>Packages, Garage, a single-node layout, the <code>default</code> bucket and two keys, written to <code>/etc/johnny/credentials/</code>.</small></button></li><li class="qs-step"><button type="button" role="tab" data-step="3" aria-selected="false" tabindex="-1"><b>HTTPS and the panel</b><small>The S3 hostname gets a Caddy site with a Let’s Encrypt certificate; the panel, if you want it, its own hostname.</small></button></li><li class="qs-step"><button type="button" role="tab" data-step="4" aria-selected="false" tabindex="-1"><b>Sign in and store a file</b><small>Create the first panel account, then point any S3 client at the endpoint with the default key.</small></button></li></ol><p class="qs-after">Click the terminal to skip to the end of a step. These are the installer’s own questions and lines; the full walkthrough is in the <a href="/docs/quickstart/">Quickstart</a>.</p></div><div><div class="term" data-term data-prompt="ubuntu@vps:~$"><div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title" data-term-title>Step 1 — Point the DNS</span><span class="term-actions"><button type="button" data-term-replay aria-label="Replay"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Replay</span></button></span></div><pre class="term-body" tabindex="0" aria-label="Step 1 — Point the DNS"><span class="term-line"><span class="term-prompt">ubuntu@vps:~$</span> <span class="term-cmd">dig +short s3.example.com panel.s3.example.com</span></span><span class="term-line">203.0.113.10</span><span class="term-line">203.0.113.10</span></pre><script type="application/json" class="term-script">[{"c":"dig +short s3.example.com panel.s3.example.com","nocopy":true},{"o":"203.0.113.10","d":500},{"o":"203.0.113.10"}]</script></div></div><script type="application/json" class="qs-data">[{"title":"Step 1 — Point the DNS","script":[{"c":"dig +short s3.example.com panel.s3.example.com","nocopy":true},{"o":"203.0.113.10","d":500},{"o":"203.0.113.10"}]},{"title":"Step 2 — Clone the repository","script":[{"c":"sudo git clone https://github.com/andreapollastri/johnny /opt/johnny"},{"o":"Cloning into '/opt/johnny'...","d":400},{"c":"cd /opt/johnny"}]},{"title":"Step 3 — Run the autoinstaller","script":[{"c":"sudo bash scripts/autoinstall.sh","p":"ubuntu@vps:/opt/johnny$"},{"o":[["=== Johnny autoinstall ===","hl"]],"d":400},{"o":"This will install Garage, Caddy (HTTPS), rclone, and the johnny CLI.","d":60},{"ask":"Continue? [y/N]","a":"y"},{"bar":"apt-get install python3 caddy rclone openssh-client jq … ","ms":1600},{"o":"Downloading Garage v2.4.1 (x86_64-unknown-linux-musl)...","d":200},{"o":"Created /etc/johnny/garage.toml — edit if needed.","d":300},{"o":"Service installed. Start with: systemctl start johnny-garage","d":60},{"o":"Assigning layout: zone=dc1 capacity=1G node=a1b2c3d4e5f60718","d":400},{"o":"Applying layout version 1 (first apply on a fresh cluster).","d":200},{"o":[["✓ ","ok"],["bucket default · keys johnny-default and johnny-backup · /etc/johnny/credentials/","dim"]],"d":500}]},{"title":"Step 4 — HTTPS and the panel","script":[{"o":[["=== TLS / domain (Caddy + Let's Encrypt) ===","hl"]],"d":200},{"ask":"Public domain for S3 API (DNS must already point here), e.g. storage.example.com:","a":"s3.example.com"},{"o":""},{"o":[["=== Laravel panel (optional) ===","hl"]],"d":500},{"ask":"Install web panel hostname [panel.s3.example.com]:","a":""},{"ask":"Install Laravel panel now? [y/N]","a":"y"},{"bar":"PHP 8.6-FPM, Composer, migrations, scheduler ","ms":2000},{"o":"Laravel panel installed at /opt/johnny/panel","d":200},{"o":"Panel URL: https://panel.s3.example.com","d":60},{"o":""},{"o":[["=== Done ===","hl"]],"d":400},{"o":"S3 endpoint: https://s3.example.com","d":60},{"o":"Default app credentials: /etc/johnny/credentials/default-s3.env  (source before aws s3 ...)","d":60},{"o":"Updates: the newest release every night at 02:30, server packages at 02:00","d":60},{"o":"Web panel: https://panel.s3.example.com","d":60}]},{"title":"Step 5 — Sign in, store a file","script":[{"c":"sudo -u www-data php /opt/johnny/panel/artisan johnny:admin you@example.com 'a-strong-password'","p":"ubuntu@vps:/opt/johnny$"},{"o":[["User created.","ok"]],"d":500},{"c":"sudo cat /etc/johnny/credentials/default-s3.env","p":"ubuntu@vps:/opt/johnny$"},{"o":[["# johnny-default — use with AWS CLI / SDK (HTTPS endpoint set after domain step)","dim"]],"d":300},{"o":"export AWS_ACCESS_KEY_ID=GK8d2f0c1a9b3e4d5f6a7b8c9d","d":60},{"o":"export AWS_SECRET_ACCESS_KEY=5e1f…","d":60},{"o":"export AWS_DEFAULT_REGION=johnny","d":60},{"o":"export AWS_ENDPOINT_URL=https://s3.example.com","d":60},{"o":""},{"o":[["# on your laptop, with those four variables exported:","dim"]],"d":400},{"c":"aws s3 cp ./cover.jpg s3://default/cover.jpg","p":"you@laptop:~$","nocopy":true},{"o":"upload: ./cover.jpg to s3://default/cover.jpg","d":700}]}]</script></div>
+<h2 id="first-account">The first panel account<a class="anchor" href="#first-account" aria-label="Link to this section">#</a></h2>
+<p>The panel has no sign-up page: accounts are created on the server.</p>
+<div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">sudo</span> <span class="f">-u</span> www-data <span class="k">php</span> /opt/johnny/panel/artisan johnny:admin you@example.com <span class="s">&#039;a-strong-password&#039;</span></code></pre></div><p>Open <code>https://panel.&lt;S3 hostname&gt;</code> and sign in. Then open <em>Settings</em> from the account menu, top right, and turn on <a href="/docs/account/#two-factor">two-factor authentication</a>. Running the command again with the same email sets a new password.</p>
+<h2 id="first-file">Store a file<a class="anchor" href="#first-file" aria-label="Link to this section">#</a></h2>
+<p>The default key is ready in <code>/etc/johnny/credentials/default-s3.env</code>, as four <code>export</code> lines. Source it on the server, or copy its values to your laptop, and use any S3 client:</p>
+<div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">source</span> /etc/johnny/credentials/default-s3.env      <span class="c"># as root</span>
+<span class="k">aws</span> s3 cp ./cover.jpg s3://default/cover.jpg <span class="f">--endpoint-url</span> <span class="s">&quot;$AWS_ENDPOINT_URL&quot;</span>
+<span class="k">aws</span> s3 ls s3://default <span class="f">--endpoint-url</span> <span class="s">&quot;$AWS_ENDPOINT_URL&quot;</span></code></pre></div><p>For your applications, create a key of their own in the panel instead — one per application, with the scope it needs. See <a href="/docs/access-keys/">Access keys</a> and <a href="/docs/connect/">Connect your apps</a>.</p>
+<div class="callout note"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg><div><p>The AWS CLI is not installed on the server by Johnny: use it from your laptop, or install it on the server yourself. Anything that speaks S3 works — rclone is already there.</p></div></div>
+<h2 id="manual">Without the autoinstaller<a class="anchor" href="#manual" aria-label="Link to this section">#</a></h2>
+<p>To set the pieces up one by one — for example behind your own reverse proxy:</p>
+<div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">sudo</span> <span class="k">bash</span> scripts/install.sh
+<span class="k">sudo</span> <span class="k">systemctl</span> start johnny-garage
+<span class="k">sudo</span> <span class="k">bash</span> scripts/bootstrap-single-node.sh</code></pre></div><p>Then put TLS in front of Garage yourself — <code>config/caddy-johnny.caddy.example</code> and <code>config/nginx-johnny-s3.conf.example</code> are starting points — and create buckets and keys with <code>sudo -u johnny johnny bucket create …</code> and <code>key create …</code>. The panel installs with <code>scripts/install-panel.sh</code>; see <a href="/docs/panel/#install-later">Install the panel later</a>. A server set up this way has no <code>/etc/cron.d/johnny-nightly</code>: add the <a href="/docs/updates/#nightly">nightly lines</a> yourself.</p>
+<p class="requirements"><strong>Next:</strong> <a href="/docs/panel/">a tour of the panel</a> · <a href="/docs/backups/">add a backup target</a> · <a href="/docs/security/">lock down the server</a>.</p>
+    </article>
+    <nav class="pager" aria-label="Next and previous">
+      <a class="prev" href="/docs/"><small>← Previous</small>Overview</a>      <a class="next" href="/docs/how-it-works/"><small>Next →</small>How it works</a>    </nav>
+  </main>
+  <aside class="toc" aria-label="On this page">
+          <h5>On this page</h5>
+      <ul><li class=""><a href="#requirements">Requirements</a></li><li class=""><a href="#clone">Clone outside /root</a></li><li class=""><a href="#autoinstall">What the autoinstaller does</a></li><li class="sub"><a href="#watch-it-run">Watch it run</a></li><li class=""><a href="#first-account">The first panel account</a></li><li class=""><a href="#first-file">Store a file</a></li><li class=""><a href="#manual">Without the autoinstaller</a></li></ul>
+        <a class="edit" href="https://github.com/andreapollastri/johnny/edit/main/tools/docs-site/pages/quickstart.php"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit this page</a>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span></a>
+        <p>Your own S3, on one server.<br>Open source, MIT. Made in Milan by <a href="https://web.ap.it">Andrea Pollastri</a>.</p>
+      </div>
+      <div><h4>Start</h4><ul><li><a href="/docs/quickstart/">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul></div>
+      <div><h4>Docs</h4><ul><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers</a></li><li><a href="/docs/api/">API</a></li><li><a href="/docs/updates/">Updates</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/andreapollastri/johnny">GitHub</a></li><li><a href="https://github.com/andreapollastri/johnny/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/andreapollastri/johnny/releases">Releases</a></li><li><a href="https://github.com/andreapollastri/johnny/issues">Issues</a></li></ul></div>
+      <div><h4>Family</h4><ul><li><a href="https://studio.web.ap.it/">Studio</a></li><li><a href="https://larapilot.web.ap.it/">Larapilot</a></li><li><a href="https://cipi.sh/">Cipi</a></li><li><a href="https://boogle.web.ap.it/">Boogle</a></li><li><a href="https://hackly.web.ap.it/">Hackly</a></li></ul></div>
+    </div>
+    <p class="footer-note">An independent project, not affiliated with or endorsed by Amazon Web Services or Deuxfleurs. Amazon S3 is a trademark of Amazon.com, Inc. Johnny installs <a href="https://garagehq.deuxfleurs.fr/">Garage</a>, free software by Deuxfleurs, as it is, and speaks the part of the S3 API that Garage implements — see <a href="/docs/how-it-works/#what-garage-does-not-do">what Garage does not do</a>.</p>
+    <div class="footer-bottom"><span>© 2026 Andrea Pollastri · MIT License</span><span><a href="/llms.txt">llms.txt</a> · <a href="/sitemap.xml">Sitemap</a></span></div>
+  </div>
+</footer>
+<div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search the docs" hidden>
+  <div class="search-panel">
+    <label class="search-input"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="sr-only">Search the docs</span><input type="search" placeholder="Search the docs — buckets, keys, syncs, commands…" autocomplete="off" spellcheck="false"></label>
+    <div class="search-results" role="listbox" aria-label="Results"></div>
+    <div class="search-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>↵</kbd> to open</span><span><kbd>esc</kbd> to close</span></div>
+  </div>
+</div>
+<script src="/assets/site.js?v=5c15af5154" defer></script>
+</body>
+</html>

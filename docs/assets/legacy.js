@@ -1,0 +1,3 @@
+// The anchors of the one-page site (johnny.web.ap.it/#…), and the page each one lives on now. Built by build.php from legacy.json.
+window.JOHNNY_LEGACY = {"docs":"/docs/","doc-overview":"/docs/","doc-requirements":"/docs/quickstart/#requirements","doc-install":"/docs/quickstart/","doc-panel":"/docs/panel/","doc-demo":"/docs/local-demo/","doc-cli":"/docs/cli/","doc-backups":"/docs/backups/","doc-api":"/docs/api/","doc-laravel":"/docs/connect/#laravel","doc-updates":"/docs/updates/","doc-security":"/docs/security/","doc-config":"/docs/configuration/"};
+(function () { var h = location.hash.slice(1), to = h && window.JOHNNY_LEGACY[decodeURIComponent(h)]; if (to) location.replace(to); })();

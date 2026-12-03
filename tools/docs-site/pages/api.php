@@ -1,0 +1,124 @@
+<?php
+
+$ep = static fn (string $method, string $path, string $what): array => [
+    implode(' ', array_map(static fn (string $m): string => '<span class="badge">'.$m.'</span>', explode(' ', $method))),
+    '<code>'.e($path).'</code>',
+    $what,
+];
+
+return [
+    'path' => '/docs/api/',
+    'title' => 'The Johnny API',
+    'nav' => 'The API',
+    'h1' => 'The API',
+    'description' => 'The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 38 endpoints for buckets and their settings, keys and scopes, connections, transfers and syncs.',
+    'lead' => 'Everything the panel does, the API does too: 38 JSON endpoints for buckets and their settings, keys and scopes, connections, transfers and syncs — and one call that creates a bucket with a key of its own. Objects themselves are read and written with the S3 API, using an access key.',
+    'og' => ['title' => 'A bucket and its key, {in one call}', 'kicker' => 'Docs · Use it'],
+    'body' => function () use ($ep) { ?>
+
+<h2 id="auth">Authentication</h2>
+<p>Every endpoint except the documentation takes a Laravel Sanctum personal access token — created in <a href="/docs/account/#api-tokens"><em>Settings → Panel API tokens</em></a> or with <code>artisan johnny:api-token</code>. Send it with every request:</p>
+<?= code(<<<'TXT'
+Authorization: Bearer <your-token>
+Accept: application/json
+TXT, 'http') ?>
+<p>The base URL is the panel’s: <code>https://panel.example.com/api</code>.</p>
+
+<h2 id="openapi">The spec and Swagger UI</h2>
+<p>The full contract, with every field and response, is an OpenAPI 3 spec served by the panel at <code>/api/openapi.yaml</code>. <code>/api/docs</code> renders it with Swagger UI, in the browser, without a token. Generate a client from it, or import it into Postman or Insomnia.</p>
+
+<h2 id="conventions">Conventions</h2>
+<ul>
+  <li>Reads answer <code>{"data": …}</code>; errors answer <code>{"message": "…", "detail": "…"}</code>.</li>
+  <li><code>422</code> is a validation error, <code>409</code> a resource that is busy or in use — a transfer running, a connection used by a sync — <code>404</code> an unknown bucket, key or id, <code>403</code> a system key.</li>
+  <li>Sizes are bytes, intervals minutes, dates ISO 8601.</li>
+  <li>Garage cannot rename buckets or keys: there are no routes for that.</li>
+</ul>
+
+<h2 id="provisioning">Provision a bucket and its key</h2>
+<p><code>POST /api/buckets/provision</code> creates a bucket, creates a key, gives the key its scope on the bucket, and gives the panel’s own key full access so the panel can manage it — one call to onboard a tenant, a CI job or an internal tool.</p>
+<?= table(['Field', 'Type', 'Description'], [
+    ['<code>bucket</code>', 'string, optional', 'The bucket name, matching <code>^[a-z0-9][a-z0-9._-]{1,254}$</code>. Without it, a unique name is generated: <code>b-</code> and random hex.'],
+    ['<code>scope</code>', 'string, optional', 'What the new key may do in its bucket: <code>read</code>, <code>read-write</code>, <code>write</code> or <code>full</code> (default <code>full</code>).'],
+]) ?>
+<?= code(<<<'TXT'
+curl -sS -X POST "https://panel.example.com/api/buckets/provision" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"bucket":"customer-orders","scope":"read-write"}'
+TXT, 'bash') ?>
+<p>The answer, <code>201 Created</code>:</p>
+<?= table(['Field', 'Description'], [
+    ['<code>bucket</code>', 'The bucket created'],
+    ['<code>region</code>', '<code>GARAGE_DEFAULT_REGION</code> of <code>panel/.env</code> — <code>johnny</code>'],
+    ['<code>endpoint</code>', 'The public S3 URL, <code>GARAGE_ENDPOINT</code>'],
+    ['<code>path_style</code>', '<code>true</code>: use path-style addressing'],
+    ['<code>key_name</code>', 'The key’s name: the bucket name and a random suffix'],
+    ['<code>scope</code>', 'The scope the key got'],
+    ['<code>credentials</code>', '<code>access_key_id</code> and <code>secret_access_key</code>'],
+    ['<code>env</code>', '<code>AWS_ACCESS_KEY_ID</code>, <code>AWS_SECRET_ACCESS_KEY</code>, <code>AWS_DEFAULT_REGION</code>, <code>AWS_ENDPOINT_URL</code>'],
+]) ?>
+<p>A bad name answers <code>422</code>. If the bucket is created but a later step fails, the answer is <code>500</code> with what was created so far and the error in <code>detail</code>.</p>
+
+<h2 id="buckets">Buckets and their settings</h2>
+<?= table(['Method', 'Path', 'What it does'], [
+    $ep('GET', '/api/buckets', 'List buckets.'),
+    $ep('POST', '/api/buckets', 'Create one: <code>{"name":"my-bucket"}</code>. System keys and keys for all buckets are granted on it.'),
+    $ep('GET', '/api/buckets/{bucket}', 'Size, object count, quotas, and the keys that can use it, each with its <code>scope</code>.'),
+    $ep('DELETE', '/api/buckets/{bucket}', 'Delete an empty bucket; <code>default</code> is protected.'),
+    $ep('GET', '/api/buckets/{bucket}/settings', 'Usage, quotas, the CORS rule and the expiry rules, in one call.'),
+    $ep('PUT', '/api/buckets/{bucket}/quotas', '<code>{"max_size": 10737418240, "max_objects": null}</code> — bytes and a count; <code>null</code> removes a limit.'),
+    $ep('PUT', '/api/buckets/{bucket}/cors', '<code>{"origins":["https://app.example.com"],"methods":["GET","PUT"]}</code>; empty <code>origins</code> removes the rule.'),
+    $ep('PUT', '/api/buckets/{bucket}/lifecycle', '<code>{"expire_days": 30, "expire_prefix": "tmp/", "abort_days": 7}</code>; <code>null</code> turns a rule off.'),
+]) ?>
+
+<h2 id="keys">Keys and scopes</h2>
+<?= table(['Method', 'Path', 'What it does'], [
+    $ep('GET', '/api/scopes', 'The four scopes and the Garage permissions behind each.'),
+    $ep('GET', '/api/keys', 'List keys, with <code>all_buckets</code> and <code>scope</code> for the global ones; system keys are left out.'),
+    $ep('POST', '/api/keys', 'Create a key and grant it: <code>{"name":"reports","access":"buckets","scope":"read","buckets":["media"]}</code>, or <code>"access":"all"</code>. The secret is returned once.'),
+    $ep('GET', '/api/keys/{keyId}', 'One key, with the buckets it can use and their scopes.'),
+    $ep('DELETE', '/api/keys/{keyId}', 'Delete a key.'),
+    $ep('PUT', '/api/keys/{keyId}/all-buckets', '<code>{"scope":"read"}</code> — exactly this scope on every bucket, new ones included.'),
+    $ep('DELETE', '/api/keys/{keyId}/all-buckets', 'Stop granting it on new buckets; what it has stays.'),
+    $ep('POST', '/api/buckets/{bucket}/keys', 'Grant a key on one bucket: <code>{"key_id":"GK…","scope":"read-write"}</code> sets exactly that scope; <code>read</code> / <code>write</code> / <code>owner</code> flags add to what it has.'),
+    $ep('DELETE', '/api/buckets/{bucket}/keys/{keyId}', 'Remove permissions: the flags to remove, in the query string or the body.'),
+]) ?>
+
+<h2 id="transfers">Connections, transfers and syncs</h2>
+<?= table(['Method', 'Path', 'What it does'], [
+    $ep('GET', '/api/providers', 'The providers and what each needs: endpoint, region, path-style.'),
+    $ep('GET POST', '/api/connections', 'List connections; add one, an S3 account or an SFTP server. Secrets are never returned.'),
+    $ep('GET PUT DELETE', '/api/connections/{id}', 'Read, change or delete one (<code>409</code> while a transfer or a sync uses it).'),
+    $ep('POST', '/api/connections/{id}/check', 'Try the credentials: <code>{"reachable": true, "error": null}</code>.'),
+    $ep('GET', '/api/connections/{id}/buckets', 'The provider’s buckets, or the SFTP server’s folders.'),
+    $ep('GET POST', '/api/transfers', 'List transfers (<code>?status=</code>, <code>?sync_id=</code>, <code>?limit=</code>); start an import or an export.'),
+    $ep('GET DELETE', '/api/transfers/{id}', 'Progress, counters and log — poll while <code>active</code> is true; remove a finished one.'),
+    $ep('POST', '/api/transfers/{id}/cancel', 'Cancel a waiting or running transfer.'),
+    $ep('POST', '/api/transfers/{id}/retry', 'Run it again; <code>{"for_real": true}</code> turns a dry run into a real one.'),
+    $ep('GET POST', '/api/syncs', 'List syncs, with <code>scheduler_running</code>; create one with <code>interval_minutes</code>.'),
+    $ep('GET PUT DELETE', '/api/syncs/{id}', 'A sync with its latest runs; change <code>interval_minutes</code> or <code>mode</code>, pause or resume with <code>enabled</code>; delete.'),
+    $ep('POST', '/api/syncs/{id}/run', 'Run it now (<code>409</code> while a run is in progress).'),
+]) ?>
+
+<h3 id="example-sync">Example: a sync out to an SFTP server</h3>
+<?= code(<<<'TXT'
+API=https://panel.example.com/api; AUTH="Authorization: Bearer $TOKEN"
+
+curl -s -X POST "$API/connections" -H "$AUTH" -H 'Accept: application/json' -H 'Content-Type: application/json' \
+  -d '{"name":"Office NAS","provider":"sftp","host":"nas.example.com","username":"backup","password":"…"}'
+
+curl -s -X POST "$API/syncs" -H "$AUTH" -H 'Accept: application/json' -H 'Content-Type: application/json' \
+  -d '{"direction":"export","connection_id":1,"local_bucket":"media","remote_bucket":"backups/media","mode":"copy","interval_minutes":15}'
+
+curl -s "$API/syncs/1" -H "$AUTH" -H 'Accept: application/json'   # .data.runs[0].status
+TXT, 'bash') ?>
+
+<h2 id="objects">Objects</h2>
+<p>The API manages buckets, keys and transfers; it does not carry files. Read and write objects with the S3 API of the storage endpoint, using an access key — see <a href="/docs/connect/">Connect your apps</a>.</p>
+
+<h2 id="requirements">Requirements</h2>
+<p>The panel’s database needs Sanctum’s <code>personal_access_tokens</code> table — <code>php artisan migrate</code> after an upgrade, which the <a href="/docs/updates/">updater</a> does for you — and PHP must be allowed to run <code>sudo -u johnny /usr/local/bin/johnny</code>, as for the rest of the panel (<a href="/docs/security/#sudoers">the sudoers file</a>).</p>
+<?php },
+];

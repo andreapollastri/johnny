@@ -1,0 +1,45 @@
+# Johnny
+
+> Johnny is open-source (MIT), self-hosted, S3-compatible object storage for a single Ubuntu VPS (andreapollastri/johnny). Garage stores the objects; Caddy serves the S3 API over HTTPS with Let’s Encrypt; a Laravel panel and a JSON API (Sanctum tokens, OpenAPI spec) manage buckets, objects, access keys with one scope per bucket, quotas, expiry rules and CORS; transfers import, export and keep buckets in sync with other S3 providers and SFTP servers on a schedule; nightly SFTP backups with retention; nightly updates of Johnny and of the server, with a rollback. A `johnny` CLI runs on the server. Version 2.0.2.
+
+Install: `sudo git clone https://github.com/andreapollastri/johnny /opt/johnny && sudo bash /opt/johnny/scripts/autoinstall.sh` on a fresh Ubuntu 24.04 LTS VPS, with DNS pointing at it. The whole documentation as one text file: https://johnny.web.ap.it/llms-full.txt
+
+## Start
+
+- [Documentation](https://johnny.web.ap.it/docs/): The Johnny documentation: install S3-compatible storage on one VPS, run it from the panel, hand out scoped keys, move buckets in and out, and automate it with the API and the CLI.
+- [Quickstart: install Johnny on a VPS](https://johnny.web.ap.it/docs/quickstart/): Install Johnny on a fresh Ubuntu 24.04 VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.
+- [How Johnny works](https://johnny.web.ap.it/docs/how-it-works/): The architecture of Johnny: Garage stores the objects, Caddy serves S3 over HTTPS, a Laravel panel and API manage it, cron backs it up and updates it — and what Garage does not do.
+- [What’s new in Johnny 2](https://johnny.web.ap.it/docs/whats-new/): What Johnny 2 brought: a new panel, access keys with scopes, imports, exports and scheduled syncs with other providers and SFTP servers, an API from 11 to 38 endpoints, and PHP 8.6.
+
+## The panel
+
+- [The web panel](https://johnny.web.ap.it/docs/panel/): A tour of the Johnny panel: the bar, the dashboard, Jump to…, light and dark, who can sign in, and how to install the panel on a server that skipped it.
+- [Buckets and files](https://johnny.web.ap.it/docs/buckets/): Create and delete buckets in the Johnny panel; browse, upload, preview, share, rename and delete files; set quotas, expiry rules and CORS.
+- [Access keys and scopes](https://johnny.web.ap.it/docs/access-keys/): S3 access keys in Johnny: four scopes (read only, read and write, write only, full control), keys for chosen buckets or for all buckets, the secret shown once, and the two keys Johnny keeps for itself.
+- [Transfers and scheduled syncs](https://johnny.web.ap.it/docs/transfers/): Import buckets into Johnny from AWS S3, R2, Spaces, B2 and any S3 provider or SFTP server, export them, or keep them in sync on a schedule as often as every minute. Run by rclone on the server.
+- [Sign-in, two-factor and API tokens](https://johnny.web.ap.it/docs/account/): Panel accounts in Johnny: create them on the server, sign in with two-factor authentication (TOTP) and recovery codes, reset a password by email, and create tokens for the API.
+
+## Use it
+
+- [Connect your apps to Johnny](https://johnny.web.ap.it/docs/connect/): Use Johnny from Laravel’s s3 disk, the AWS CLI, rclone, Python (boto3) and Node.js: the endpoint, region johnny and path-style addressing.
+- [The Johnny API](https://johnny.web.ap.it/docs/api/): The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 38 endpoints for buckets and their settings, keys and scopes, connections, transfers and syncs.
+- [The johnny CLI](https://johnny.web.ap.it/docs/cli/): Reference of the johnny command on the server: version and status, Garage buckets and keys, SFTP backup targets and retention, and the updater.
+
+## Run it
+
+- [Backups](https://johnny.web.ap.it/docs/backups/): Nightly backups in Johnny: every bucket copied to one or more SFTP servers at 03:00, in a folder per day, with date-based retention; plus syncs to other providers and Garage-to-Garage replication.
+- [Updates](https://johnny.web.ap.it/docs/updates/): How Johnny updates: stable and beta channels, what one update does, the automatic rollback, forced updates, the nightly schedule of Johnny and of the server’s packages, and update.env.
+- [Email for password resets](https://johnny.web.ap.it/docs/email/): Configure SMTP in the Johnny panel so that “Forgot your password?” sends a reset link: the .env lines, common providers, and the config cache.
+- [Security](https://johnny.web.ap.it/docs/security/): Securing a Johnny server: the firewall, the credential files, panel accounts and two-factor, what the panel may run as root, secrets of connections and backups, and keys that cannot delete.
+
+## Deep dive
+
+- [Configuration reference](https://johnny.web.ap.it/docs/configuration/): Every setting of the Johnny panel’s .env, and every file Johnny writes on the server: Garage, credentials, backups, updates, cron, sudoers and logs.
+- [Local demo and development](https://johnny.web.ap.it/docs/local-demo/): Run Johnny locally with a real Garage node and sample data, develop the panel, run the tests, and take the screenshots of the documentation again.
+
+## Elsewhere
+
+- [Source and README](https://github.com/andreapollastri/johnny): Johnny on GitHub
+- [Changelog](https://github.com/andreapollastri/johnny/blob/main/CHANGELOG.md)
+- [Garage](https://garagehq.deuxfleurs.fr/): the object store underneath
+- [Studio](https://studio.web.ap.it/): attaches Johnny buckets, keys, imports and syncs to projects

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Buckets and files — Johnny</title>
+<meta name="description" content="Create and delete buckets in the Johnny panel; browse, upload, preview, share, rename and delete files; set quotas, expiry rules and CORS.">
+<link rel="canonical" href="https://johnny.web.ap.it/docs/buckets/">
+<meta name="author" content="Andrea Pollastri">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0d11" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Johnny">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Buckets, and the files in them">
+<meta property="og:description" content="Create and delete buckets in the Johnny panel; browse, upload, preview, share, rename and delete files; set quotas, expiry rules and CORS.">
+<meta property="og:url" content="https://johnny.web.ap.it/docs/buckets/">
+<meta property="og:image" content="https://johnny.web.ap.it/og/buckets.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Buckets, and the files in them — Johnny, your own S3 on one server">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Buckets, and the files in them">
+<meta name="twitter:description" content="Create and delete buckets in the Johnny panel; browse, upload, preview, share, rename and delete files; set quotas, expiry rules and CORS.">
+<meta name="twitter:image" content="https://johnny.web.ap.it/og/buckets.png">
+<meta name="twitter:image:alt" content="Buckets, and the files in them — Johnny, your own S3 on one server">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="sitemap" type="application/xml" href="/sitemap.xml">
+<link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css?v=02e40600e2">
+<script>(function(){try{var t=localStorage.getItem('johnny-theme');}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');})();</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"Buckets, and the files in them","description":"Create and delete buckets in the Johnny panel; browse, upload, preview, share, rename and delete files; set quotas, expiry rules and CORS.","url":"https://johnny.web.ap.it/docs/buckets/","image":"https://johnny.web.ap.it/og/buckets.png","inLanguage":"en","dateModified":"2026-12-03","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"Buckets and files","item":"https://johnny.web.ap.it/docs/buckets/"}]}]}</script></head>
+<body class="layout-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.0.2</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="/docs/" aria-current="page">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/">What’s new</a>    </nav>
+    <div class="header-actions">
+      <button type="button" class="search-btn" data-search aria-label="Search the docs"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="label">Search the docs…</span><kbd data-kbd>Ctrl K</kbd></button>
+      <a class="icon-btn" href="https://github.com/andreapollastri/johnny" aria-label="Johnny on GitHub"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg></a>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch between light and dark"><svg class="theme-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="theme-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button type="button" class="icon-btn menu-btn" data-menu aria-label="Menu" aria-expanded="false"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="docs">
+  <nav class="docs-nav" aria-label="Documentation">
+          <h5>Start</h5>
+      <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/quickstart/">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul>
+          <h5>The panel</h5>
+      <ul><li><a href="/docs/panel/">A tour of the panel</a></li><li><a href="/docs/buckets/" aria-current="page">Buckets and files</a></li><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers and syncs</a></li><li><a href="/docs/account/">Sign-in and 2FA</a></li></ul>
+          <h5>Use it</h5>
+      <ul><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/api/">The API</a></li><li><a href="/docs/cli/">The CLI</a></li></ul>
+          <h5>Run it</h5>
+      <ul><li><a href="/docs/backups/">Backups</a></li><li><a href="/docs/updates/">Updates</a></li><li><a href="/docs/email/">Email</a></li><li><a href="/docs/security/">Security</a></li></ul>
+          <h5>Deep dive</h5>
+      <ul><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/local-demo/">Local demo</a></li></ul>
+      </nav>
+  <main id="main" class="docs-main">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>The panel</span></nav>
+    <header class="docs-head">
+      <h1>Buckets, and the files in them</h1>
+      <p class="lead">A bucket is a separate space for files, with its own keys and its own rules. In the panel each bucket has four tabs: <em>Objects</em>, <em>Access keys</em>, <em>Settings</em> and <em>Connect</em>.</p>    </header>
+    <article class="prose">
+<figure class="shot clip-figure"><div class="clips clips-single" data-clips><figure class="clips-player"><div class="clips-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="clips-url" data-clips-url>panel.example.com/dashboard</span><span class="clips-ctl"><button type="button" data-clips-prev aria-label="Previous screen"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" data-clips-pp aria-label="Pause"><svg class="pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h3v16H7zM14 4h3v16h-3z"/></svg><svg class="play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button><button type="button" data-clips-next aria-label="Next screen"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button><button type="button" data-clips-full aria-label="Full screen"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button></span></div><div class="clips-stage" role="img" aria-label="Browse and share: Folders, uploads, previews, links"><img class="clips-img on" src="/img/shots/dashboard.webp?v=7ffacc559d" alt="" decoding="async"><img class="clips-img" alt="" decoding="async"><div class="clips-cursor" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.6L9.8 19 5 3z" fill="#fff" stroke="#12151c" stroke-width="1.4" stroke-linejoin="round"/></svg></div><button type="button" class="clips-big" data-clips-pp aria-label="Play"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg></button></div><figcaption class="clips-cap"><span class="clips-steps" data-clips-steps></span><span class="clips-title" data-clips-title>Browse and share</span><span class="clips-text" aria-live="polite" data-clips-cap>The dashboard: what the node stores, the disk left, the largest buckets, the latest transfers.</span></figcaption></figure><ul class="clips-fallback"><li>The dashboard: what the node stores, the disk left, the largest buckets, the latest transfers.</li><li>Dashboard, Buckets, Access keys, Transfers: one light bar on top, no sidebar.</li><li>Every bucket on the node. The default bucket is protected.</li><li>Open one: media-library.</li><li>A file browser: folders, drag and drop of whole folders, uploads in chunks with no php.ini limit.</li><li>Click a file to see it.</li><li>Images, video, audio, PDF and text, with the key, size, type and ETag.</li><li>Share link: a presigned URL that expires, up to seven days. Rename, move or delete beside it.</li></ul><script type="application/json" class="clips-data">{"clips":{"files":{"title":"Browse and share","sub":"Folders, uploads, previews, links","shots":[{"img":"dashboard","cam":[1,0.5,0],"cur":[0.5,0.32],"cap":"The dashboard: what the node stores, the disk left, the largest buckets, the latest transfers.","ms":3000},{"img":"dashboard","cam":[1.9,0.25,0.03],"cur":[0.235,0.026],"click":true,"cap":"Dashboard, Buckets, Access keys, Transfers: one light bar on top, no sidebar.","ms":2400},{"img":"buckets","cam":[1,0.5,0],"cur":[0.13,0.522],"cap":"Every bucket on the node. The default bucket is protected.","ms":2600},{"img":"buckets","cam":[1.7,0.3,0.55],"cur":[0.13,0.522],"click":true,"cap":"Open one: media-library.","ms":2000},{"img":"objects","cam":[1.4,0.7,0.35],"cur":[0.905,0.28],"cap":"A file browser: folders, drag and drop of whole folders, uploads in chunks with no php.ini limit.","ms":3200},{"img":"objects","cam":[1.6,0.3,0.55],"cur":[0.135,0.539],"click":true,"cap":"Click a file to see it.","ms":2000},{"img":"preview","cam":[1.5,0.82,0.35],"cur":[0.88,0.52],"cap":"Images, video, audio, PDF and text, with the key, size, type and ETag.","ms":3000},{"img":"preview","cam":[1.7,0.82,0.9],"cur":[0.761,0.958],"click":true,"cap":"Share link: a presigned URL that expires, up to seven days. Rename, move or delete beside it.","ms":3200}]}},"order":["files"],"imgs":{"dashboard":{"src":"/img/shots/dashboard.webp?v=7ffacc559d","ar":0.86953,"url":"panel.example.com/dashboard"},"buckets":{"src":"/img/shots/buckets.webp?v=508fe38649","ar":0.75625,"url":"panel.example.com/buckets"},"objects":{"src":"/img/shots/objects.webp?v=6b48ceeac0","ar":0.70547,"url":"panel.example.com/buckets/media-library"},"preview":{"src":"/img/shots/preview.webp?v=3f151be287","ar":0.625,"url":"panel.example.com/buckets/media-library"}}}</script></div><figcaption>From the dashboard to a file and a link that expires.</figcaption></figure>
+<h2 id="create">Create a bucket<a class="anchor" href="#create" aria-label="Link to this section">#</a></h2>
+<figure class="shot"><div class="frame"><div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>panel.example.com/buckets</span></div><a href="/img/shots/buckets.webp?v=508fe38649" data-zoom aria-label="Open the full screenshot: The Buckets page: a form to create a bucket, and the list of eight buckets with Settings and Delete; default is marked protected"><img src="/img/shots/buckets.webp?v=508fe38649" srcset="/img/shots/buckets-1080.webp?v=eca36322fa 1080w, /img/shots/buckets.webp?v=508fe38649 2560w" sizes="(max-width: 980px) 100vw, 780px" width="2560" height="1936" alt="The Buckets page: a form to create a bucket, and the list of eight buckets with Settings and Delete; default is marked protected" loading="lazy" decoding="async"></a></div></figure><p>Type a name and <em>Create bucket</em>. Names are lowercase letters, digits, dots and dashes, starting with a letter or a digit; Garage cannot rename a bucket later, so pick one you will keep. A new bucket is part of the <a href="/docs/backups/">nightly backup</a> from the next night, and every <a href="/docs/access-keys/#all-buckets">key for all buckets</a> gets its scope on it at once.</p>
+<p><em>Import from another provider</em> opens <a href="/docs/transfers/">Transfers</a> to bring a bucket in from another S3 provider or an SFTP server.</p>
+<p>The <code>default</code> bucket, created by the installer, is protected: it cannot be deleted from the panel or the API.</p>
+<h2 id="objects">Objects: the file browser<a class="anchor" href="#objects" aria-label="Link to this section">#</a></h2>
+<figure class="shot"><div class="frame"><div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>panel.example.com/buckets/media-library</span></div><a href="/img/shots/objects.webp?v=6b48ceeac0" data-zoom aria-label="Open the full screenshot: The Objects tab of media-library in the folder photos/2026: a filter, New folder and Upload, then folders 09 and 10 and six files with size, date and Download"><img src="/img/shots/objects.webp?v=6b48ceeac0" srcset="/img/shots/objects-1080.webp?v=d1d026bfde 1080w, /img/shots/objects.webp?v=6b48ceeac0 2560w" sizes="(max-width: 980px) 100vw, 780px" width="2560" height="1806" alt="The Objects tab of media-library in the folder photos/2026: a filter, New folder and Upload, then folders 09 and 10 and six files with size, date and Download" loading="lazy" decoding="async"></a></div></figure><ul>
+  <li><strong>Folders</strong> — S3 has none, only names with slashes; the browser shows them as folders, with a path you can click back through. <em>New folder</em> creates an empty one.</li>
+  <li><strong>Upload</strong> — the button, or drag and drop of files and whole folders onto the list. The browser sends each file in chunks smaller than PHP’s own limits (8 MB at most), so uploads work on a stock <code>php.ini</code> and a file is limited only by the disk. Pieces of uploads that never finish are removed after a day.</li>
+  <li><strong>Filter</strong> — <em>Names starting with…</em> narrows the folder to the names with that prefix.</li>
+  <li><strong>Select</strong> several files to delete them at once.</li>
+</ul>
+<h3 id="preview">Preview, share, rename<a class="anchor" href="#preview" aria-label="Link to this section">#</a></h3>
+<figure class="shot"><div class="frame"><div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>panel.example.com/buckets/media-library</span></div><a href="/img/shots/preview.webp?v=3f151be287" data-zoom aria-label="Open the full screenshot: The preview of cover.jpg: the image, then Key, Size, Last modified, Content type, ETag and S3 URI with Copy; Download, Share link, Rename or move and Delete at the bottom"><img src="/img/shots/preview.webp?v=3f151be287" srcset="/img/shots/preview-1080.webp?v=eaf70f053a 1080w, /img/shots/preview.webp?v=3f151be287 2560w" sizes="(max-width: 980px) 100vw, 780px" width="2560" height="1600" alt="The preview of cover.jpg: the image, then Key, Size, Last modified, Content type, ETag and S3 URI with Copy; Download, Share link, Rename or move and Delete at the bottom" loading="lazy" decoding="async"></a></div></figure><p>Click a file to open it beside the list: images, video, audio, PDF and text are shown, with the key, size, date, content type, ETag and S3 URI. Below:</p>
+<ul>
+  <li><strong>Download</strong> the file.</li>
+  <li><strong>Share link</strong> — a presigned URL that works for 1 hour, 1 day, 3 days or 7 days: anyone with it can download this one file, without a key, until it expires. The panel signs it with its own key and stores nothing, so a link cannot be revoked before it expires.</li>
+  <li><strong>Rename or move</strong> — to another name or folder in the same bucket.</li>
+  <li><strong>Delete</strong> — there is no versioning in Garage: a deleted file is gone, except in last night’s <a href="/docs/backups/">backup</a>.</li>
+</ul>
+<h2 id="settings">Settings: quotas, expiry, CORS<a class="anchor" href="#settings" aria-label="Link to this section">#</a></h2>
+<figure class="shot"><div class="frame"><div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>panel.example.com/buckets/media-library?tab=settings</span></div><a href="/img/shots/bucket-settings.webp?v=03f726c883" data-zoom aria-label="Open the full screenshot: The Settings tab of media-library: usage 510.98 MB of a 614.40 MB quota and 35 of 1,000 objects; expiry after 90 days in tmp/ and cleanup of unfinished uploads after 7 days; CORS for two origins with GET, HEAD and PUT; Delete this bucket"><img src="/img/shots/bucket-settings.webp?v=03f726c883" srcset="/img/shots/bucket-settings-1080.webp?v=c3c355c7c7 1080w, /img/shots/bucket-settings.webp?v=03f726c883 2560w" sizes="(max-width: 980px) 100vw, 780px" width="2560" height="3144" alt="The Settings tab of media-library: usage 510.98 MB of a 614.40 MB quota and 35 of 1,000 objects; expiry after 90 days in tmp/ and cleanup of unfinished uploads after 7 days; CORS for two origins with GET, HEAD and PUT; Delete this bucket" loading="lazy" decoding="async"></a></div></figure><h3 id="quotas">Quotas<a class="anchor" href="#quotas" aria-label="Link to this section">#</a></h3>
+<p>A ceiling for the bucket: a largest size (in MB, GB or TB) and a largest number of objects. Garage refuses the uploads that would go over it. Leave a field empty for no limit. The bars show how much of each is used.</p>
+<h3 id="expiry">Expiry rules<a class="anchor" href="#expiry" aria-label="Link to this section">#</a></h3>
+<p>Let Garage delete old objects on its own — logs, exports, temporary files:</p>
+<ul>
+  <li><strong>Delete objects after</strong> a number of days, in the whole bucket or <strong>only in one folder</strong> (a prefix such as <code>tmp/</code>).</li>
+  <li><strong>Clean up unfinished uploads</strong> after a number of days. A large upload goes up in parts; one that never finishes leaves its parts behind, using disk without showing up as a file.</li>
+</ul>
+<p>Rules are applied once a day, so an object can outlive its limit by a few hours.</p>
+<h3 id="cors">Browser access (CORS)<a class="anchor" href="#cors" aria-label="Link to this section">#</a></h3>
+<p>Needed only when a web page talks to the bucket straight from the browser — for example an upload with a presigned URL. Server-side clients ignore it. List the websites allowed, one origin per line without a path (<code>*</code> allows any), and tick the methods: <code>GET</code>, <code>HEAD</code>, <code>PUT</code>, <code>POST</code>, <code>DELETE</code>. An empty list removes the rule.</p>
+<h3 id="delete">Delete a bucket<a class="anchor" href="#delete" aria-label="Link to this section">#</a></h3>
+<p>A bucket can be deleted once it is empty. Its keys keep existing; they only lose this bucket.</p>
+<h2 id="tabs">The other tabs<a class="anchor" href="#tabs" aria-label="Link to this section">#</a></h2>
+<div class="cards"><a class="card" href="/docs/access-keys/#from-a-bucket"><svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><strong class="card-title">Access keys</strong><p>A new key that works on this bucket alone, or a scope here for a key you already have.</p></a><a class="card" href="/docs/connect/"><svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg><strong class="card-title">Connect</strong><p>The endpoint, the region and ready-to-paste configuration for Laravel, the AWS CLI, rclone, Python and Node.js.</p></a></div>
+<h2 id="elsewhere">The same, without the panel<a class="anchor" href="#elsewhere" aria-label="Link to this section">#</a></h2>
+<p>Buckets and their settings are in <a href="/docs/api/#buckets">the API</a> (<code>/api/buckets</code>, <code>…/quotas</code>, <code>…/lifecycle</code>, <code>…/cors</code>) and in <a href="/docs/cli/#buckets">the CLI</a>. Objects are read and written with the S3 API itself, using an access key.</p>
+    </article>
+    <nav class="pager" aria-label="Next and previous">
+      <a class="prev" href="/docs/panel/"><small>← Previous</small>A tour of the panel</a>      <a class="next" href="/docs/access-keys/"><small>Next →</small>Access keys</a>    </nav>
+  </main>
+  <aside class="toc" aria-label="On this page">
+          <h5>On this page</h5>
+      <ul><li class=""><a href="#create">Create a bucket</a></li><li class=""><a href="#objects">Objects: the file browser</a></li><li class="sub"><a href="#preview">Preview, share, rename</a></li><li class=""><a href="#settings">Settings: quotas, expiry, CORS</a></li><li class="sub"><a href="#quotas">Quotas</a></li><li class="sub"><a href="#expiry">Expiry rules</a></li><li class="sub"><a href="#cors">Browser access (CORS)</a></li><li class="sub"><a href="#delete">Delete a bucket</a></li><li class=""><a href="#tabs">The other tabs</a></li><li class=""><a href="#elsewhere">The same, without the panel</a></li></ul>
+        <a class="edit" href="https://github.com/andreapollastri/johnny/edit/main/tools/docs-site/pages/buckets.php"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit this page</a>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span></a>
+        <p>Your own S3, on one server.<br>Open source, MIT. Made in Milan by <a href="https://web.ap.it">Andrea Pollastri</a>.</p>
+      </div>
+      <div><h4>Start</h4><ul><li><a href="/docs/quickstart/">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul></div>
+      <div><h4>Docs</h4><ul><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers</a></li><li><a href="/docs/api/">API</a></li><li><a href="/docs/updates/">Updates</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/andreapollastri/johnny">GitHub</a></li><li><a href="https://github.com/andreapollastri/johnny/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/andreapollastri/johnny/releases">Releases</a></li><li><a href="https://github.com/andreapollastri/johnny/issues">Issues</a></li></ul></div>
+      <div><h4>Family</h4><ul><li><a href="https://studio.web.ap.it/">Studio</a></li><li><a href="https://larapilot.web.ap.it/">Larapilot</a></li><li><a href="https://cipi.sh/">Cipi</a></li><li><a href="https://boogle.web.ap.it/">Boogle</a></li><li><a href="https://hackly.web.ap.it/">Hackly</a></li></ul></div>
+    </div>
+    <p class="footer-note">An independent project, not affiliated with or endorsed by Amazon Web Services or Deuxfleurs. Amazon S3 is a trademark of Amazon.com, Inc. Johnny installs <a href="https://garagehq.deuxfleurs.fr/">Garage</a>, free software by Deuxfleurs, as it is, and speaks the part of the S3 API that Garage implements — see <a href="/docs/how-it-works/#what-garage-does-not-do">what Garage does not do</a>.</p>
+    <div class="footer-bottom"><span>© 2026 Andrea Pollastri · MIT License</span><span><a href="/llms.txt">llms.txt</a> · <a href="/sitemap.xml">Sitemap</a></span></div>
+  </div>
+</footer>
+<div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search the docs" hidden>
+  <div class="search-panel">
+    <label class="search-input"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="sr-only">Search the docs</span><input type="search" placeholder="Search the docs — buckets, keys, syncs, commands…" autocomplete="off" spellcheck="false"></label>
+    <div class="search-results" role="listbox" aria-label="Results"></div>
+    <div class="search-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>↵</kbd> to open</span><span><kbd>esc</kbd> to close</span></div>
+  </div>
+</div>
+<script src="/assets/site.js?v=5c15af5154" defer></script>
+</body>
+</html>

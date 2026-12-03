@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How Johnny works — Johnny</title>
+<meta name="description" content="The architecture of Johnny: Garage stores the objects, Caddy serves S3 over HTTPS, a Laravel panel and API manage it, cron backs it up and updates it — and what Garage does not do.">
+<link rel="canonical" href="https://johnny.web.ap.it/docs/how-it-works/">
+<meta name="author" content="Andrea Pollastri">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0d11" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Johnny">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="One VPS, four pieces">
+<meta property="og:description" content="The architecture of Johnny: Garage stores the objects, Caddy serves S3 over HTTPS, a Laravel panel and API manage it, cron backs it up and updates it — and what Garage does not do.">
+<meta property="og:url" content="https://johnny.web.ap.it/docs/how-it-works/">
+<meta property="og:image" content="https://johnny.web.ap.it/og/how-it-works.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="One VPS, four pieces — Johnny, your own S3 on one server">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="One VPS, four pieces">
+<meta name="twitter:description" content="The architecture of Johnny: Garage stores the objects, Caddy serves S3 over HTTPS, a Laravel panel and API manage it, cron backs it up and updates it — and what Garage does not do.">
+<meta name="twitter:image" content="https://johnny.web.ap.it/og/how-it-works.png">
+<meta name="twitter:image:alt" content="One VPS, four pieces — Johnny, your own S3 on one server">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<link rel="sitemap" type="application/xml" href="/sitemap.xml">
+<link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css?v=02e40600e2">
+<script>(function(){try{var t=localStorage.getItem('johnny-theme');}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');})();</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"One VPS, four pieces","description":"The architecture of Johnny: Garage stores the objects, Caddy serves S3 over HTTPS, a Laravel panel and API manage it, cron backs it up and updates it — and what Garage does not do.","url":"https://johnny.web.ap.it/docs/how-it-works/","image":"https://johnny.web.ap.it/og/how-it-works.png","inLanguage":"en","dateModified":"2026-12-03","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"How it works","item":"https://johnny.web.ap.it/docs/how-it-works/"}]}]}</script></head>
+<body class="layout-docs">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="header-in">
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.0.2</span></a>
+    <nav class="main-nav" aria-label="Main">
+      <a href="/docs/" aria-current="page">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/">What’s new</a>    </nav>
+    <div class="header-actions">
+      <button type="button" class="search-btn" data-search aria-label="Search the docs"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="label">Search the docs…</span><kbd data-kbd>Ctrl K</kbd></button>
+      <a class="icon-btn" href="https://github.com/andreapollastri/johnny" aria-label="Johnny on GitHub"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg></a>
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="Switch between light and dark"><svg class="theme-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="theme-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button type="button" class="icon-btn menu-btn" data-menu aria-label="Menu" aria-expanded="false"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="docs">
+  <nav class="docs-nav" aria-label="Documentation">
+          <h5>Start</h5>
+      <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/quickstart/">Quickstart</a></li><li><a href="/docs/how-it-works/" aria-current="page">How it works</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul>
+          <h5>The panel</h5>
+      <ul><li><a href="/docs/panel/">A tour of the panel</a></li><li><a href="/docs/buckets/">Buckets and files</a></li><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers and syncs</a></li><li><a href="/docs/account/">Sign-in and 2FA</a></li></ul>
+          <h5>Use it</h5>
+      <ul><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/api/">The API</a></li><li><a href="/docs/cli/">The CLI</a></li></ul>
+          <h5>Run it</h5>
+      <ul><li><a href="/docs/backups/">Backups</a></li><li><a href="/docs/updates/">Updates</a></li><li><a href="/docs/email/">Email</a></li><li><a href="/docs/security/">Security</a></li></ul>
+          <h5>Deep dive</h5>
+      <ul><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/local-demo/">Local demo</a></li></ul>
+      </nav>
+  <main id="main" class="docs-main">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Start</span></nav>
+    <header class="docs-head">
+      <h1>One VPS, four pieces</h1>
+      <p class="lead">Garage keeps the objects on the server’s disk and speaks S3. Caddy puts HTTPS in front of it. A Laravel panel and its API manage buckets, keys and transfers through the <code>johnny</code> CLI and rclone. Cron backs every bucket up and keeps the server up to date. All of it on one VPS.</p>    </header>
+    <article class="prose">
+<div class="code code-tree"><div class="code-bar"><span>The pieces</span></div><pre><code><span class="c">                    ┌─────────────────────────── your VPS ───────────────────────────┐</span>
+S3 clients ──443──▶ │ Caddy ── s3.example.com ────▶ Garage :3900 ──▶ /var/lib/johnny │
+browser    ──443──▶ │ Caddy ── panel.example.com ─▶ Laravel panel (PHP-FPM)          │
+                    │                               ├─ johnny CLI ──▶ Garage admin   │
+                    │                               └─ rclone ─────▶ other S3, SFTP  │
+                    │ cron 02:00 · 02:30 · 03:00 ──▶ updates, rclone ──▶ SFTP        │
+<span class="c">                    └────────────────────────────────────────────────────────────────┘</span></code></pre></div>
+<h2 id="pieces">The pieces<a class="anchor" href="#pieces" aria-label="Link to this section">#</a></h2>
+<div class="layers">
+  <div class="layer"><strong>Garage</strong><p>The object store, by <a href="https://garagehq.deuxfleurs.fr/">Deuxfleurs</a>: one binary, run by systemd as <code>johnny-garage</code> under the <code>johnny</code> user, with its configuration in <code>/etc/johnny/garage.toml</code> and its data and metadata under <code>/var/lib/johnny</code>. It listens for S3 on <code>127.0.0.1:3900</code>, in region <code>johnny</code>. Johnny sets it up as a single node.</p></div>
+  <div class="layer"><strong>Caddy</strong><p>Serves the S3 hostname over HTTPS with a Let’s Encrypt certificate and passes signed requests to Garage. A request with no credentials — a browser opening the hostname — gets a friendly 404 page instead of Garage’s XML. The panel has a Caddy site of its own.</p></div>
+  <div class="layer"><strong>The panel</strong><p>A Laravel application in <code>panel/</code>, on PHP 8.6-FPM, with its own database, a scheduler that runs every minute, and the JSON API. It reads and writes objects with the S3 API, using the <code>johnny-default</code> key, and manages buckets, keys and permissions by running the <code>johnny</code> CLI as the <code>johnny</code> user.</p></div>
+  <div class="layer"><strong>The <code>johnny</code> CLI</strong><p><code>/usr/local/bin/johnny</code>: Garage’s own commands for buckets, keys and the layout, plus backup targets and the updater. See <a href="/docs/cli/">The CLI</a>.</p></div>
+  <div class="layer"><strong>rclone</strong><p>Moves data: transfers and syncs started from the panel, and the nightly backup to SFTP servers. It runs on the server, so data goes from one side to the other without passing through a browser.</p></div>
+  <div class="layer"><strong>cron</strong><p><code>/etc/cron.d/johnny-nightly</code> updates the server’s packages at 02:00, installs the newest build of Johnny at 02:30 and backs every bucket up at 03:00. <code>/etc/cron.d/johnny-panel</code> runs the panel’s scheduler every minute, for syncs and keys on all buckets.</p></div>
+</div>
+<h2 id="keys">The keys Johnny keeps<a class="anchor" href="#keys" aria-label="Link to this section">#</a></h2>
+<p>The autoinstaller creates two keys and writes their credentials under <code>/etc/johnny/credentials/</code> (mode <code>700</code>, files <code>600</code>):</p>
+<div class="table-wrap"><table><thead><tr><th>Key</th><th>File</th><th>Used by</th><th>Access</th></tr></thead><tbody><tr><td><code>johnny-default</code></td><td><code>default-s3.env</code></td><td>The panel, and your first app if you like</td><td>Full control — read, write and owner — on every bucket</td></tr><tr><td><code>johnny-backup</code></td><td><code>backup-internal-s3.env</code></td><td>The nightly backup, on <code>http://127.0.0.1:3900</code> only</td><td>Read only, on every bucket</td></tr></tbody></table></div><p>They are <em>system keys</em>: the panel never lists them among the access keys and the API refuses to change them, and every update makes sure they still reach every bucket — including buckets created with the CLI or an S3 client. Give your applications <a href="/docs/access-keys/">keys of their own</a>.</p>
+<h2 id="backups-push">Backups are pushed<a class="anchor" href="#backups-push" aria-label="Link to this section">#</a></h2>
+<p>Everything runs on the primary VPS. A backup server needs nothing installed — only SSH/SFTP, a user that can write under the backup path, and disk space. The same holds for the other side of a transfer: an S3 provider or an SFTP server you add as a connection.</p>
+<h2 id="files">Where things live<a class="anchor" href="#files" aria-label="Link to this section">#</a></h2>
+<div class="code code-tree"><div class="code-bar"><span>Files</span></div><pre><code>/opt/johnny/                     <span class="c"># the checkout (any path outside /root); updates happen here</span>
+├── panel/                       <span class="c"># the Laravel panel and API; panel/.env</span>
+└── scripts/                     <span class="c"># installer, updater, migrations, backup</span>
+/etc/johnny/
+├── garage.toml                  <span class="c"># Garage</span>
+├── credentials/                 <span class="c"># default-s3.env, backup-internal-s3.env</span>
+├── backup.json                  <span class="c"># backup targets and retention</span>
+├── update.env                   <span class="c"># channel and nightly switches</span>
+└── repo.path                    <span class="c"># where the checkout is</span>
+/var/lib/johnny/                 <span class="c"># Garage's data and metadata</span>
+/etc/cron.d/johnny-nightly       <span class="c"># 02:00 server · 02:30 Johnny · 03:00 backup</span>
+/etc/cron.d/johnny-panel         <span class="c"># the panel's scheduler, every minute</span>
+/etc/sudoers.d/johnny-panel      <span class="c"># what the panel may run</span></code></pre></div><p>Every file, with what it holds: <a href="/docs/configuration/#files">Configuration</a>.</p>
+<h2 id="what-garage-does-not-do">What Garage does not do<a class="anchor" href="#what-garage-does-not-do" aria-label="Link to this section">#</a></h2>
+<p>Garage implements the S3 API that applications use every day: objects, multipart uploads, presigned URLs, <code>CopyObject</code>, <code>ListObjectsV2</code>, CORS, expiry rules (expiration and aborting unfinished uploads), Signature v4. Johnny serves it with <strong>path-style</strong> addresses — <code>https://s3.example.com/&lt;bucket&gt;/&lt;key&gt;</code> — so turn path-style on in your clients (<a href="/docs/connect/">Connect your apps</a>). A few parts of Amazon’s API are not there, and Johnny does not add them:</p>
+<ul>
+  <li><strong>No IAM, bucket policies or ACLs.</strong> Permissions are Garage’s own: <em>read</em>, <em>write</em> and <em>owner</em> per key and bucket. Johnny turns them into <a href="/docs/access-keys/#scopes">four scopes</a>. There is nothing finer — a key that can write can also overwrite and delete.</li>
+  <li><strong>No versioning and no object lock.</strong> A deleted or overwritten object is gone: protect what matters with read-only keys and with <a href="/docs/backups/">backups</a>.</li>
+  <li><strong>No renaming</strong> of buckets or keys.</li>
+  <li><strong>No replication endpoints, tagging or event notifications.</strong></li>
+</ul>
+<p>Garage’s own <a href="https://garagehq.deuxfleurs.fr/documentation/reference-manual/s3-compatibility/">S3 compatibility table</a> has the details, endpoint by endpoint.</p>
+    </article>
+    <nav class="pager" aria-label="Next and previous">
+      <a class="prev" href="/docs/quickstart/"><small>← Previous</small>Quickstart</a>      <a class="next" href="/docs/whats-new/"><small>Next →</small>What’s new</a>    </nav>
+  </main>
+  <aside class="toc" aria-label="On this page">
+          <h5>On this page</h5>
+      <ul><li class=""><a href="#pieces">The pieces</a></li><li class=""><a href="#keys">The keys Johnny keeps</a></li><li class=""><a href="#backups-push">Backups are pushed</a></li><li class=""><a href="#files">Where things live</a></li><li class=""><a href="#what-garage-does-not-do">What Garage does not do</a></li></ul>
+        <a class="edit" href="https://github.com/andreapollastri/johnny/edit/main/tools/docs-site/pages/how-it-works.php"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit this page</a>
+  </aside>
+</div>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="/"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span></a>
+        <p>Your own S3, on one server.<br>Open source, MIT. Made in Milan by <a href="https://web.ap.it">Andrea Pollastri</a>.</p>
+      </div>
+      <div><h4>Start</h4><ul><li><a href="/docs/quickstart/">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul></div>
+      <div><h4>Docs</h4><ul><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers</a></li><li><a href="/docs/api/">API</a></li><li><a href="/docs/updates/">Updates</a></li></ul></div>
+      <div><h4>Project</h4><ul><li><a href="https://github.com/andreapollastri/johnny">GitHub</a></li><li><a href="https://github.com/andreapollastri/johnny/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="https://github.com/andreapollastri/johnny/releases">Releases</a></li><li><a href="https://github.com/andreapollastri/johnny/issues">Issues</a></li></ul></div>
+      <div><h4>Family</h4><ul><li><a href="https://studio.web.ap.it/">Studio</a></li><li><a href="https://larapilot.web.ap.it/">Larapilot</a></li><li><a href="https://cipi.sh/">Cipi</a></li><li><a href="https://boogle.web.ap.it/">Boogle</a></li><li><a href="https://hackly.web.ap.it/">Hackly</a></li></ul></div>
+    </div>
+    <p class="footer-note">An independent project, not affiliated with or endorsed by Amazon Web Services or Deuxfleurs. Amazon S3 is a trademark of Amazon.com, Inc. Johnny installs <a href="https://garagehq.deuxfleurs.fr/">Garage</a>, free software by Deuxfleurs, as it is, and speaks the part of the S3 API that Garage implements — see <a href="/docs/how-it-works/#what-garage-does-not-do">what Garage does not do</a>.</p>
+    <div class="footer-bottom"><span>© 2026 Andrea Pollastri · MIT License</span><span><a href="/llms.txt">llms.txt</a> · <a href="/sitemap.xml">Sitemap</a></span></div>
+  </div>
+</footer>
+<div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search the docs" hidden>
+  <div class="search-panel">
+    <label class="search-input"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span class="sr-only">Search the docs</span><input type="search" placeholder="Search the docs — buckets, keys, syncs, commands…" autocomplete="off" spellcheck="false"></label>
+    <div class="search-results" role="listbox" aria-label="Results"></div>
+    <div class="search-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>↵</kbd> to open</span><span><kbd>esc</kbd> to close</span></div>
+  </div>
+</div>
+<script src="/assets/site.js?v=5c15af5154" defer></script>
+</body>
+</html>
