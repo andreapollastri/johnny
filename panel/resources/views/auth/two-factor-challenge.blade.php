@@ -9,12 +9,24 @@
         {{ config('app.name') }}
     </div>
     <h1>Two-factor authentication</h1>
-    <p class="subtitle">Almost there — confirm with your app or a backup code.</p>
+    <p class="subtitle">{{ in_array('app', $methods, true) ? 'Almost there — confirm with your app or a backup code.' : 'Almost there — confirm with a passkey or a security key of this account.' }}</p>
 
     @if ($errors->any())
         <div class="errors">{{ $errors->first() }}</div>
     @endif
 
+    @if (in_array('passkey', $methods, true))
+        <div data-passkey-only hidden style="margin-bottom:1rem;">
+            <button type="button" class="btn {{ in_array('app', $methods, true) ? '' : 'btn-primary' }} btn-block" data-passkey-verify data-options="{{ route('two-factor.passkey.options') }}" data-submit="{{ route('two-factor.passkey') }}" data-error="#passkey-error">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>
+                Use a passkey or a security key
+            </button>
+            <p class="errors" id="passkey-error" hidden></p>
+        </div>
+        <p class="muted text-sm" data-passkey-unsupported hidden>This browser cannot use passkeys.</p>
+    @endif
+
+    @if (in_array('app', $methods, true))
     <form method="POST" action="{{ route('two-factor.login.store') }}" id="two-factor-form"
         data-initial-recovery="{{ filled(old('recovery_code')) ? '1' : '0' }}">
         @csrf
@@ -39,6 +51,14 @@
         </div>
         <button type="submit" class="btn btn-primary">Continue</button>
     </form>
+    @endif
+
+    @if (in_array('email', $methods, true))
+        <form method="POST" action="{{ route('email-code.resend') }}" class="auth-footer">
+            @csrf
+            <button type="submit" class="link-btn">Send me a code by email instead</button>
+        </form>
+    @endif
     <script>
     (function () {
         var form = document.getElementById('two-factor-form');

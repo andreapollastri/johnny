@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\SsoProviderController;
+use App\Http\Controllers\Auth\EmailCodeController;
+use App\Http\Controllers\Auth\PasskeyChallengeController;
+use App\Http\Controllers\Auth\SsoController;
 use App\Http\Controllers\BucketController;
 use App\Http\Controllers\BucketSettingsController;
 use App\Http\Controllers\ConnectionController;
@@ -16,6 +21,33 @@ Route::get('/', function () {
     return redirect()->route('login');
 });
 
+// Single sign-on through an OpenID Connect provider (also used by someone signed in, to confirm it is still them).
+Route::middleware('throttle:30,1')->group(function (): void {
+    Route::get('/auth/sso/{provider}', [SsoController::class, 'redirect'])->name('sso.redirect');
+    Route::get('/auth/sso/{provider}/callback', [SsoController::class, 'callback'])->name('sso.callback');
+});
+
+Route::middleware('guest')->group(function (): void {
+    // The second step with a code by email.
+    Route::middleware('throttle:20,1')->group(function (): void {
+        Route::get('/email-code', [EmailCodeController::class, 'show'])->name('email-code.show');
+        Route::post('/email-code', [EmailCodeController::class, 'store'])->name('email-code.store');
+        Route::post('/email-code/resend', [EmailCodeController::class, 'resend'])->name('email-code.resend');
+    });
+
+    // The second step with a passkey or a security key of the same account.
+    Route::middleware('throttle:two-factor')->group(function (): void {
+        Route::get('/two-factor-challenge/passkey/options', [PasskeyChallengeController::class, 'options'])->name('two-factor.passkey.options');
+        Route::post('/two-factor-challenge/passkey', [PasskeyChallengeController::class, 'store'])->name('two-factor.passkey');
+    });
+});
+
+// Where password managers find how to add and manage the passkeys of Johnny.
+Route::get('/.well-known/passkey-endpoints', fn () => response()->json([
+    'enroll' => route('settings.show'),
+    'manage' => route('settings.show'),
+]))->name('well-known.passkeys');
+
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
@@ -23,6 +55,28 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/settings', [SettingsController::class, 'show'])->name('settings.show');
     Route::post('/settings/tokens', [SettingsController::class, 'storeToken'])->name('settings.tokens.store');
     Route::delete('/settings/tokens/{tokenId}', [SettingsController::class, 'destroyToken'])->whereNumber('tokenId')->name('settings.tokens.destroy');
+
+    // Codes by email as a second factor: a code proves the mailbox before they are switched on.
+    Route::middleware(['password.confirm', 'throttle:12,1'])->group(function (): void {
+        Route::post('/settings/email-codes', [SettingsController::class, 'sendEmailCode'])->name('settings.email-codes.send');
+        Route::put('/settings/email-codes', [SettingsController::class, 'enableEmailCodes'])->name('settings.email-codes.enable');
+        Route::delete('/settings/email-codes', [SettingsController::class, 'disableEmailCodes'])->name('settings.email-codes.disable');
+    });
+    Route::delete('/settings/sign-ins/{identity}', [SettingsController::class, 'destroyIdentity'])->whereNumber('identity')->name('settings.identities.destroy');
+
+    // Single sign-on: the OpenID Connect providers people can sign in with.
+    Route::middleware('password.confirm')->group(function (): void {
+        Route::get('/settings/sso', [SsoProviderController::class, 'index'])->name('sso.providers.index');
+        Route::put('/settings/sso/only', [SsoProviderController::class, 'only'])->name('sso.providers.only');
+        Route::post('/settings/sso', [SsoProviderController::class, 'store'])->name('sso.providers.store');
+        Route::put('/settings/sso/{provider}', [SsoProviderController::class, 'update'])->name('sso.providers.update');
+        Route::delete('/settings/sso/{provider}', [SsoProviderController::class, 'destroy'])->name('sso.providers.destroy');
+    });
+    Route::post('/settings/sso/{slug}/test', [SsoProviderController::class, 'test'])->middleware('throttle:12,1')->name('sso.providers.test');
+
+    // Who signed in, who tried, and who changed what.
+    Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit.index');
+    Route::get('/audit-log/export', [AuditLogController::class, 'export'])->middleware('throttle:12,1')->name('audit.export');
 
     Route::get('/buckets', [BucketController::class, 'index'])->name('buckets.index');
     Route::post('/buckets', [BucketController::class, 'store'])->name('buckets.store');

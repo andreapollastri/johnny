@@ -14,6 +14,8 @@
             'two-factor-authentication-disabled' => 'Two-factor authentication has been disabled.',
             'two-factor-authentication-enabled' => 'Two-factor authentication setup started. Confirm with your app to finish.',
             'two-factor-authentication-confirmed' => 'Two-factor authentication is now enabled.',
+            'passkey-registered' => 'Passkey added.',
+            'passkey-deleted' => 'Passkey removed.',
             default => $flashStatus,
         } }}</span></div>
     @endif
@@ -28,7 +30,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Settings</h1>
-        <p class="page-sub">Two-factor authentication for your account, and tokens for the panel's own API. The <a target="_blank" rel="noopener" href="{{ route('api.docs') }}">API docs</a> list what a token can do.</p>
+        <p class="page-sub">How you sign in — two-factor authentication, passkeys, codes by email, single sign-on — and tokens for the panel's own API. The <a target="_blank" rel="noopener" href="{{ route('api.docs') }}">API docs</a> list what a token can do.</p>
     </div>
 </div>
 
@@ -132,6 +134,93 @@
             <button type="submit" class="btn btn-primary">Enable 2FA</button>
         </form>
     @endif
+</div>
+
+<div class="card">
+    <h2>Passkeys and security keys</h2>
+    <p class="card-sub">Sign in with your fingerprint, your face or a security key instead of the password, and use them as the second factor after it. A passkey cannot be phished.</p>
+
+    @if ($passkeys->isNotEmpty())
+        <ul class="list-plain" style="margin-bottom:1rem;">
+            @foreach ($passkeys as $passkey)
+                <li>
+                    <div>
+                        <strong>{{ $passkey->name }}</strong>
+                        <div class="muted text-sm">{{ $passkey->last_used_at ? 'Last used '.$passkey->last_used_at->diffForHumans() : 'Never used yet' }}</div>
+                    </div>
+                    <form method="POST" action="{{ url('/user/passkeys/'.$passkey->id) }}" data-confirm="Remove “{{ $passkey->name }}”? It will no longer sign you in." style="margin:0;">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                    </form>
+                </li>
+            @endforeach
+        </ul>
+    @endif
+
+    <form class="form-row" data-passkey-only hidden data-passkey-register data-options="{{ url('/user/passkeys/options') }}" data-submit="{{ url('/user/passkeys') }}" data-error="#passkey-register-error">
+        <input type="text" name="name" placeholder="Name (e.g. MacBook, YubiKey)" maxlength="255">
+        <button type="submit" class="btn btn-primary">Add a passkey</button>
+    </form>
+    <p class="errors" id="passkey-register-error" hidden></p>
+    <p class="muted text-sm" data-passkey-unsupported hidden>This browser cannot create passkeys.</p>
+</div>
+
+<div class="card">
+    <h2>Codes by email</h2>
+    <p class="card-sub">A 6-digit code sent to {{ $user->email }} after the password: the second factor for when the authenticator app is not at hand.</p>
+
+    @if ($emailCodes['enabled'])
+        <p class="tfa-state"><span class="badge badge-success">Enabled</span></p>
+        <form method="POST" action="{{ route('settings.email-codes.disable') }}" class="mt-2" data-confirm="Turn off codes by email?">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="btn btn-danger">Turn off</button>
+        </form>
+    @elseif ($emailCodes['pending'])
+        <form method="POST" action="{{ route('settings.email-codes.enable') }}" class="form-row">
+            @csrf
+            @method('PUT')
+            <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="Code from the email" required>
+            <button type="submit" class="btn btn-primary">Turn on</button>
+        </form>
+    @else
+        <form method="POST" action="{{ route('settings.email-codes.send') }}">
+            @csrf
+            <button type="submit" class="btn">Send me a code to turn them on</button>
+        </form>
+    @endif
+</div>
+
+@if (count($identities) > 0)
+<div class="card">
+    <h2>Single sign-on</h2>
+    <p class="card-sub">The accounts of your organisation that sign you in to {{ config('app.name') }}.</p>
+    <ul class="list-plain">
+        @foreach ($identities as $identity)
+            <li>
+                <div>
+                    <strong>{{ $identity['provider'] }}</strong>
+                    <div class="muted text-sm">{{ $identity['email'] ?? '—' }}{{ $identity['last_login_at'] ? ' · last sign-in '.$identity['last_login_at']->diffForHumans() : '' }}</div>
+                </div>
+                <form method="POST" action="{{ route('settings.identities.destroy', $identity['id']) }}" data-confirm="Untie {{ $identity['provider'] }}?" style="margin:0;">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn btn-sm">Untie</button>
+                </form>
+            </li>
+        @endforeach
+    </ul>
+</div>
+@endif
+
+<div class="card">
+    <h2>Administration</h2>
+    <p class="card-sub">Who may sign in through your organisation, and the record of who signed in and what changed.</p>
+    <div class="form-row">
+        <a class="btn" href="{{ route('sso.providers.index') }}">Single sign-on</a>
+        <a class="btn" href="{{ route('audit.index') }}">Audit log</a>
+    </div>
 </div>
 
 <div class="card">

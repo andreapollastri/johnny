@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AuditLog;
 use Illuminate\Support\Facades\Schedule;
 
 // Run by `php artisan schedule:run`, which /etc/cron.d/johnny-panel calls every minute.
@@ -9,3 +10,6 @@ Schedule::command('johnny:syncs:run')->everyMinute()->withoutOverlapping(10);
 
 // Keys that reach all buckets also get the buckets created outside the panel (CLI, S3 clients).
 Schedule::command('johnny:keys:apply')->everyFiveMinutes()->withoutOverlapping(10);
+
+// The audit log keeps entries for AUDIT_RETENTION_DAYS (365 by default): older ones go every night.
+Schedule::command('model:prune', ['--model' => [AuditLog::class]])->dailyAt('03:30');
