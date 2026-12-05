@@ -1,6 +1,6 @@
 # Johnny
 
-> Johnny is open-source (MIT), self-hosted, S3-compatible object storage for a single Ubuntu VPS (andreapollastri/johnny). Garage stores the objects; Caddy serves the S3 API over HTTPS with Let’s Encrypt; a Laravel panel and a JSON API (Sanctum tokens, OpenAPI spec) manage buckets, objects, access keys with one scope per bucket, quotas, expiry rules and CORS; transfers import, export and keep buckets in sync with other S3 providers and SFTP servers on a schedule; nightly SFTP backups with retention; nightly updates of Johnny and of the server, with a rollback. A `johnny` CLI runs on the server. Version 2.0.2.
+> Johnny is open-source (MIT), self-hosted, S3-compatible object storage for a single Ubuntu VPS (andreapollastri/johnny). Garage stores the objects; Caddy serves the S3 API over HTTPS with Let’s Encrypt; a Laravel panel and a JSON API (Sanctum tokens, OpenAPI spec) manage buckets, objects, access keys with one scope per bucket, quotas, expiry rules and CORS; transfers import, export and keep buckets in sync with other S3 providers and SFTP servers on a schedule; nightly SFTP backups with retention; nightly updates of Johnny and of the server, with a rollback. A `johnny` CLI runs on the server. Version 2.1.0.
 
 Install: `sudo git clone https://github.com/andreapollastri/johnny /opt/johnny && sudo bash /opt/johnny/scripts/autoinstall.sh` on a fresh Ubuntu 24.04 LTS VPS, with DNS pointing at it. The whole documentation as one text file: https://johnny.web.ap.it/llms-full.txt
 
