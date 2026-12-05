@@ -70,9 +70,9 @@ return [
         'title' => 'Who gets in',
         'sub' => 'Single sign-on, second factors, the audit log',
         'shots' => [
-            ['img' => 'login', 'cam' => [1.7, .5, .45], 'cur' => [.507, .344], 'click' => true, 'cap' => 'Continue with Checkin — or Entra ID, Google, Okta, Keycloak, any OpenID Connect provider.', 'ms' => 3200],
-            ['img' => 'login', 'cam' => [1.7, .5, .55], 'cur' => [.5, .706], 'cap' => 'Or the password, or a passkey with no password at all.', 'ms' => 2600],
-            ['img' => 'two-factor-challenge', 'cam' => [1.8, .5, .5], 'cur' => [.5, .536], 'click' => true, 'cap' => 'After the password, the second factor: a passkey, the authenticator app, or a code by email.', 'ms' => 3200],
+            ['img' => 'login', 'cam' => [1.7, .25, .4], 'cur' => [.244, .353], 'click' => true, 'cap' => 'Continue with Checkin — or Entra ID, Google, Okta, Keycloak, any OpenID Connect provider.', 'ms' => 3200],
+            ['img' => 'login', 'cam' => [1.7, .25, .6], 'cur' => [.244, .717], 'cap' => 'Or the password, or a passkey with no password at all.', 'ms' => 2600],
+            ['img' => 'two-factor-challenge', 'cam' => [1.8, .25, .52], 'cur' => [.244, .548], 'click' => true, 'cap' => 'After the password, the second factor: a passkey, the authenticator app, or a code by email.', 'ms' => 3200],
             ['img' => 'settings-security', 'cam' => [1.3, .4, .45], 'cur' => [.196, .587], 'cap' => 'Settings: the app, passkeys and security keys, codes by email — each one on or off.', 'ms' => 3000],
             ['img' => 'sso', 'cam' => [1.3, .45, .35], 'cur' => [.13, .298], 'cap' => 'Single sign-on: the provider, the callback to register, who may come in and with which role.', 'ms' => 3200],
             ['img' => 'audit', 'cam' => [1.25, .45, .4], 'cur' => [.3, .424], 'cap' => 'The audit log: who signed in, who tried, who changed what. Kept 365 days, deleted accounts pseudonymised.', 'ms' => 3400],
