@@ -1,4 +1,6 @@
 <?php
+
+require_once dirname(__DIR__).'/family.php';
 /** @var array $page */
 $page = $GLOBALS['page'];
 $path = $page['path'];
@@ -145,6 +147,7 @@ $ld = [
 
 <footer class="site-footer">
   <div class="wrap">
+    <?= family_band('johnny') ?>
     <div class="footer-grid">
       <div>
         <a class="brand" href="/"><?= logo() ?><span>Johnny</span></a>
@@ -153,7 +156,6 @@ $ld = [
       <div><h4>Start</h4><ul><li><a href="/docs/quickstart/">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul></div>
       <div><h4>Docs</h4><ul><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers</a></li><li><a href="/docs/api/">API</a></li><li><a href="/docs/updates/">Updates</a></li></ul></div>
       <div><h4>Project</h4><ul><li><a href="<?= REPO ?>">GitHub</a></li><li><a href="<?= REPO ?>/blob/main/CHANGELOG.md">Changelog</a></li><li><a href="<?= REPO ?>/releases">Releases</a></li><li><a href="<?= REPO ?>/issues">Issues</a></li></ul></div>
-      <div><h4>Family</h4><ul><li><a href="https://studio.web.ap.it/">Studio</a></li><li><a href="https://larapilot.web.ap.it/">Larapilot</a></li><li><a href="https://cipi.sh/">Cipi</a></li><li><a href="https://boogle.web.ap.it/">Boogle</a></li><li><a href="https://hackly.web.ap.it/">Hackly</a></li></ul></div>
     </div>
     <p class="footer-note">An independent project, not affiliated with or endorsed by Amazon Web Services or Deuxfleurs. Amazon S3 is a trademark of Amazon.com, Inc. Johnny installs <a href="https://garagehq.deuxfleurs.fr/">Garage</a>, free software by Deuxfleurs, as it is, and speaks the part of the S3 API that Garage implements — see <a href="/docs/how-it-works/#what-garage-does-not-do">what Garage does not do</a>.</p>
     <div class="footer-bottom"><span>© <?= date('Y') ?> Andrea Pollastri · MIT License</span><span><a href="/llms.txt">llms.txt</a> · <a href="/sitemap.xml">Sitemap</a></span></div>

@@ -5,7 +5,7 @@ return [
     'title' => 'Security',
     'nav' => 'Security',
     'h1' => 'Security',
-    'description' => 'Securing a Johnny server: the firewall, the credential files, panel accounts and two-factor, what the panel may run as root, secrets of connections and backups, and keys that cannot delete.',
+    'description' => 'Securing a Johnny server: the firewall, the credential files, panel accounts, second factors, single sign-on and the audit log, what the panel may run as root, secrets of connections and backups, and keys that cannot delete.',
     'lead' => 'Johnny runs on a server you own, so its security is partly yours. What it does for you, and what to do on top.',
     'og' => ['title' => 'Security', 'kicker' => 'Docs · Run it'],
     'body' => function () { ?>
@@ -28,7 +28,7 @@ TXT, 'bash') ?>
 </ul>
 
 <h2 id="accounts">Panel accounts</h2>
-<p>Every account can do everything: read every bucket, create keys, start an update. Create accounts only for the people who run the storage, turn on <a href="/docs/account/#two-factor">two-factor</a> for each, and give everyone else an <a href="/docs/access-keys/">access key</a> instead. Sign-in attempts are rate-limited; revoke an <a href="/docs/account/#api-tokens">API token</a> as soon as it may have leaked.</p>
+<p>Every account can do everything: read every bucket, create keys, start an update. Create accounts only for the people who run the storage, give each a <a href="/docs/account/#two-factor">second factor</a> (or sign them in through <a href="/docs/single-sign-on/">single sign-on</a>), keep an eye on the <a href="/docs/audit-log/">audit log</a>, and give everyone else an <a href="/docs/access-keys/">access key</a> instead. Sign-in attempts are rate-limited; revoke an <a href="/docs/account/#api-tokens">API token</a> as soon as it may have leaked.</p>
 
 <h2 id="sudoers">What the panel may run</h2>
 <p>The panel runs as <code>www-data</code>. <code>/etc/sudoers.d/johnny-panel</code> lets it run:</p>

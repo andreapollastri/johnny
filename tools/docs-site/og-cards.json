@@ -24,6 +24,12 @@
         "path": "/docs/api/"
     },
     {
+        "slug": "audit-log",
+        "title": "Who did {what}, and when",
+        "kicker": "Docs · The panel",
+        "path": "/docs/audit-log/"
+    },
+    {
         "slug": "backups",
         "title": "Every bucket, every night",
         "kicker": "Docs · Run it",
@@ -100,6 +106,12 @@
         "title": "Security",
         "kicker": "Docs · Run it",
         "path": "/docs/security/"
+    },
+    {
+        "slug": "single-sign-on",
+        "title": "One account, {every door}",
+        "kicker": "Docs · The panel",
+        "path": "/docs/single-sign-on/"
     },
     {
         "slug": "transfers",

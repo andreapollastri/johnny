@@ -17,7 +17,9 @@ Install: `sudo git clone https://github.com/andreapollastri/johnny /opt/johnny &
 - [Buckets and files](https://johnny.web.ap.it/docs/buckets/): Create and delete buckets in the Johnny panel; browse, upload, preview, share, rename and delete files; set quotas, expiry rules and CORS.
 - [Access keys and scopes](https://johnny.web.ap.it/docs/access-keys/): S3 access keys in Johnny: four scopes (read only, read and write, write only, full control), keys for chosen buckets or for all buckets, the secret shown once, and the two keys Johnny keeps for itself.
 - [Transfers and scheduled syncs](https://johnny.web.ap.it/docs/transfers/): Import buckets into Johnny from AWS S3, R2, Spaces, B2 and any S3 provider or SFTP server, export them, or keep them in sync on a schedule as often as every minute. Run by rclone on the server.
-- [Sign-in, two-factor and API tokens](https://johnny.web.ap.it/docs/account/): Panel accounts in Johnny: create them on the server, sign in with two-factor authentication (TOTP) and recovery codes, reset a password by email, and create tokens for the API.
+- [Sign-in, two-factor and API tokens](https://johnny.web.ap.it/docs/account/): Panel accounts in Johnny: create them on the server, sign in with a passkey, single sign-on or a password and a second factor (authenticator app, passkey, code by email), reset a password by email, and create tokens for the API.
+- [Single sign-on](https://johnny.web.ap.it/docs/single-sign-on/): Sign in to Johnny with Checkin, Microsoft Entra ID, Google, Okta, Keycloak, Authentik, Pocket ID, Zitadel or any OpenID Connect provider: who gets in, with which role, and the second factor.
+- [Audit log](https://johnny.web.ap.it/docs/audit-log/): Who signed in, who tried, and who changed what in Johnny: filters, details, CSV export, and the rules that keep it within the GDPR.
 
 ## Use it
 
@@ -30,7 +32,7 @@ Install: `sudo git clone https://github.com/andreapollastri/johnny /opt/johnny &
 - [Backups](https://johnny.web.ap.it/docs/backups/): Nightly backups in Johnny: every bucket copied to one or more SFTP servers at 03:00, in a folder per day, with date-based retention; plus syncs to other providers and Garage-to-Garage replication.
 - [Updates](https://johnny.web.ap.it/docs/updates/): How Johnny updates: stable and beta channels, what one update does, the automatic rollback, forced updates, the nightly schedule of Johnny and of the server’s packages, and update.env.
 - [Email for password resets](https://johnny.web.ap.it/docs/email/): Configure SMTP in the Johnny panel so that “Forgot your password?” sends a reset link: the .env lines, common providers, and the config cache.
-- [Security](https://johnny.web.ap.it/docs/security/): Securing a Johnny server: the firewall, the credential files, panel accounts and two-factor, what the panel may run as root, secrets of connections and backups, and keys that cannot delete.
+- [Security](https://johnny.web.ap.it/docs/security/): Securing a Johnny server: the firewall, the credential files, panel accounts, second factors, single sign-on and the audit log, what the panel may run as root, secrets of connections and backups, and keys that cannot delete.
 
 ## Deep dive
 
