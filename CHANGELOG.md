@@ -2,6 +2,30 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.1.0 — 2026-12-05
+
+The panel gets sign-in for teams — single sign-on, passkeys, codes by email and an audit log — and the sign-in page every product of the family shares. Three new migrations, run by the updater.
+
+### Panel sign-in
+
+- **Single sign-on** with any OpenID Connect provider — Checkin, Microsoft Entra ID, Google, Okta, Keycloak, Authentik, Pocket ID, Zitadel or one of your own — set up in the interface or in the environment (`SSO_OIDC_*`): Authorization Code with PKCE, ID tokens checked against the provider's keys, accounts linked by the provider's subject, allowed domains, roles from a claim of the provider, single sign-on only, and sign-out at the provider.
+- **Passkeys and security keys**: sign in without a password, or use one as the second factor after the password, beside the authenticator app (QR code, recovery codes) and the new **codes by email**.
+- **Confirm it is you** — with the password, a passkey or the provider — before sensitive changes.
+- **The sign-in page of the family.** The sign-in, the second factor, the code by email, the password reset and the confirmation share one full-screen layout with the other products: the form on one side and, from 1024px, a dark panel in Johnny's orange with the motto *Your S3. Nothing to rent.* It fits the window at any size — a 13" laptop included — and keeps still when the system asks for reduced motion.
+
+### Audit log
+
+- **Audit log** for administrators: sign-ins, failures, second factors, and every change made through the panel to buckets, keys, objects, transfers and settings, with filters and CSV export.
+- **GDPR**: entries are kept `AUDIT_RETENTION_DAYS` (365) and pruned every night, addresses can be shortened (`AUDIT_MASK_IP`), no secrets are written, and deleted accounts keep their history under a pseudonym.
+
+### Security
+
+- Laravel 13.44.1 and Symfony 8.1.12–8.1.13 (http-kernel, http-foundation, mailer, routing, serializer) for the advisories `composer audit` reported.
+
+### Docs
+
+- New pages for single sign-on and the audit log, real screenshots of the sign-in, the second factor, single sign-on and the audit log, and the family of products in the footer.
+
 ## 2.0.2 — 2026-11-24
 
 - **Updates started from the panel.** The *Update* button starts the update with `systemd-run`, where root has no `HOME`: the install steps stopped at once with `fatal: $HOME not set` (`git config --global`) and the previous build was put back. `scripts/update.sh` and `scripts/johnny-update` now take `HOME` from the user's entry in `/etc/passwd` when it is missing. The nightly update (cron) and `sudo johnny update apply` from a shell already had one.

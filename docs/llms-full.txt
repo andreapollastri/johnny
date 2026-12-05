@@ -1,4 +1,4 @@
-# Johnny 2.0.2 — the documentation
+# Johnny 2.1.0 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -731,7 +731,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own VPS: Garage underneath, HTTPS, nightly backups and self-updates on top, a clean web panel and a JSON API to run it. One command to install, nothing to rent.
 
-v2.0.2A new panel, keys with scopes, transfers and syncs
+v2.1.0A new panel, keys with scopes, transfers and syncs
  Your own S3on one server.
 
  Johnny turns a VPS into S3-compatible object storage: Garage underneath, HTTPS, nightly backups and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — the tools you use keep working, and nothing is billed per gigabyte.
@@ -1581,6 +1581,20 @@ johnny version
 URL: https://johnny.web.ap.it/docs/whats-new/
 
 What Johnny 2 brought: a new panel, access keys with scopes, imports, exports and scheduled syncs with other providers and SFTP servers, an API from 11 to 38 endpoints, and PHP 8.6.
+
+New in 2.1
+
+ Single sign-on
+Any OpenID Connect provider — Checkin, Entra ID, Google, Okta, Keycloak and more — with roles from a claim and single sign-on only. See Single sign-on.
+
+ Passkeys and codes by email
+Sign in to the panel without a password, or use a passkey or a code by email as the second factor beside the authenticator app.
+
+ Audit log
+Sign-ins, failures, second factors and every change made through the panel, with filters, CSV export and GDPR rules. See Audit log.
+
+ The sign-in page of the family
+The form on one side and, from 1024px, a dark panel in Johnny's orange with the motto Your S3. Nothing to rent. It fits the window at any size, a 13″ laptop included.
 
 2.0.2 and 2.0.1
 

@@ -10,6 +10,14 @@ return [
     'og' => ['title' => 'What\'s new in 2.0', 'kicker' => 'Docs · Start'],
     'body' => function () { ?>
 
+<h3 id="v2-1">New in 2.1</h3>
+<div class="defs">
+  <dl><dt>Single sign-on</dt><dd>Any OpenID Connect provider — Checkin, Entra ID, Google, Okta, Keycloak and more — with roles from a claim and single sign-on only. See <a href="/docs/single-sign-on/">Single sign-on</a>.</dd></dl>
+  <dl><dt>Passkeys and codes by email</dt><dd>Sign in to the panel without a password, or use a passkey or a code by email as the second factor beside the authenticator app.</dd></dl>
+  <dl><dt>Audit log</dt><dd>Sign-ins, failures, second factors and every change made through the panel, with filters, CSV export and GDPR rules. See <a href="/docs/audit-log/">Audit log</a>.</dd></dl>
+  <dl><dt>The sign-in page of the family</dt><dd>The form on one side and, from 1024px, a dark panel in Johnny's orange with the motto <em>Your S3. Nothing to rent.</em> It fits the window at any size, a 13&Prime; laptop included.</dd></dl>
+</div>
+
 <h3 id="v2-0-2">2.0.2 and 2.0.1</h3>
 <div class="defs">
   <dl><dt>Updates started from the panel (2.0.2)</dt><dd>The <em>Update</em> button starts the update through <code>systemd-run</code>, where root has no <code>HOME</code>: the install steps stopped at once and the previous build came back. The updater now takes <code>HOME</code> from <code>/etc/passwd</code> when it is missing. The nightly update and <code>sudo johnny update apply</code> were not affected.</dd></dl>
