@@ -135,16 +135,22 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 @else
-<main class="auth-wrapper">
-    <div class="auth-main">
-        <span class="brand auth-brand">
+{{-- The door: the form on one side, an abstract composition in Johnny's colours on the other (from 1024px) — the sign-in of every product of the family looks like this. --}}
+<div class="door">
+    <div class="door-pane">
+        <span class="brand">
             <span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg></span>
             <span>Johnny</span>
         </span>
-        @yield('content')
-        <p class="auth-foot">Your storage. Your rules.</p>
+        <main class="door-main">
+            <div class="auth-main">
+                @yield('content')
+            </div>
+        </main>
+        <p class="auth-foot">Johnny {{ app(\App\Services\JohnnyUpdates::class)->version() }} · Your storage. Your rules.</p>
     </div>
-</main>
+    @include('partials.door')
+</div>
 @endauth
 
 <script src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}" defer></script>
