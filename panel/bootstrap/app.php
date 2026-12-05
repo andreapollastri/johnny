@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AuditActions;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -12,7 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Changes made through the panel to buckets, keys and objects: the audit log.
+        $middleware->web(append: [AuditActions::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

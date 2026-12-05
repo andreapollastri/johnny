@@ -412,6 +412,21 @@ Objects themselves are read and written with the S3 API of the storage endpoint,
 
 ---
 
+## Sign-in, single sign-on and audit log
+
+- **Second factor** after the password, whichever each person sets up in **Settings**: an **authenticator app** (QR code, recovery codes), a **passkey or security key** of the same account — which also signs in without the password — or a **code by email**.
+- **Single sign-on** (**Settings → Single sign-on**) with any OpenID Connect provider — presets for **Checkin**, Microsoft Entra ID, Google, Okta, Keycloak, Authentik, Pocket ID and Zitadel —, Authorization Code with PKCE and verified ID tokens; accounts created at the first sign-in or not, allowed email domains, the provider's second factor or Johnny's own too, sign-out at the provider, *single sign-on only* (administrators keep the password as the way back in), and a provider in `.env` (`SSO_OIDC_*`).
+- **Audit log** (**Settings → Audit log**): sign-ins, failed attempts, lockouts, second factors, single sign-on, and every change made through the panel to buckets, keys, objects, connections, transfers, API tokens and updates, with who, from where and when; filters and CSV export. Kept the way the GDPR asks: `AUDIT_RETENTION_DAYS` (365) then deleted every night, `AUDIT_MASK_IP` for shortened addresses, no secrets, and a pseudonym for deleted accounts.
+
+Johnny has no roles: whoever signs in administers it, so who gets in is decided by the provider (with Checkin, by assigning people to the application), *Create accounts at first sign-in* and the allowed email domains.
+
+| Single sign-on | Audit log | Second factor |
+|---|---|---|
+| [![Single sign-on](docs/img/shots/sso-1080.webp)](docs/img/shots/sso.webp) | [![Audit log](docs/img/shots/audit-1080.webp)](docs/img/shots/audit.webp) | [![Second factor](docs/img/shots/two-factor-challenge-1080.webp)](docs/img/shots/two-factor-challenge.webp) |
+| A Checkin provider and its callback address. | Who signed in, who tried, who changed what. | A passkey of the account, or a code by email. |
+
+Details: [Single sign-on](https://johnny.web.ap.it/docs/single-sign-on/) · [Audit log](https://johnny.web.ap.it/docs/audit-log/).
+
 ## Local Demo
 
 Run the whole stack on your laptop — useful for evaluating Johnny, developing the panel, or regenerating the screenshots above. Nothing is installed system-wide; all state lives in `demo/.state/`.

@@ -66,7 +66,7 @@ The API creates a key and grants it in one call — POST /api/keys with access, 
 
 URL: https://johnny.web.ap.it/docs/account/
 
-Panel accounts in Johnny: create them on the server, sign in with two-factor authentication (TOTP) and recovery codes, reset a password by email, and create tokens for the API.
+Panel accounts in Johnny: create them on the server, sign in with a passkey, single sign-on or a password and a second factor (authenticator app, passkey, code by email), reset a password by email, and create tokens for the API.
 
 Accounts
 
@@ -79,17 +79,22 @@ Every account can do everything in the panel: there are no roles. See Who can si
 
 Sign in
 
-Email and password; Keep me signed in on this device keeps the session after the browser closes. Sign-in attempts are limited to five a minute for one email from one address.
+A provider of single sign-on when there is one, a passkey, or the email and password; Keep me signed in on this device keeps the session after the browser closes. Sign-in attempts are limited to five a minute for one email from one address.
 
 Forgot password? sends a reset link by email — once the panel can send email. Until then the link is only written to the Laravel log. See Email.
 
-Two-factor authentication
+Second factor
 
-Open Settings from the account menu and Enable 2FA. Scan the QR code with an authenticator app (any TOTP app), confirm with a code, and save the recovery codes shown once: each works one time if you lose the authenticator. From then on, signing in asks for a code, or a recovery code instead.
+In Settings each person adds one or more second factors; after the password, the panel asks for one of them:
 
-Recovery codes are not shown again after setup: Regenerate codes makes a new set and shows it once; the old ones stop working.
+Second factorHow it works
+Authenticator appEnable 2FA, scan the QR code with any TOTP app, confirm with a code, and save the recovery codes shown once: each works one time if you lose the authenticator. Regenerate codes makes a new set.
+Passkey or security keyA fingerprint, a face or a YubiKey. It signs in without the password (it already is two factors), or confirms the second step after it — only the passkeys of that same account are offered.
+Codes by emailA 6-digit code sent after the password, switched on with a first code that proves the mailbox; ten minutes, five attempts, this browser only. Needs email.
 
- Turn two-factor on for every account: anyone signed in to the panel can read every bucket, create keys, and start an update.
+Every sign-in, failure and change lands in the audit log.
+
+ Give every account a second factor: anyone signed in to the panel can read every bucket, create keys, and start an update.
 
 API tokens
 
@@ -224,6 +229,34 @@ The API manages buckets, keys and transfers; it does not carry files. Read and w
 Requirements
 
 The panel’s database needs Sanctum’s personal_access_tokens table — php artisan migrate after an upgrade, which the updater does for you — and PHP must be allowed to run sudo -u johnny /usr/local/bin/johnny, as for the rest of the panel (the sudoers file).
+
+---
+
+# Audit log
+
+URL: https://johnny.web.ap.it/docs/audit-log/
+
+Who signed in, who tried, and who changed what in Johnny: filters, details, CSV export, and the rules that keep it within the GDPR.
+
+What it records
+
+Settings → Audit log (administrators) lists, newest first:
+
+ Access — sign-ins and sign-outs (with the way in: password, passkey, single sign-on), failed attempts and lockouts, second factors switched on and off, passkeys added and removed, recovery codes, password resets, refused single sign-on attempts.
+
+ Actions — every change made through the panel to buckets, their settings, keys and their grants, objects, connections, transfers and syncs, API tokens, single sign-on providers and updates, with the values before and after; accounts created and roles changed by single sign-on; exports of the audit log itself.
+
+Each entry says who did it (or the address that was typed, for a failed attempt), on what, from which address and with which browser. Filter by kind, event, person, address and dates; open an entry for its details; Export CSV downloads what the filters show.
+
+Kept the way the GDPR asks
+
+How
+RetentionEntries older than AUDIT_RETENTION_DAYS (365) are deleted every night by the scheduler (model:prune).
+AddressesAUDIT_MASK_IP=true keeps only the network: IPv4 /24, IPv6 /48. AUDIT_STORE_USER_AGENT=false keeps no browser.
+SecretsPasswords, tokens, client secrets, recovery codes and codes by email never reach an entry.
+ErasureDeleting an account replaces its name and email with a pseudonym (Deleted account #…) and drops address and browser, in every entry about it and in the failed attempts typed with its address: what happened stays, who it was does not.
+
+Turn the log off with AUDIT_ENABLED=false — not recommended: it is how you answer “who did this?” and how you notice someone guessing passwords.
 
 ---
 
@@ -1261,7 +1294,7 @@ Next: a tour of the panel · add a backup target · lock down the server.
 
 URL: https://johnny.web.ap.it/docs/security/
 
-Securing a Johnny server: the firewall, the credential files, panel accounts and two-factor, what the panel may run as root, secrets of connections and backups, and keys that cannot delete.
+Securing a Johnny server: the firewall, the credential files, panel accounts, second factors, single sign-on and the audit log, what the panel may run as root, secrets of connections and backups, and keys that cannot delete.
 
 The firewall
 
@@ -1285,7 +1318,7 @@ Credentials on the server
 
 Panel accounts
 
-Every account can do everything: read every bucket, create keys, start an update. Create accounts only for the people who run the storage, turn on two-factor for each, and give everyone else an access key instead. Sign-in attempts are rate-limited; revoke an API token as soon as it may have leaked.
+Every account can do everything: read every bucket, create keys, start an update. Create accounts only for the people who run the storage, give each a second factor (or sign them in through single sign-on), keep an eye on the audit log, and give everyone else an access key instead. Sign-in attempts are rate-limited; revoke an API token as soon as it may have leaked.
 
 What the panel may run
 
@@ -1316,6 +1349,55 @@ Protecting the data
 Anonymous requests
 
 The S3 hostname answers a request without credentials — no Authorization header and no presigned query — with a static 404 page instead of Garage’s XML, so a browser that opens it sees nothing about the buckets.
+
+---
+
+# Single sign-on
+
+URL: https://johnny.web.ap.it/docs/single-sign-on/
+
+Sign in to Johnny with Checkin, Microsoft Entra ID, Google, Okta, Keycloak, Authentik, Pocket ID, Zitadel or any OpenID Connect provider: who gets in, with which role, and the second factor.
+
+Add a provider
+
+Settings → Single sign-on (administrators) connects any OpenID Connect provider. Presets fill in the usual values for Checkin, Microsoft Entra ID, Google, Okta, Keycloak, Authentik, Pocket ID and Zitadel; any other provider works from its issuer address.
+
+ Add a provider, pick its preset, and register the callback address it shows at the provider: https://your-johnny/auth/sso/{name}/callback.
+
+ Paste the client ID and the secret (none for a public client: PKCE is always used). Test the connection reads the provider's configuration and keys without signing anybody in.
+
+ Decide who gets in: only the people who already have an account, or everyone the provider vouches for — optionally only from some email domains.
+
+Sign-in uses the Authorization Code flow with PKCE, a state and a nonce; ID tokens are verified against the provider's published keys (RS256, ES256…), their issuer, audience and expiry. An account is found by its email only when the provider says the address is verified (or when you trust its addresses), and by the provider's subject from then on, so a changed email at the provider does not move the sign-in to somebody else.
+
+Roles
+
+Johnny has no roles: whoever can sign in administers it. Who may sign in is decided by the provider — with Checkin, by assigning the people to the application — and, here, by Create accounts at first sign-in and the allowed email domains. A claim that carries roles is not needed.
+
+The second factor
+
+By default the provider answers for the second factor — Checkin asks for a passkey, the authenticator app or a code by email, and says so in the token. Turn on Still ask for our second factor to also ask for the one set up in Johnny, after the provider. Sign out at the provider too ends the session there as well when people sign out of Johnny.
+
+Single sign-on only
+
+Single sign-on only leaves passwords and passkeys to the administrators, at /login?local=1, as the way back in when the provider is not available: everyone else signs in with the account of the organisation. It turns itself off when the last provider is removed or disabled, so nobody is locked out.
+
+In the environment
+
+One provider can be described in .env instead of the interface — handy for installations set up as code; it shows as read-only.
+
+.env
+SSO_OIDC_NAME=Checkin
+SSO_OIDC_ISSUER=https://checkin.example.com
+SSO_OIDC_CLIENT_ID=
+SSO_OIDC_CLIENT_SECRET=
+SSO_OIDC_SCOPES="openid profile email"
+SSO_OIDC_CREATE_USERS=true
+SSO_OIDC_ALLOWED_DOMAINS=example.com
+SSO_OIDC_REQUIRES_SECOND_FACTOR=false
+SSO_OIDC_LOGOUT_AT_PROVIDER=true
+
+Providers must be reached over HTTPS; plain HTTP is accepted for a provider on the same machine, or everywhere with SSO_ALLOW_INSECURE_HTTP=true — for development only.
 
 ---
 

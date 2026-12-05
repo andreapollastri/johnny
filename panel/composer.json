@@ -13,6 +13,7 @@
     "require": {
         "php": "^8.5",
         "aws/aws-sdk-php": "^3.399",
+        "firebase/php-jwt": "^7.0",
         "laravel/fortify": "^1.41",
         "laravel/framework": "^13.35",
         "laravel/sanctum": "^4.3.3",

@@ -2,8 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Audit\Audit;
+use App\Auth\EmailCodes;
+use App\Models\SsoIdentity;
+use App\Models\SsoProvider;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Laravel\Fortify\Fortify;
 
@@ -38,7 +45,14 @@ class SettingsController extends Controller
             }
         }
 
-        return view('settings', compact('tokens', 'twoFactorManualSecret', 'recoveryCodes', 'recoveryCodesExhausted'));
+        $passkeys = $user->passkeys()->latest()->get();
+        $identities = $this->identities($user);
+        $emailCodes = [
+            'enabled' => $user->usesEmailCodes(),
+            'pending' => app(EmailCodes::class)->isPending($request->session(), 'setup'),
+        ];
+
+        return view('settings', compact('tokens', 'twoFactorManualSecret', 'recoveryCodes', 'recoveryCodesExhausted', 'passkeys', 'identities', 'emailCodes'));
     }
 
     public function storeToken(Request $request): RedirectResponse
@@ -68,5 +82,72 @@ class SettingsController extends Controller
         return redirect()
             ->route('settings.show')
             ->with('status', 'API token revoked.');
+    }
+
+    /**
+     * Sends the code that proves the mailbox before codes by email are switched on.
+     */
+    public function sendEmailCode(Request $request, EmailCodes $codes): RedirectResponse
+    {
+        if (($problem = $codes->send($request->user(), $request->session(), 'setup')) !== null) {
+            return back()->withErrors(['code' => $problem]);
+        }
+
+        return back()->with('status', "We sent a code to {$request->user()->email}.");
+    }
+
+    public function enableEmailCodes(Request $request, EmailCodes $codes): RedirectResponse
+    {
+        $data = $request->validate(['code' => ['required', 'string', 'max:12']]);
+        $user = $request->user();
+
+        if (! $codes->check($user, $request->session(), 'setup', $data['code'])) {
+            throw ValidationException::withMessages(['code' => 'The code is not right.']);
+        }
+
+        $user->forceFill(['email_two_factor_at' => now()])->save();
+        Audit::access('auth.two-factor-enabled', $user, ['method' => 'email']);
+
+        return back()->with('status', 'Codes by email are on: you will be asked for one after your password.');
+    }
+
+    public function disableEmailCodes(Request $request): RedirectResponse
+    {
+        $request->user()->forceFill(['email_two_factor_at' => null])->save();
+        Audit::access('auth.two-factor-disabled', $request->user(), ['method' => 'email']);
+
+        return back()->with('status', 'Codes by email are off.');
+    }
+
+    /**
+     * Forgets a provider of single sign-on for this account: signing in with it links the account again.
+     */
+    public function destroyIdentity(Request $request, SsoIdentity $identity): RedirectResponse
+    {
+        abort_unless((string) $identity->user_id === (string) $request->user()->getKey(), 404);
+
+        $identity->delete();
+        Audit::access('auth.sso-unlinked', $request->user(), ['provider' => $identity->provider]);
+
+        return back()->with('status', 'Sign-in removed.');
+    }
+
+    /**
+     * @return list<array{id: int, provider: string, email: ?string, last_login_at: ?Carbon}>
+     */
+    private function identities(User $user): array
+    {
+        $names = SsoProvider::query()->pluck('name', 'slug');
+        $environment = SsoProvider::fromEnvironment();
+
+        return $user->ssoIdentities()->orderBy('provider')->get()
+            ->map(fn (SsoIdentity $identity): array => [
+                'id' => $identity->id,
+                'provider' => $environment?->slug === $identity->provider ? $environment->name : ($names[$identity->provider] ?? $identity->provider),
+                'email' => $identity->email,
+                'last_login_at' => $identity->last_login_at,
+            ])
+            ->values()
+            ->all();
     }
 }
