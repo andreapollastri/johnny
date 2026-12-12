@@ -589,7 +589,7 @@ sudo johnny domains set --panel panel.example.com            # move the panel (b
 
 Point the DNS of the new domain (`A`/`AAAA`) at the server first. One change, in order:
 
-1. **Check** — the new domain is a hostname, is not the other site's, and resolves; nothing is touched before this passes
+1. **Check** — the new domain is a hostname and is not the other site's; nothing is touched before this passes. Where the DNS points is checked by the certificate, not by the server's own resolver (which may still remember the domain as missing)
 2. **Both domains** — Caddy answers on the new domain *and* the old one, and gets the new certificate; Johnny waits for it up to two minutes (`JOHNNY_DOMAINS_WAIT` seconds)
 3. **Switch** — the old domain leaves Caddy's site, and what names it follows: `AWS_ENDPOINT_URL` in `/etc/johnny/credentials/default-s3.env` and `GARAGE_ENDPOINT` in `panel/.env` for the S3 API, `APP_URL` in `panel/.env` for the panel
 4. **Reload and check** — the panel's configuration cache, PHP-FPM, Caddy; the new domain must answer (the panel on `/up`)

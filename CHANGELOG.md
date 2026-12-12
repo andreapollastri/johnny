@@ -2,6 +2,10 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.2.1 — 2026-12-12
+
+- **Domains: a domain that points here is no longer refused.** *Settings → Domains* and `johnny domains set` refused a new domain with "does not resolve" when the server's own resolver had no answer for it, even with the record in place: systemd-resolved keeps "no such domain" from before the record was added for as long as the zone says. The server's resolver no longer decides: its cache is flushed and what it answers only goes in the log. Where the DNS points is what Let's Encrypt checks — without the certificate, nothing changes and the old domain keeps answering.
+
 ## 2.2.0 — 2026-12-12
 
 The domains are no longer forever: the S3 API and the panel can each move to another domain, from the panel or from a shell, with the certificate first and the switch after. One new migration, run by the updater.
