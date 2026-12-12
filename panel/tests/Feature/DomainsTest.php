@@ -217,12 +217,12 @@ class DomainsTest extends TestCase
 
     public function test_what_the_root_tool_refuses_is_said_in_its_words(): void
     {
-        $this->fakeDomains(start: Process::result('', 'nowhere.example.org does not resolve: point its DNS record (A or AAAA) to this server first, then try again', 2));
+        $this->fakeDomains(start: Process::result('', 'caddy is not running on this server (systemctl status caddy)', 2));
         $this->signIn();
 
         $this->put('/settings/domains', ['s3_domain' => 'nowhere.example.org'])
             ->assertRedirect('/settings/domains')
-            ->assertSessionHasErrors(['domains' => 'The domains were not changed: nowhere.example.org does not resolve: point its DNS record (A or AAAA) to this server first, then try again.']);
+            ->assertSessionHasErrors(['domains' => 'The domains were not changed: caddy is not running on this server (systemctl status caddy).']);
 
         $this->assertSame(0, AuditLog::query()->where('event', 'like', 'domains.%')->count());
         // What was typed is still in the field.

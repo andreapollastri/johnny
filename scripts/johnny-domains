@@ -17,9 +17,12 @@
 # than one site, or more than one address, was changed by hand and is left alone.
 #
 # One change, in order:
-#   1. the new domain is a hostname, is not the other site's, and resolves
-#   2. Caddy answers on the new domain *and* on the old one, and gets the new certificate
-#      (Let's Encrypt only gives it when the DNS of the domain points to this server)
+#   1. the new domain is a hostname and is not the other site's
+#   2. Caddy answers on the new domain *and* on the old one, and gets the new certificate:
+#      Let's Encrypt only gives it when the DNS of the domain points to this server, so that is
+#      the check of the DNS. This server's own resolver is not asked to decide: it may still
+#      hold an answer from before the record was there (systemd-resolved keeps "no such
+#      domain" for as long as the zone says), and tells nothing about where the name points.
 #   3. with the certificate there, the old domain is dropped and what names it follows:
 #      AWS_ENDPOINT_URL in /etc/johnny/credentials/default-s3.env and GARAGE_ENDPOINT in
 #      panel/.env for the S3 API, APP_URL in panel/.env for the panel
@@ -247,7 +250,10 @@ recache() {
     artisan config:cache >/dev/null
 }
 
-resolves() { getent ahosts "$1" >/dev/null 2>&1; }
+# resolves DOMAIN — the addresses this server's resolver gives for DOMAIN, on one line (empty: none)
+resolves() { { getent ahosts "$1" 2>/dev/null || true; } | awk '{print $1}' | sort -u | paste -sd' ' -; }
+# Forget what the resolver kept, "no such domain" included: the record may be new.
+flush_dns() { [ -n "$ROOT" ] || ! command -v resolvectl >/dev/null 2>&1 || resolvectl flush-caches >/dev/null 2>&1 || true; }
 
 # answers DOMAIN [PATH] — this server's Caddy answers for DOMAIN over HTTPS with a certificate
 # the system trusts (asked on 127.0.0.1, whatever the DNS and any proxy say); the HTTP status into $CODE
@@ -289,7 +295,7 @@ clean() { lower "$1" | sed -E -e 's#^https?://##' -e 's#/+$##' -e 's#\.$##'; }
 # empty when that site stays where it is; 3 when nothing moves. Refuses what cannot work, and
 # touches nothing.
 prepare() {
-    local s3 panel d
+    local s3 panel
     s3=$(clean "$1"); panel=$(clean "$2")
     read_current
     S3_TO=""; PANEL_TO=""
@@ -310,9 +316,6 @@ prepare() {
         || refuse "the S3 API and the panel need a domain each: ${S3_TO:-$S3_NOW} cannot be both"
     { command -v caddy >/dev/null 2>&1 && systemctl is-active --quiet caddy; } \
         || refuse "caddy is not running on this server (systemctl status caddy)"
-    for d in $S3_TO $PANEL_TO; do
-        resolves "$d" || refuse "$d does not resolve: point its DNS record (A or AAAA) to this server first, then try again"
-    done
 }
 
 # ---- when a change does not reach its end
@@ -417,6 +420,14 @@ cmd_set() {
     start_run_log
     running "Moving $moving"
     say "Moving $moving"
+    # Only said, for whoever reads the log: the certificate decides.
+    flush_dns
+    local d addresses
+    for d in "${new[@]}"; do
+        addresses=$(resolves "$d")
+        if [ -n "$addresses" ]; then say "$d resolves to $addresses on this server"
+        else say "$d does not resolve on this server yet: going on, Let's Encrypt checks where it points"; fi
+    done
 
     fail() {
         say "FAILED: $1"
