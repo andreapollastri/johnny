@@ -174,6 +174,7 @@ echo "Manage SFTP backups: sudo johnny backup list | create | delete | update | 
 echo "Retention (days): sudo johnny backup set-retention 90"
 echo "Logs: /var/log/johnny-nightly.log (backup), /var/log/johnny-update.log (updates)"
 echo "Updates: the newest release every night at 02:30, server packages at 02:00 — sudo johnny update status | channel beta | auto off"
+echo "Domains: to move the S3 API or the panel to another domain later — sudo johnny domains set --s3 DOMAIN --panel DOMAIN (or Settings → Domains in the panel)"
 if [[ "${PANEL_INSTALLED:-0}" -eq 1 ]]; then
   echo "Web panel: https://${PANEL_DOMAIN}"
 fi

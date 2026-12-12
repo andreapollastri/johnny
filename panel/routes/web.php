@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\DomainController;
 use App\Http\Controllers\Admin\SsoProviderController;
 use App\Http\Controllers\Auth\EmailCodeController;
 use App\Http\Controllers\Auth\PasskeyChallengeController;
@@ -73,6 +74,13 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/settings/sso/{provider}', [SsoProviderController::class, 'destroy'])->name('sso.providers.destroy');
     });
     Route::post('/settings/sso/{slug}/test', [SsoProviderController::class, 'test'])->middleware('throttle:12,1')->name('sso.providers.test');
+
+    // The domains of the S3 API and of the panel: moved by the root tool, `johnny domains`.
+    Route::middleware('password.confirm')->group(function (): void {
+        Route::get('/settings/domains', [DomainController::class, 'show'])->name('domains.show');
+        Route::put('/settings/domains', [DomainController::class, 'update'])->middleware('throttle:12,1')->name('domains.update');
+    });
+    Route::get('/settings/domains/status', [DomainController::class, 'status'])->name('domains.status');
 
     // Who signed in, who tried, and who changed what.
     Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit.index');

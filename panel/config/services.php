@@ -64,6 +64,15 @@ return [
             'repository' => env('JOHNNY_REPOSITORY_URL', 'https://github.com/andreapollastri/johnny'),
         ],
 
+        // Domains (Settings → Domains): the root tool (scripts/johnny-domains) moves the S3 API and the
+        // panel to another domain and keeps its state in a JSON file the panel reads; the status and the
+        // start of a change go through `sudo -n johnny domains status|start` as root (the exact command
+        // lines in /etc/sudoers.d/johnny-panel; the new domains are written on standard input).
+        'domains' => [
+            'state' => env('JOHNNY_DOMAINS_STATE', '/var/lib/johnny-domains/state.json'),
+            'sudo' => (bool) env('JOHNNY_DOMAINS_SUDO', true),
+        ],
+
         // Imports and exports: each transfer is one rclone process, started by `artisan johnny:transfer`
         // as a detached process of the PHP-FPM user. No queue worker is needed.
         'transfers' => [
