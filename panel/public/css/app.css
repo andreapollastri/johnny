@@ -1332,6 +1332,9 @@ dl.run-facts { margin-bottom: 0; }
 .run-head .muted { margin-left: auto; }
 details.log summary { margin: 0.75rem 0 0.5rem; font-size: 0.875rem; color: var(--muted); cursor: pointer; }
 
+/* --- Settings: domains --- */
+.domain-form { flex: 1 1 20rem; max-width: 28rem; }
+
 /* --- Settings: two-factor --- */
 .tfa-state { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 0.75rem; }
 .qr-frame { display: inline-block; padding: 0.75rem; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm); }

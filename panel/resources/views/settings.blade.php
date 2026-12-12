@@ -216,9 +216,10 @@
 
 <div class="card">
     <h2>Administration</h2>
-    <p class="card-sub">Who may sign in through your organisation, and the record of who signed in and what changed.</p>
+    <p class="card-sub">Who may sign in through your organisation, the domains the S3 API and this panel answer on, and the record of who signed in and what changed.</p>
     <div class="form-row">
         <a class="btn" href="{{ route('sso.providers.index') }}">Single sign-on</a>
+        <a class="btn" href="{{ route('domains.show') }}">Domains</a>
         <a class="btn" href="{{ route('audit.index') }}">Audit log</a>
     </div>
 </div>

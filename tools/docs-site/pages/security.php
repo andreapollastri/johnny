@@ -28,13 +28,14 @@ TXT, 'bash') ?>
 </ul>
 
 <h2 id="accounts">Panel accounts</h2>
-<p>Every account can do everything: read every bucket, create keys, start an update. Create accounts only for the people who run the storage, give each a <a href="/docs/account/#two-factor">second factor</a> (or sign them in through <a href="/docs/single-sign-on/">single sign-on</a>), keep an eye on the <a href="/docs/audit-log/">audit log</a>, and give everyone else an <a href="/docs/access-keys/">access key</a> instead. Sign-in attempts are rate-limited; revoke an <a href="/docs/account/#api-tokens">API token</a> as soon as it may have leaked.</p>
+<p>Every account can do everything: read every bucket, create keys, start an update, move a domain. Create accounts only for the people who run the storage, give each a <a href="/docs/account/#two-factor">second factor</a> (or sign them in through <a href="/docs/single-sign-on/">single sign-on</a>), keep an eye on the <a href="/docs/audit-log/">audit log</a>, and give everyone else an <a href="/docs/access-keys/">access key</a> instead. Sign-in attempts are rate-limited; revoke an <a href="/docs/account/#api-tokens">API token</a> as soon as it may have leaked.</p>
 
 <h2 id="sudoers">What the panel may run</h2>
 <p>The panel runs as <code>www-data</code>. <code>/etc/sudoers.d/johnny-panel</code> lets it run:</p>
 <ul>
   <li>the <code>johnny</code> CLI as the <code>johnny</code> user — buckets, keys, permissions;</li>
-  <li>as root, only these exact command lines, for the Updates page — no wildcards, sudo matches the arguments as written: <code>johnny update status</code>, <code>check</code>, <code>start</code>, <code>start --force</code>, <code>channel stable</code>, <code>channel beta</code>, <code>auto on</code>, <code>auto off</code>, <code>system-start</code>, <code>system-auto on</code>, <code>system-auto off</code>.</li>
+  <li>as root, only these exact command lines, for the Updates page — no wildcards, sudo matches the arguments as written: <code>johnny update status</code>, <code>check</code>, <code>start</code>, <code>start --force</code>, <code>channel stable</code>, <code>channel beta</code>, <code>auto on</code>, <code>auto off</code>, <code>system-start</code>, <code>system-auto on</code>, <code>system-auto off</code>;</li>
+  <li>as root, two more for <a href="/docs/domains/">Settings → Domains</a>: <code>johnny domains status</code> and <code>johnny domains start</code>. A new domain is never an argument: the panel writes it on standard input, and the command accepts nothing but a hostname.</li>
 </ul>
 <p><code>scripts/install-panel.sh</code> installs it. For a manual install, check and copy the example — and change <code>www-data</code> if PHP-FPM runs as another user:</p>
 <?= code(<<<'TXT'

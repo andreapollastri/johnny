@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Johnny CLI: Garage passthrough + backup target management (SFTP).
+Johnny CLI: Garage passthrough + backup target management (SFTP), updates and domains.
 Config: /etc/johnny/backup.json (root-only writes).
 """
 from __future__ import annotations
@@ -309,15 +309,34 @@ def cmd_update(argv: list[str]) -> None:
             else:
                 env["JOHNNY_REPO_ROOT"] = a
         args = ["--pull"] if pull else ["ensure"]
+    os.execve("/bin/bash", ["/bin/bash", _root_script(UPDATER, env), *args], env)
+
+
+def _root_script(installed: str, env: dict[str, str]) -> str:
+    """A script Johnny installs under /usr/local/share/johnny/scripts, or its copy in the checkout."""
+    script = installed
     repo = env.get("JOHNNY_REPO_ROOT", "")
     if not repo and REPO_PATH_FILE.is_file():
         repo = REPO_PATH_FILE.read_text().strip()
-    updater = UPDATER
-    if not os.path.isfile(updater) and repo:
-        updater = os.path.join(repo, "scripts", "johnny-update")
-    if not os.path.isfile(updater):
-        die(f"Missing johnny-update (expected {UPDATER} or under the repo scripts/); run scripts/install.sh.")
-    os.execve("/bin/bash", ["/bin/bash", updater, *args], env)
+    if not os.path.isfile(script) and repo:
+        script = os.path.join(repo, "scripts", os.path.basename(installed))
+    if not os.path.isfile(script):
+        die(f"Missing {os.path.basename(installed)} (expected {installed} or under the repo scripts/); run scripts/install.sh.")
+    return script
+
+
+DOMAINS = "/usr/local/share/johnny/scripts/johnny-domains"
+
+
+def cmd_domains(argv: list[str]) -> None:
+    """Hand over to scripts/johnny-domains, as root: the domains of the S3 API and of the panel.
+
+    `johnny domains status`, `johnny domains set [--s3 DOMAIN] [--panel DOMAIN]`, and
+    `johnny domains start` for the panel, which writes the domains on standard input.
+    """
+    require_root()
+    env = os.environ.copy()
+    os.execve("/bin/bash", ["/bin/bash", _root_script(DOMAINS, env), *argv], env)
 
 
 def print_help() -> None:
@@ -330,6 +349,8 @@ Usage:
   johnny update system [--auto] | system-auto on|off
   johnny update start [--force] | system-start   (apply / system, detached: what the panel runs)
   johnny update ensure                     (the install steps of the checkout again; also: johnny update)
+  johnny domains status                    (where the S3 API and the panel answer, as JSON)
+  johnny domains set [--s3 DOMAIN] [--panel DOMAIN]   (move one or both to a new domain)
   johnny backup list | create | delete | update | run | set-retention
   johnny <garage-args>...     (passed to garage -c /etc/johnny/garage.toml as user 'johnny')
 
@@ -337,6 +358,7 @@ Examples:
   johnny version
   sudo johnny update check
   sudo johnny update apply
+  sudo johnny domains set --s3 storage.example.com
   sudo johnny backup list
   sudo johnny backup create vps-us-abc --host 203.0.113.10 --user backup
   sudo johnny backup set-retention 90
@@ -359,6 +381,9 @@ def main() -> None:
         return
     if argv[0] == "update":
         cmd_update(argv[1:])
+        return
+    if argv[0] == "domains":
+        cmd_domains(argv[1:])
         return
     if argv[0] == "backup":
         dispatch_backup(argv[1:])

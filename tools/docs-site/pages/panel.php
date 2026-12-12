@@ -29,7 +29,7 @@ return [
     ['/docs/access-keys/', 'Access keys', 'Keys for chosen buckets or for all of them, each with one scope.', 'key'],
     ['/docs/transfers/', 'Transfers', 'Connections, imports, exports and scheduled syncs.', 'swap'],
     ['/docs/updates/', 'Updates', 'The installed build, the channel, the nightly switches and the server’s packages.', 'refresh'],
-    ['/docs/account/', 'Settings', 'Two-factor authentication and the tokens of the API.', 'lock'],
+    ['/docs/account/', 'Settings', 'Two-factor authentication, the tokens of the API, and the domains of the server.', 'lock'],
     ['/docs/api/', 'API docs', 'Swagger UI at <code>/api/docs</code>, linked from Settings.', 'code'],
 ]) ?>
 

@@ -5,8 +5,8 @@ return [
     'title' => 'The johnny CLI',
     'nav' => 'The CLI',
     'h1' => 'The <code>johnny</code> CLI',
-    'description' => 'Reference of the johnny command on the server: version and status, Garage buckets and keys, SFTP backup targets and retention, and the updater.',
-    'lead' => '<code>/usr/local/bin/johnny</code> runs on the server: Garage’s own commands for buckets, keys and the layout, plus the backup targets and the updater. Most commands need root; Garage’s commands run as the <code>johnny</code> user.',
+    'description' => 'Reference of the johnny command on the server: version and status, Garage buckets and keys, SFTP backup targets and retention, the updater, and the domains.',
+    'lead' => '<code>/usr/local/bin/johnny</code> runs on the server: Garage’s own commands for buckets, keys and the layout, plus the backup targets, the updater and the domains. Most commands need root; Garage’s commands run as the <code>johnny</code> user.',
     'og' => ['title' => 'The johnny CLI', 'kicker' => 'Docs · Use it'],
     'body' => function () { ?>
 
@@ -54,12 +54,22 @@ TXT, 'bash') ?>
 ]) ?>
 <p>See <a href="/docs/updates/">Updates</a>.</p>
 
+<h2 id="domains">Domains</h2>
+<?= table(['Command', 'What it does'], [
+    ['<code>sudo johnny domains status</code>', 'Where the S3 API and the panel answer, whether Johnny manages each, and the last change, as JSON — also recorded for the panel'],
+    ['<code>sudo johnny domains set --s3 DOMAIN</code>', 'Move the S3 API to another domain: its certificate first, then the switch; everything back as it was if it fails'],
+    ['<code>sudo johnny domains set --panel DOMAIN</code>', 'The same for the panel; both options together move both'],
+    ['<code>sudo johnny domains start</code>', '<code>set</code>, detached through <code>systemd-run</code>, with the domains as JSON on standard input — what the panel runs'],
+]) ?>
+<p>See <a href="/docs/domains/">Domains</a>.</p>
+
 <h2 id="artisan">The panel’s commands</h2>
 <p>Run as the PHP-FPM user, from the panel:</p>
 <?= table(['Command', 'What it does'], [
     ['<code>php artisan johnny:admin EMAIL PASSWORD</code>', 'Create a panel account, or set a new password for one'],
     ['<code>php artisan johnny:api-token EMAIL --name=NAME</code>', 'Create an API token for an account and print it'],
     ['<code>php artisan johnny:keys:apply [--all]</code>', 'Grant the keys for all buckets on new buckets (<code>--all</code>: on every bucket again)'],
+    ['<code>php artisan johnny:passkeys:forget</code>', 'Remove every passkey: run by <code>johnny domains</code> once the panel has <a href="/docs/domains/#after-panel">moved to another domain</a>, where they no longer work'],
 ]) ?>
 <?= code(<<<'TXT'
 sudo -u www-data php /opt/johnny/panel/artisan johnny:keys:apply

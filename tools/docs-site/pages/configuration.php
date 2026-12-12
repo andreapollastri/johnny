@@ -27,9 +27,11 @@ return [
     ['<code>JOHNNY_UPDATE_SUDO</code>', '<code>true</code>', 'Run <code>johnny update …</code> through <code>sudo -n</code> as root; <code>false</code> calls it directly'],
     ['<code>JOHNNY_VERSION_FILE</code>', '<code>../VERSION</code>', 'The version shown as <em>Installed</em> on the Updates page'],
     ['<code>JOHNNY_REPOSITORY_URL</code>', 'the GitHub repository', 'Release and commit links, until the updater has recorded its repository'],
+    ['<code>JOHNNY_DOMAINS_STATE</code>', '<code>/var/lib/johnny-domains/state.json</code>', 'The state of <code>johnny domains</code>, which <em>Settings → Domains</em> follows a change in'],
+    ['<code>JOHNNY_DOMAINS_SUDO</code>', '<code>true</code>', 'Run <code>johnny domains …</code> through <code>sudo -n</code> as root; <code>false</code> calls it directly'],
     ['<code>APP_TIMEZONE</code>', '<code>UTC</code>', 'The timezone of the dates the panel shows'],
 ]) ?>
-<p>After changing it, rebuild the cache: <code>sudo -u www-data php /opt/johnny/panel/artisan config:cache</code>. For email, see <a href="/docs/email/">Email</a>.</p>
+<p>After changing it, rebuild the cache: <code>sudo -u www-data php /opt/johnny/panel/artisan config:cache</code>. For email, see <a href="/docs/email/">Email</a>. <code>APP_URL</code> and <code>GARAGE_ENDPOINT</code> follow the domains: change those with <a href="/docs/domains/"><code>johnny domains</code></a> rather than here.</p>
 
 <h2 id="files">Files on the server</h2>
 <?= table(['File', 'What it holds'], [
@@ -44,11 +46,13 @@ return [
     ['<code>/var/lib/johnny-update/state.json</code>', 'The updater’s last check and last run, read by the panel'],
     ['<code>/var/backups/johnny/</code>', 'The panel’s database, backed up before each update (the newest 5)'],
     ['<code>/var/log/johnny-update.log</code>', 'The log of Johnny’s and the server’s updates'],
+    ['<code>/var/lib/johnny-domains/state.json</code>', 'Where the S3 API and the panel answer and the last change of domain, read by the panel'],
+    ['<code>/var/log/johnny-domains.log</code>', 'The log of the changes of domain'],
     ['<code>/var/log/johnny-nightly.log</code>', 'The log of the nightly backup'],
     ['<code>/etc/cron.d/johnny-nightly</code>', 'The server update at 02:00, Johnny’s at 02:30, the backup at 03:00'],
     ['<code>/etc/cron.d/johnny-panel</code>', 'The panel’s scheduler, every minute: syncs and keys for all buckets'],
-    ['<code>/etc/sudoers.d/johnny-panel</code>', 'What the panel may run: the CLI as <code>johnny</code>, the update commands as root'],
-    ['<code>/etc/caddy/johnny.caddy</code> · <code>johnny-panel.caddy</code>', 'The Caddy sites of the S3 hostname and of the panel, imported from <code>/etc/caddy/Caddyfile</code>'],
+    ['<code>/etc/sudoers.d/johnny-panel</code>', 'What the panel may run: the CLI as <code>johnny</code>, the update and domain commands as root'],
+    ['<code>/etc/caddy/johnny.caddy</code> · <code>johnny-panel.caddy</code>', 'The Caddy sites of the S3 hostname and of the panel, imported from <code>/etc/caddy/Caddyfile</code>; their address is the <a href="/docs/domains/">domain</a>'],
     ['<code>panel/.env</code>', 'The panel’s environment, above'],
 ]) ?>
 

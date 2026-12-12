@@ -66,6 +66,12 @@
         "path": "/docs/"
     },
     {
+        "slug": "domains",
+        "title": "A new domain, {certificate first}",
+        "kicker": "Docs · Run it",
+        "path": "/docs/domains/"
+    },
+    {
         "slug": "email",
         "title": "Email, for password resets",
         "kicker": "Docs · Run it",

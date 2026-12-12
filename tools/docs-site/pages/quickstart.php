@@ -69,6 +69,6 @@ sudo bash scripts/bootstrap-single-node.sh
 TXT, 'bash') ?>
 <p>Then put TLS in front of Garage yourself — <code>config/caddy-johnny.caddy.example</code> and <code>config/nginx-johnny-s3.conf.example</code> are starting points — and create buckets and keys with <code>sudo -u johnny johnny bucket create …</code> and <code>key create …</code>. The panel installs with <code>scripts/install-panel.sh</code>; see <a href="/docs/panel/#install-later">Install the panel later</a>. A server set up this way has no <code>/etc/cron.d/johnny-nightly</code>: add the <a href="/docs/updates/#nightly">nightly lines</a> yourself.</p>
 
-<p class="requirements"><strong>Next:</strong> <a href="/docs/panel/">a tour of the panel</a> · <a href="/docs/backups/">add a backup target</a> · <a href="/docs/security/">lock down the server</a>.</p>
+<p class="requirements"><strong>Next:</strong> <a href="/docs/panel/">a tour of the panel</a> · <a href="/docs/backups/">add a backup target</a> · <a href="/docs/security/">lock down the server</a>. The two hostnames are not forever: <a href="/docs/domains/">either can move to another domain</a> later.</p>
 <?php },
 ];

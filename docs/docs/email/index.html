@@ -34,7 +34,7 @@
 <link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css?v=5534cb641d">
 <script>(function(){try{var t=localStorage.getItem('johnny-theme');}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');})();</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"Email, for password resets","description":"Configure SMTP in the Johnny panel so that “Forgot your password?” sends a reset link: the .env lines, common providers, and the config cache.","url":"https://johnny.web.ap.it/docs/email/","image":"https://johnny.web.ap.it/og/email.png","inLanguage":"en","dateModified":"2026-12-05","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"Email","item":"https://johnny.web.ap.it/docs/email/"}]}]}</script></head>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"Email, for password resets","description":"Configure SMTP in the Johnny panel so that “Forgot your password?” sends a reset link: the .env lines, common providers, and the config cache.","url":"https://johnny.web.ap.it/docs/email/","image":"https://johnny.web.ap.it/og/email.png","inLanguage":"en","dateModified":"2026-12-12","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"Email","item":"https://johnny.web.ap.it/docs/email/"}]}]}</script></head>
 <body class="layout-docs">
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
@@ -59,7 +59,7 @@
           <h5>Use it</h5>
       <ul><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/api/">The API</a></li><li><a href="/docs/cli/">The CLI</a></li></ul>
           <h5>Run it</h5>
-      <ul><li><a href="/docs/backups/">Backups</a></li><li><a href="/docs/updates/">Updates</a></li><li><a href="/docs/email/" aria-current="page">Email</a></li><li><a href="/docs/security/">Security</a></li></ul>
+      <ul><li><a href="/docs/backups/">Backups</a></li><li><a href="/docs/updates/">Updates</a></li><li><a href="/docs/domains/">Domains</a></li><li><a href="/docs/email/" aria-current="page">Email</a></li><li><a href="/docs/security/">Security</a></li></ul>
           <h5>Deep dive</h5>
       <ul><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/local-demo/">Local demo</a></li></ul>
       </nav>
@@ -85,7 +85,7 @@
 <p>Reset links stay in <code>panel/storage/logs/laravel.log</code>, readable on the server. Or skip the link altogether and set a new password from the server with <code>artisan johnny:admin</code> — see <a href="/docs/account/#accounts">Accounts</a>.</p>
     </article>
     <nav class="pager" aria-label="Next and previous">
-      <a class="prev" href="/docs/updates/"><small>← Previous</small>Updates</a>      <a class="next" href="/docs/security/"><small>Next →</small>Security</a>    </nav>
+      <a class="prev" href="/docs/domains/"><small>← Previous</small>Domains</a>      <a class="next" href="/docs/security/"><small>Next →</small>Security</a>    </nav>
   </main>
   <aside class="toc" aria-label="On this page">
           <h5>On this page</h5>

@@ -1,0 +1,494 @@
+#!/usr/bin/env bash
+#
+# johnny-domains — the two domains this server answers on: the S3 API and the panel.
+#
+# Runs as root, as `johnny domains …`: from the panel's Settings → Domains page (through
+# systemd-run, so the page answers at once), or by hand.
+#
+#   johnny domains status                 the domains now and the last change, as JSON
+#   johnny domains set [--s3 DOMAIN] [--panel DOMAIN]
+#                                         move the S3 API, the panel, or both, to a new domain
+#   johnny domains start                  set, detached (systemd-run): for the panel, which
+#                                         writes {"s3": "…", "panel": "…"} on standard input
+#
+# A domain is the address of a Caddy site: /etc/caddy/johnny.caddy (the S3 API, in front of
+# Garage) and /etc/caddy/johnny-panel.caddy (the panel), as scripts/autoinstall.sh writes
+# them. Only the address changes: what is inside the site stays as it is. A file with more
+# than one site, or more than one address, was changed by hand and is left alone.
+#
+# One change, in order:
+#   1. the new domain is a hostname, is not the other site's, and resolves
+#   2. Caddy answers on the new domain *and* on the old one, and gets the new certificate
+#      (Let's Encrypt only gives it when the DNS of the domain points to this server)
+#   3. with the certificate there, the old domain is dropped and what names it follows:
+#      AWS_ENDPOINT_URL in /etc/johnny/credentials/default-s3.env and GARAGE_ENDPOINT in
+#      panel/.env for the S3 API, APP_URL in panel/.env for the panel
+#   4. the panel's configuration cache, PHP-FPM, Caddy, and a check that the domain answers
+# No certificate within JOHNNY_DOMAINS_WAIT seconds (120), or a step that fails: every file
+# goes back as it was, and the old domain never stopped answering.
+#
+# Passkeys belong to the domain they were added on: once the panel has moved they are
+# removed (php artisan johnny:passkeys:forget), and people add theirs again.
+#
+# shellcheck disable=SC2016  # the jq filters are in single quotes on purpose
+set -euo pipefail
+umask 022
+
+# JOHNNY_DOMAINS_SANDBOX: for this script's own tests only, a directory standing in for /
+ROOT=${JOHNNY_DOMAINS_SANDBOX:-}
+ETC=$ROOT/etc/johnny
+CADDYFILE=$ROOT/etc/caddy/Caddyfile
+S3_CADDY=$ROOT/etc/caddy/johnny.caddy
+PANEL_CADDY=$ROOT/etc/caddy/johnny-panel.caddy
+S3_ENV=$ETC/credentials/default-s3.env
+STATE_DIR=$ROOT/var/lib/johnny-domains
+STATE=$STATE_DIR/state.json
+SAVED=$STATE_DIR/saved
+LOG=$ROOT/var/log/johnny-domains.log
+# The updater's lock: an update and a change of domains never run together
+# (both write the panel's configuration cache and reload its services).
+LOCK=$ROOT/run/lock/johnny-update.lock
+WAIT=${JOHNNY_DOMAINS_WAIT:-120}
+
+[ -n "$ROOT" ] || [ "$(id -u)" = 0 ] || { echo "johnny domains must run as root (sudo)" >&2; exit 1; }
+# systemd-run (the panel) starts this with no HOME, which caddy validate looks for.
+if [ -z "${HOME:-}" ]; then HOME=$(getent passwd "$(id -u)" | cut -d: -f6); export HOME=${HOME:-/root}; fi
+
+REPO_ROOT=${JOHNNY_REPO_ROOT:-$(tr -d '[:space:]' < "$ETC/repo.path" 2>/dev/null || true)}
+PANEL_DIR=${REPO_ROOT:+$REPO_ROOT/panel}
+PANEL_ENV=${PANEL_DIR:+$PANEL_DIR/.env}
+# What a change may write, in the order it is kept aside ($SAVED/0 … $SAVED/3)
+FILES=("$S3_CADDY" "$PANEL_CADDY" "$S3_ENV" "${PANEL_ENV:-$ROOT/nonexistent/.env}")
+
+# ------------------------------------------------------------------ helpers --
+
+now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+say() { printf '[%s] %s\n' "$(date '+%F %T')" "$*"; }
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+# refuse MESSAGE — what is asked cannot be done; nothing was touched
+refuse() { echo "$*" >&2; exit 2; }
+
+need() {
+    command -v "$1" >/dev/null 2>&1 && return 0
+    [ -z "$ROOT" ] || { echo "$1 is missing" >&2; exit 1; }
+    { DEBIAN_FRONTEND=noninteractive apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$2"; } >/dev/null 2>&1 \
+        || { echo "$1 is missing and could not be installed (apt-get install $2)" >&2; exit 1; }
+}
+
+state_read() { [ -s "$STATE" ] && cat "$STATE" || echo '{}'; }
+# state_merge JQ_ARGS... FILTER — merge into the state file, atomically, readable by the panel
+state_merge() {
+    mkdir -p "$STATE_DIR"; chmod 755 "$STATE_DIR"
+    local tmp; tmp=$(mktemp "$STATE_DIR/.state.XXXXXX")
+    state_read | jq "$@" > "$tmp" || { rm -f "$tmp"; return 1; }
+    chmod 644 "$tmp"; mv -f "$tmp" "$STATE"
+}
+# settle STATUS MESSAGE — the end of a change that has no log of its own
+settle() { state_merge --arg s "$1" --arg m "$2" --arg t "$(now)" '. + {status: $s, message: $m, finished_at: $t}'; }
+# progress MESSAGE — where a change is, for whoever follows it: the message, and its log so far
+progress() {
+    say "$1"; sleep 0.1
+    state_merge --arg m "$1" --rawfile log "$RUNLOG" '. + {message: $m, log: ($log | split("\n") | map(select(length > 0)) | .[-80:])}'
+}
+# running MESSAGE — a change starts: what moves, and from where
+running() {
+    state_merge --arg t "$(now)" --arg m "$1" --arg sf "$S3_NOW" --arg st "$S3_TO" --arg pf "$PANEL_NOW" --arg pt "$PANEL_TO" \
+        '. + {status: "running", message: $m, started_at: $t, finished_at: null, log: [],
+              change: ((if $st != "" then {s3: {from: $sf, to: $st}} else {} end) + (if $pt != "" then {panel: {from: $pf, to: $pt}} else {} end))}'
+}
+
+# take_lock — one change at a time, and never during an update; 1 when something else runs
+take_lock() {
+    [ -z "${LOCKED:-}" ] || return 0
+    command -v flock >/dev/null 2>&1 || return 0   # the sandbox of the tests, where there is no flock
+    mkdir -p "$(dirname "$LOCK")"
+    exec 9>"$LOCK"
+    flock -n 9 || { exec 9>&-; return 1; }
+    LOCKED=1
+}
+drop_lock() {
+    [ -n "${LOCKED:-}" ] || return 0
+    flock -u 9; exec 9>&-; LOCKED=""
+}
+BUSY="an update or another change of domains is running: try again when it is done"
+
+# ---- reading: the domains now
+
+panel_installed() { [ -n "$PANEL_DIR" ] && [ -f "$PANEL_DIR/artisan" ] && [ -f "$PANEL_ENV" ] && [ -d "$PANEL_DIR/vendor" ]; }
+
+# The panel's .env belongs to the PHP user, like the directory it is in. Root reads it and
+# writes it as that user, never as itself: a path the panel could have swapped for a link
+# then gives nothing the PHP user could not already read or write.
+# shellcheck disable=SC2012  # one path of ours, and its owner even when it is a link
+panel_user() { ls -ld "$PANEL_ENV" | awk '{print $3}'; }
+as_panel() { sudo -u "$(panel_user)" "$@"; }
+artisan() { as_panel php "$PANEL_DIR/artisan" "$@"; }
+
+# content FILE — the file, on standard output
+content() { if [ "$1" = "$PANEL_ENV" ]; then as_panel cat "$1"; else cat "$1"; fi; }
+
+env_value() { content "$1" 2>/dev/null | sed -n "s/^\(export \)\{0,1\}$2=//p" | tail -n1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/"; }
+host_of() { lower "$(printf '%s' "$1" | sed -E -e 's#^[A-Za-z]+://##' -e 's#[/:].*$##')"; }
+
+# site FILE — the one domain a Caddy file of Johnny's answers on, into $SITE; otherwise $WHY:
+# missing (no such file) or custom (several sites or addresses: not as the installer wrote it)
+site() {
+    SITE=""; WHY=""
+    [ -f "$1" ] || { WHY=missing; return 0; }
+    local heads
+    # what starts at the left margin: the addresses of sites, snippets, the global options
+    heads=$(grep -vE '^([[:space:]]|#|\}?[[:space:]]*$)' "$1" || true)
+    if [ "$(printf '%s\n' "$heads" | grep -c .)" = 1 ] && [[ "$heads" =~ ^([A-Za-z0-9.-]+)[[:space:]]*\{[[:space:]]*$ ]]; then
+        SITE=$(lower "${BASH_REMATCH[1]}")
+    else
+        WHY=custom
+    fi
+}
+
+# S3_NOW/S3_WHY and PANEL_NOW/PANEL_WHY: where each answers, and why Johnny does not manage it
+# when it does not. A domain Johnny does not manage is still shown, as its env file names it.
+read_current() {
+    site "$S3_CADDY"; S3_NOW=$SITE; S3_WHY=$WHY
+    [ -n "$S3_NOW" ] || S3_NOW=$(host_of "$(env_value "$S3_ENV" AWS_ENDPOINT_URL)")
+    site "$PANEL_CADDY"; PANEL_NOW=$SITE; PANEL_WHY=$WHY
+    if ! panel_installed; then PANEL_WHY=not-installed; PANEL_NOW=""
+    elif [ -z "$PANEL_NOW" ]; then PANEL_NOW=$(host_of "$(env_value "$PANEL_ENV" APP_URL)")
+    fi
+}
+
+# why WHAT FILE REASON — in words, for someone at a shell
+why() {
+    case "$3" in
+        missing) echo "$1 has no Caddy site of Johnny's on this server ($2 is not there): its domain is set where its web server is" ;;
+        custom) echo "$2 was changed by hand (it has more than one site or address): change the domain of $1 there" ;;
+        not-installed) echo "the panel is not installed on this server" ;;
+    esac
+}
+
+record_current() {
+    read_current
+    state_merge --arg s "$S3_NOW" --arg sw "$S3_WHY" --arg p "$PANEL_NOW" --arg pw "$PANEL_WHY" \
+        '. + {s3: {domain: $s, managed: ($sw == ""), reason: $sw}, panel: {domain: $p, managed: ($pw == ""), reason: $pw}}'
+}
+
+# ---- writing
+
+# address FILE ADDRESS — the address of the file's one site: "new.example.com", or
+# "new.example.com, old.example.com" while the new certificate is on its way
+address() {
+    local tmp ok=0; tmp=$(mktemp)
+    awk -v a="$2" '
+        !done && /^[A-Za-z0-9.-]+(,[ \t]*[A-Za-z0-9.-]+)*[ \t]*\{[ \t]*$/ { print a " {"; done = 1; next }
+        { print }
+        END { exit done ? 0 : 1 }' "$1" > "$tmp" && cat "$tmp" > "$1" || ok=1
+    rm -f "$tmp"
+    return "$ok"
+}
+
+# with_env FILE KEY VALUE — the file with KEY=VALUE: the line stays where it is (an `export `
+# in front of it too), and is added at the end when the file has none
+with_env() {
+    content "$1" | awk -v k="$2" -v v="$3" '
+        { line = $0; pre = ""; if (index(line, "export ") == 1) { pre = "export "; line = substr(line, 8) } }
+        index(line, k "=") == 1 { print pre k "=" v; done = 1; next }
+        { print }
+        END { if (!done) print k "=" v }'
+}
+
+# put FILE — standard input into FILE, which keeps its owner and its mode
+put() {
+    local tmp ok=0; tmp=$(mktemp); cat > "$tmp"
+    if [ "$1" = "$PANEL_ENV" ]; then as_panel tee "$1" < "$tmp" > /dev/null || ok=1; else cat "$tmp" > "$1" || ok=1; fi
+    rm -f "$tmp"
+    return "$ok"
+}
+
+# set_env FILE KEY VALUE
+set_env() { local new; new=$(with_env "$1" "$2" "$3") && printf '%s\n' "$new" | put "$1"; }
+
+# The files a change writes, kept aside until it is over. While $SAVED is there a change is
+# under way — or was cut short, when nothing holds the lock.
+save() {
+    local i
+    UNREAD=$SAVED
+    rm -rf "$SAVED"; mkdir -p "$SAVED" && chmod 700 "$SAVED" || return 1
+    for i in "${!FILES[@]}"; do
+        [ -f "${FILES[$i]}" ] || continue
+        # a copy that could not be read is not a copy: nothing is put back from it
+        content "${FILES[$i]}" > "$SAVED/$i" || { rm -f "$SAVED/$i"; UNREAD=${FILES[$i]}; return 1; }
+    done
+}
+restore() {
+    local i
+    for i in "${!FILES[@]}"; do
+        if [ -f "$SAVED/$i" ]; then put "${FILES[$i]}" < "$SAVED/$i" || say "${FILES[$i]} could not be put back: its copy is $SAVED/$i"; fi
+    done
+}
+
+# ---- Caddy, PHP-FPM, and whether a domain answers
+
+caddy_valid() {
+    local out
+    out=$(caddy validate --adapter caddyfile --config "$CADDYFILE" 2>&1) && return 0
+    say "caddy does not accept the configuration:"; printf '%s\n' "$out" | tail -n 5
+    return 1
+}
+caddy_reload() { systemctl reload caddy; }
+
+php_fpm_units() { systemctl list-units --type=service --state=active --no-legend --plain 'php*-fpm.service' 2>/dev/null | awk '{print $1}'; }
+reload_php_fpm() {
+    local u
+    for u in $(php_fpm_units); do systemctl reload "$u" 2>/dev/null || systemctl restart "$u" || say "$u did not restart"; done
+}
+
+# The panel reads its cached configuration: write it again, where there is one.
+recache() {
+    panel_installed && [ -f "$PANEL_DIR/bootstrap/cache/config.php" ] || return 0
+    artisan config:cache >/dev/null
+}
+
+resolves() { getent ahosts "$1" >/dev/null 2>&1; }
+
+# answers DOMAIN [PATH] — this server's Caddy answers for DOMAIN over HTTPS with a certificate
+# the system trusts (asked on 127.0.0.1, whatever the DNS and any proxy say); the HTTP status into $CODE
+answers() {
+    CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 --noproxy '*' --resolve "$1:443:127.0.0.1" "https://$1${2:-/}" 2>/dev/null) || { CODE=""; return 1; }
+}
+panel_up() { answers "$1" /up && [ "$CODE" = 200 ]; }
+# soon COMMAND… — a few tries, a moment apart: for services that were just reloaded
+soon() {
+    local try
+    for try in 1 2 3 4 5; do
+        if "$@"; then return 0; fi
+        [ "$try" = 5 ] || sleep 2
+    done
+    return 1
+}
+
+# certificates DOMAIN… — wait until each of them answers; the ones that never did into $MISSING
+certificates() {
+    local deadline=$((SECONDS + WAIT)) d
+    while :; do
+        MISSING=""
+        for d in "$@"; do answers "$d" || MISSING="${MISSING:+$MISSING and }$d"; done
+        [ -n "$MISSING" ] || return 0
+        [ "$SECONDS" -lt "$deadline" ] || return 1
+        sleep 3
+    done
+}
+
+# ---- what is asked, checked before anything is touched
+
+valid() {
+    [ "${#1}" -le 253 ] && [[ "$1" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$ ]]
+}
+# What people paste: a URL, capitals, a slash or a dot at the end
+clean() { lower "$1" | sed -E -e 's#^https?://##' -e 's#/+$##' -e 's#\.$##'; }
+
+# prepare S3 PANEL — the domains asked for (either may be empty) into $S3_TO and $PANEL_TO, each
+# empty when that site stays where it is; 3 when nothing moves. Refuses what cannot work, and
+# touches nothing.
+prepare() {
+    local s3 panel d
+    s3=$(clean "$1"); panel=$(clean "$2")
+    read_current
+    S3_TO=""; PANEL_TO=""
+
+    if [ -n "$s3" ]; then
+        valid "$s3" || refuse "\"$s3\" is not a domain name (one like storage.example.com)"
+        [ -z "$S3_WHY" ] || refuse "$(why "the S3 API" "$S3_CADDY" "$S3_WHY")"
+        [ "$s3" = "$S3_NOW" ] || S3_TO=$s3
+    fi
+    if [ -n "$panel" ]; then
+        valid "$panel" || refuse "\"$panel\" is not a domain name (one like panel.example.com)"
+        [ -z "$PANEL_WHY" ] || refuse "$(why "the panel" "$PANEL_CADDY" "$PANEL_WHY")"
+        [ "$panel" = "$PANEL_NOW" ] || PANEL_TO=$panel
+    fi
+    [ -n "$S3_TO$PANEL_TO" ] || return 3
+
+    [ "${S3_TO:-$S3_NOW}" != "${PANEL_TO:-$PANEL_NOW}" ] \
+        || refuse "the S3 API and the panel need a domain each: ${S3_TO:-$S3_NOW} cannot be both"
+    { command -v caddy >/dev/null 2>&1 && systemctl is-active --quiet caddy; } \
+        || refuse "caddy is not running on this server (systemctl status caddy)"
+    for d in $S3_TO $PANEL_TO; do
+        resolves "$d" || refuse "$d does not resolve: point its DNS record (A or AAAA) to this server first, then try again"
+    done
+}
+
+# ---- when a change does not reach its end
+
+# Everything as it was: the files, the panel's configuration cache, PHP-FPM and Caddy.
+undo() {
+    [ -d "$SAVED" ] || return 0
+    restore
+    rm -rf "$SAVED"
+    recache || say "the panel's configuration cache could not be written again: sudo -u www-data php $PANEL_DIR/artisan config:cache"
+    reload_php_fpm
+    if caddy_valid; then caddy_reload || say "caddy did not reload: systemctl reload caddy"; fi
+}
+
+# A change that was cut short (a reboot, a kill) left its files half way: put them back, and
+# say so. Also a change marked "running" that never got to start.
+recover() {
+    if [ -d "$SAVED" ]; then
+        mkdir -p "$(dirname "$LOG")"
+        { say "a change of domains was interrupted before the end: putting everything back as it was"; undo; } >> "$LOG" 2>&1 || true
+        settle failed "The change was interrupted before the end (a reboot?): the domains are as they were."
+        return 0
+    fi
+    state_merge 'if .status == "running" and ((.started_at // null) as $s | $s == null or (now - ($s | fromdateiso8601)) > 600)
+        then . + {status: "failed", message: "The change was interrupted before it started: the domains are as they were.", finished_at: (now | todate)} else . end'
+}
+
+# The log of this change goes to the log file and, trimmed, into the state for the panel.
+start_run_log() {
+    RUNLOG=$(mktemp)
+    mkdir -p "$(dirname "$LOG")"; touch "$LOG"; chmod 640 "$LOG"
+    exec > >(tee -a "$LOG" "$RUNLOG") 2>&1
+}
+finish_state() { # finish_state STATUS MESSAGE
+    sleep 0.2
+    state_merge --arg s "$1" --arg m "$2" --arg t "$(now)" --rawfile log "$RUNLOG" \
+        '. + {status: $s, message: $m, finished_at: $t, log: ($log | split("\n") | map(select(length > 0)) | .[-80:])}'
+}
+
+# ------------------------------------------------------------------ commands --
+
+USAGE="usage: johnny domains set [--s3 DOMAIN] [--panel DOMAIN]"
+
+cmd_status() {
+    if command -v jq >/dev/null 2>&1; then
+        if take_lock; then
+            recover || true
+            record_current || true
+            drop_lock
+        elif [ ! -d "$SAVED" ]; then
+            record_current || true   # an update holds the lock: the domains are where they were
+        fi   # otherwise a change is under way, and its files are half way: the state says so
+    fi
+    state_read
+}
+
+cmd_start() {
+    local request s3 panel args=() unit
+    [ ! -t 0 ] || refuse 'johnny domains start is what the panel runs, with {"s3": "…", "panel": "…"} on standard input; by hand: johnny domains set'
+    request=$(cat)
+    s3=$(jq -r '(.s3 // "") | strings' <<<"$request" 2>/dev/null) && panel=$(jq -r '(.panel // "") | strings' <<<"$request" 2>/dev/null) \
+        || refuse 'johnny domains start reads {"s3": "…", "panel": "…"} on standard input'
+    take_lock || refuse "$BUSY"
+    recover || true
+
+    prepare "$s3" "$panel" || refuse "the S3 API and the panel already answer on these domains: nothing to change"
+    if [ -n "$S3_TO" ]; then args+=(--s3 "$S3_TO"); fi
+    if [ -n "$PANEL_TO" ]; then args+=(--panel "$PANEL_TO"); fi
+
+    running "Starting the change…"
+    drop_lock   # the change itself takes it
+    unit="johnny-domains-$(date +%Y%m%d%H%M%S)-$$"
+    systemd-run --unit "$unit" --description "Johnny domains" --collect --no-block --quiet /usr/local/bin/johnny domains set "${args[@]}" \
+        || { settle failed "The change could not be started (systemd-run)."; exit 1; }
+    jq -n --arg u "$unit" '{ok: true, unit: $u}'
+}
+
+cmd_set() {
+    local s3="" panel=""
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --s3) [ $# -ge 2 ] || refuse "$USAGE"; s3=$2; shift 2 ;;
+            --panel) [ $# -ge 2 ] || refuse "$USAGE"; panel=$2; shift 2 ;;
+            *) refuse "$USAGE" ;;
+        esac
+    done
+    [ -n "$s3$panel" ] || refuse "$USAGE"
+
+    take_lock || refuse "$BUSY"
+    recover || true
+    if ! prepare "$s3" "$panel"; then
+        echo "The S3 API (${S3_NOW:-none}) and the panel (${PANEL_NOW:-none}) already answer on these domains: nothing to change."
+        state_merge 'if .status == "running" then . + {status: "ok", message: "Nothing to change.", finished_at: (now | todate), change: {}} else . end'
+        return 0
+    fi
+
+    local moving="" new=() names result=""
+    if [ -n "$S3_TO" ]; then moving="the S3 API to $S3_TO"; new+=("$S3_TO"); fi
+    if [ -n "$PANEL_TO" ]; then moving="${moving:+$moving and }the panel to $PANEL_TO"; new+=("$PANEL_TO"); fi
+    names="${S3_TO}${S3_TO:+${PANEL_TO:+ and }}${PANEL_TO}"
+
+    start_run_log
+    running "Moving $moving"
+    say "Moving $moving"
+
+    fail() {
+        say "FAILED: $1"
+        say "putting everything back as it was"
+        undo
+        record_current || true
+        finish_state failed "$1"
+        exit 1
+    }
+    # Whatever else stops the change half way (an error nobody expected, a signal) puts the files back too.
+    trap 'set +e; if [ -d "$SAVED" ]; then say "interrupted: putting everything back as it was"; undo; finish_state failed "The change was interrupted before the end: the domains are as they were."; fi' EXIT
+    trap 'exit 130' INT TERM
+
+    save || fail "$UNREAD could not be read: nothing was changed."
+
+    # 2. the new domain beside the old one, until its certificate is there
+    if [ -n "$S3_TO" ]; then address "$S3_CADDY" "$S3_TO, $S3_NOW" || fail "$S3_CADDY could not be written."; fi
+    if [ -n "$PANEL_TO" ]; then address "$PANEL_CADDY" "$PANEL_TO, $PANEL_NOW" || fail "$PANEL_CADDY could not be written."; fi
+    caddy_valid || fail "Caddy does not accept its configuration with the new domain: the domains are as they were."
+    caddy_reload || fail "Caddy did not reload: the domains are as they were."
+    progress "Getting the certificate of $names (up to $WAIT seconds)"
+    certificates "${new[@]}" \
+        || fail "No certificate for $MISSING after $WAIT seconds: the DNS must point to this server, with ports 80 and 443 open. The domains are as they were."
+
+    # 3. the old domain goes, and what names it follows
+    progress "The certificate is there: switching"
+    if [ -n "$S3_TO" ]; then
+        address "$S3_CADDY" "$S3_TO" || fail "$S3_CADDY could not be written."
+        if [ -f "$S3_ENV" ] && [ "$(host_of "$(env_value "$S3_ENV" AWS_ENDPOINT_URL)")" = "$S3_NOW" ]; then
+            set_env "$S3_ENV" AWS_ENDPOINT_URL "https://$S3_TO" || fail "$S3_ENV could not be written."
+        fi
+        if panel_installed; then
+            if [ "$(host_of "$(env_value "$PANEL_ENV" GARAGE_ENDPOINT)")" = "$S3_NOW" ]; then
+                set_env "$PANEL_ENV" GARAGE_ENDPOINT "https://$S3_TO" || fail "The panel's .env could not be written."
+            else
+                say "GARAGE_ENDPOINT in the panel's .env does not name $S3_NOW: left as it is"
+            fi
+        fi
+    fi
+    if [ -n "$PANEL_TO" ]; then
+        address "$PANEL_CADDY" "$PANEL_TO" || fail "$PANEL_CADDY could not be written."
+        set_env "$PANEL_ENV" APP_URL "https://$PANEL_TO" || fail "The panel's .env could not be written."
+    fi
+
+    # 4. the panel reads its configuration again, Caddy drops the old domain, and it all answers
+    recache || fail "The panel's configuration cache could not be written (php artisan config:cache)."
+    reload_php_fpm
+    caddy_valid || fail "Caddy does not accept its configuration without the old domain."
+    caddy_reload || fail "Caddy did not reload."
+    if [ -n "$S3_TO" ]; then soon answers "$S3_TO" || fail "The S3 API does not answer on $S3_TO."; fi
+    if [ -n "$PANEL_TO" ]; then soon panel_up "$PANEL_TO" || fail "The panel does not answer on $PANEL_TO (https://$PANEL_TO/up)."; fi
+    rm -rf "$SAVED"
+
+    if [ -n "$S3_TO" ]; then result="The S3 API answers on $S3_TO (it was $S3_NOW)."; fi
+    if [ -n "$PANEL_TO" ]; then
+        result="${result:+$result }The panel answers on $PANEL_TO (it was $PANEL_NOW)."
+        # Passkeys work on the domain they were added on, and nowhere else.
+        artisan johnny:passkeys:forget || say "the passkeys of $PANEL_NOW could not be removed: sudo -u www-data php $PANEL_DIR/artisan johnny:passkeys:forget"
+    fi
+    record_current || true
+    say "$result"
+    finish_state ok "$result"
+}
+
+main() {
+    local cmd=${1:-status}; shift || true
+    case "$cmd" in
+        status) cmd_status ;;
+        set) need jq jq; need curl curl; cmd_set "$@" ;;
+        start) need jq jq; cmd_start ;;
+        *) sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    esac
+}
+
+main "$@"; exit $?

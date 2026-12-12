@@ -92,7 +92,7 @@ Authenticator appEnable 2FA, scan the QR code with any TOTP app, confirm with a 
 Passkey or security keyA fingerprint, a face or a YubiKey. It signs in without the password (it already is two factors), or confirms the second step after it — only the passkeys of that same account are offered.
 Codes by emailA 6-digit code sent after the password, switched on with a first code that proves the mailbox; ten minutes, five attempts, this browser only. Needs email.
 
-Every sign-in, failure and change lands in the audit log.
+Every sign-in, failure and change lands in the audit log. A passkey belongs to the domain it was added on: when the panel moves to another domain, passkeys are removed and added again there.
 
  Give every account a second factor: anyone signed in to the panel can read every bucket, create keys, and start an update.
 
@@ -407,7 +407,7 @@ Buckets and their settings are in the API (/api/buckets, …/quotas, …/lifecyc
 
 URL: https://johnny.web.ap.it/docs/cli/
 
-Reference of the johnny command on the server: version and status, Garage buckets and keys, SFTP backup targets and retention, and the updater.
+Reference of the johnny command on the server: version and status, Garage buckets and keys, SFTP backup targets and retention, the updater, and the domains.
 
 General
 
@@ -457,6 +457,16 @@ sudo johnny update start [--force] · system-startapply and system, detached thr
 
 See Updates.
 
+Domains
+
+CommandWhat it does
+sudo johnny domains statusWhere the S3 API and the panel answer, whether Johnny manages each, and the last change, as JSON — also recorded for the panel
+sudo johnny domains set --s3 DOMAINMove the S3 API to another domain: its certificate first, then the switch; everything back as it was if it fails
+sudo johnny domains set --panel DOMAINThe same for the panel; both options together move both
+sudo johnny domains startset, detached through systemd-run, with the domains as JSON on standard input — what the panel runs
+
+See Domains.
+
 The panel’s commands
 
 Run as the PHP-FPM user, from the panel:
@@ -465,6 +475,7 @@ CommandWhat it does
 php artisan johnny:admin EMAIL PASSWORDCreate a panel account, or set a new password for one
 php artisan johnny:api-token EMAIL --name=NAMECreate an API token for an account and print it
 php artisan johnny:keys:apply [--all]Grant the keys for all buckets on new buckets (--all: on every bucket again)
+php artisan johnny:passkeys:forgetRemove every passkey: run by johnny domains once the panel has moved to another domain, where they no longer work
 
 Terminal
 sudo -u www-data php /opt/johnny/panel/artisan johnny:keys:apply
@@ -496,9 +507,11 @@ JOHNNY_UPDATE_STATE/var/lib/johnny-update/state.jsonThe updater’s state, read 
 JOHNNY_UPDATE_SUDOtrueRun johnny update … through sudo -n as root; false calls it directly
 JOHNNY_VERSION_FILE../VERSIONThe version shown as Installed on the Updates page
 JOHNNY_REPOSITORY_URLthe GitHub repositoryRelease and commit links, until the updater has recorded its repository
+JOHNNY_DOMAINS_STATE/var/lib/johnny-domains/state.jsonThe state of johnny domains, which Settings → Domains follows a change in
+JOHNNY_DOMAINS_SUDOtrueRun johnny domains … through sudo -n as root; false calls it directly
 APP_TIMEZONEUTCThe timezone of the dates the panel shows
 
-After changing it, rebuild the cache: sudo -u www-data php /opt/johnny/panel/artisan config:cache. For email, see Email.
+After changing it, rebuild the cache: sudo -u www-data php /opt/johnny/panel/artisan config:cache. For email, see Email. APP_URL and GARAGE_ENDPOINT follow the domains: change those with johnny domains rather than here.
 
 Files on the server
 
@@ -514,11 +527,13 @@ FileWhat it holds
 /var/lib/johnny-update/state.jsonThe updater’s last check and last run, read by the panel
 /var/backups/johnny/The panel’s database, backed up before each update (the newest 5)
 /var/log/johnny-update.logThe log of Johnny’s and the server’s updates
+/var/lib/johnny-domains/state.jsonWhere the S3 API and the panel answer and the last change of domain, read by the panel
+/var/log/johnny-domains.logThe log of the changes of domain
 /var/log/johnny-nightly.logThe log of the nightly backup
 /etc/cron.d/johnny-nightlyThe server update at 02:00, Johnny’s at 02:30, the backup at 03:00
 /etc/cron.d/johnny-panelThe panel’s scheduler, every minute: syncs and keys for all buckets
-/etc/sudoers.d/johnny-panelWhat the panel may run: the CLI as johnny, the update commands as root
-/etc/caddy/johnny.caddy · johnny-panel.caddyThe Caddy sites of the S3 hostname and of the panel, imported from /etc/caddy/Caddyfile
+/etc/sudoers.d/johnny-panelWhat the panel may run: the CLI as johnny, the update and domain commands as root
+/etc/caddy/johnny.caddy · johnny-panel.caddyThe Caddy sites of the S3 hostname and of the panel, imported from /etc/caddy/Caddyfile; their address is the domain
 panel/.envThe panel’s environment, above
 
 Examples in the repository
@@ -681,6 +696,99 @@ ConfigurationThe panel’s .env and every file Johnny writes under /etc and /var
 What’s newJohnny 2: a new panel, keys with scopes, transfers and syncs, an API that covers all of it.
 
  Prefer to read it all at once? The whole documentation is one plain-text file for you or your agent: llms-full.txt. Its index is llms.txt.
+
+---
+
+# Move the S3 API or the panel to another domain
+
+URL: https://johnny.web.ap.it/docs/domains/
+
+How to change the domain of Johnny’s S3 API or of its panel, from Settings → Domains or with johnny domains set: the certificate first, the switch after, and everything back as it was if the new domain does not answer.
+
+Terminal
+sudo johnny domains status # where each answers now (JSON)
+sudo johnny domains set --s3 storage.example.com # move the S3 API
+sudo johnny domains set --panel panel.example.com # move the panel
+sudo johnny domains set --s3 storage.example.com --panel panel.example.com
+
+Before you start
+
+Point the DNS of the new domain — an A or AAAA record — at this server, and wait until it resolves. Let’s Encrypt gives a certificate only to a domain it can reach here, on ports 80 and 443: that is the whole check, and it works behind a NAT too. The old domain needs nothing: it keeps answering until the switch.
+
+From the panel
+
+Open Settings from the account menu, then Domains, and confirm it is you. The page shows the endpoint of the S3 API and the address of the panel; under each, type the new domain and press Move. What cannot work is refused at once, in words — a name that is not a domain, one that does not resolve yet, the same domain for both.
+
+The page then follows the change: the step it is at, its log, and the result. When it is the panel that moves, the address you are on stops answering at the end: the page takes you to the same page on the new domain, where you sign in again.
+
+ Every account can move a domain, like everything else in the panel: there are no roles. The change is written to the audit log with who asked for it, from which domain and to which.
+
+What one change does
+
+ Check. The new domain is a hostname, is not the domain of the other site, and resolves. Nothing is touched before this passes.
+
+ Both domains. Caddy answers on the new domain and on the old one, and asks for the new certificate. Johnny waits for it up to two minutes (JOHNNY_DOMAINS_WAIT, in seconds, to wait longer from a shell).
+
+ Switch. With the certificate there, the old domain leaves Caddy’s site and what names it follows: AWS_ENDPOINT_URL in /etc/johnny/credentials/default-s3.env and GARAGE_ENDPOINT in panel/.env for the S3 API, APP_URL in panel/.env for the panel.
+
+ Reload and check. The panel’s configuration cache is written again, PHP-FPM and Caddy reload, and the new domain must answer — the panel on /up.
+
+If it does not work — no certificate in time, a configuration Caddy refuses, a panel that does not answer on the new domain — every file goes back as it was, and so do the cache and the services. Until the switch the old domain never left Caddy, so nothing was down. A change cut short by a reboot is put back the next time johnny domains runs or the page is opened.
+
+One change at a time, and never during an update: the two share a lock, and the buttons are disabled while a change is under way. The log is /var/log/johnny-domains.log.
+
+After the S3 API moved
+
+ Your apps need the new endpoint: the old domain no longer answers. The Connect tab of a bucket and the API hand out the new one; the access keys, the region and the buckets are the same.
+
+ Share links made before the move stop working: a presigned URL is signed for the domain it was made on. Make them again.
+
+ Another Johnny that reaches this one through a connection needs the new endpoint in that connection.
+
+ Scheduled syncs, access keys and the nightly backup carry on unchanged.
+
+After the panel moved
+
+ Everyone signs in again on the new domain: a session belongs to the domain it was opened on.
+
+ Passkeys and security keys are removed. A passkey works only on the domain it was added on, and an account whose only second factor was one could not get past the second step: people add theirs again in Settings. Authenticator apps, recovery codes and codes by email keep working.
+
+ Single sign-on needs the new callback address — https://<new domain>/auth/sso/<name>/callback — registered at each provider. Until then, Sign in with a password instead is the way in. See Single sign-on.
+
+ Scripts that call the API need the new address; their tokens are the same.
+
+When Johnny leaves a domain alone
+
+A domain is the address of a Caddy site: /etc/caddy/johnny.caddy for the S3 API and /etc/caddy/johnny-panel.caddy for the panel, as the autoinstaller writes them. Johnny changes that address and nothing else — what you added inside the site stays. It does not touch a file that has more than one site or more than one address, nor a server where the S3 API or the panel sits behind something else, nginx for example: johnny domains status and the page say which, and why.
+
+There, change the domain where the web server sets it, then the lines that name it:
+
+FileLine
+/etc/johnny/credentials/default-s3.envAWS_ENDPOINT_URL — the S3 API
+panel/.envGARAGE_ENDPOINT — the S3 API; APP_URL — the panel
+
+Terminal
+sudo -u www-data php /opt/johnny/panel/artisan config:cache
+sudo systemctl reload caddy # or your web server
+sudo -u www-data php /opt/johnny/panel/artisan johnny:passkeys:forget # only when the panel moved
+
+The status
+
+sudo johnny domains status prints, and keeps in /var/lib/johnny-domains/state.json for the panel, where each site answers, whether Johnny manages it, and how the last change went:
+
+JSON
+{
+ "s3": { "domain": "storage.example.com", "managed": true, "reason": "" },
+ "panel": { "domain": "panel.example.com", "managed": true, "reason": "" },
+ "status": "ok",
+ "message": "The S3 API answers on storage.example.com (it was s3.example.com).",
+ "change": { "s3": { "from": "s3.example.com", "to": "storage.example.com" } },
+ "started_at": "2026-12-12T10:00:02Z",
+ "finished_at": "2026-12-12T10:00:21Z",
+ "log": ["…"]
+}
+
+reason is custom for a Caddy file changed by hand, missing where there is none, not-installed for a server without the panel. The panel starts a change with johnny domains start, which reads the domains on standard input and hands over to set through systemd-run: see what the panel may run.
 
 ---
 
@@ -1165,7 +1273,7 @@ The pages
  Access keysKeys for chosen buckets or for all of them, each with one scope.
  TransfersConnections, imports, exports and scheduled syncs.
  UpdatesThe installed build, the channel, the nightly switches and the server’s packages.
- SettingsTwo-factor authentication and the tokens of the API.
+ SettingsTwo-factor authentication, the tokens of the API, and the domains of the server.
  API docsSwagger UI at /api/docs, linked from Settings.
 
 Light and dark
@@ -1286,7 +1394,7 @@ sudo bash scripts/bootstrap-single-node.sh
 
 Then put TLS in front of Garage yourself — config/caddy-johnny.caddy.example and config/nginx-johnny-s3.conf.example are starting points — and create buckets and keys with sudo -u johnny johnny bucket create … and key create …. The panel installs with scripts/install-panel.sh; see Install the panel later. A server set up this way has no /etc/cron.d/johnny-nightly: add the nightly lines yourself.
 
-Next: a tour of the panel · add a backup target · lock down the server.
+Next: a tour of the panel · add a backup target · lock down the server. The two hostnames are not forever: either can move to another domain later.
 
 ---
 
@@ -1318,7 +1426,7 @@ Credentials on the server
 
 Panel accounts
 
-Every account can do everything: read every bucket, create keys, start an update. Create accounts only for the people who run the storage, give each a second factor (or sign them in through single sign-on), keep an eye on the audit log, and give everyone else an access key instead. Sign-in attempts are rate-limited; revoke an API token as soon as it may have leaked.
+Every account can do everything: read every bucket, create keys, start an update, move a domain. Create accounts only for the people who run the storage, give each a second factor (or sign them in through single sign-on), keep an eye on the audit log, and give everyone else an access key instead. Sign-in attempts are rate-limited; revoke an API token as soon as it may have leaked.
 
 What the panel may run
 
@@ -1326,7 +1434,9 @@ The panel runs as www-data. /etc/sudoers.d/johnny-panel lets it run:
 
  the johnny CLI as the johnny user — buckets, keys, permissions;
 
- as root, only these exact command lines, for the Updates page — no wildcards, sudo matches the arguments as written: johnny update status, check, start, start --force, channel stable, channel beta, auto on, auto off, system-start, system-auto on, system-auto off.
+ as root, only these exact command lines, for the Updates page — no wildcards, sudo matches the arguments as written: johnny update status, check, start, start --force, channel stable, channel beta, auto on, auto off, system-start, system-auto on, system-auto off;
+
+ as root, two more for Settings → Domains: johnny domains status and johnny domains start. A new domain is never an argument: the panel writes it on standard input, and the command accepts nothing but a hostname.
 
 scripts/install-panel.sh installs it. For a manual install, check and copy the example — and change www-data if PHP-FPM runs as another user:
 

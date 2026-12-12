@@ -1,6 +1,8 @@
 # Install to /etc/sudoers.d/johnny-panel (chmod 440) so the PHP-FPM user can run Garage CLI as johnny,
 # and check, start and configure updates as root: those exact command lines only, no wildcards
 # (sudo matches the arguments as written). See scripts/johnny-update.
+# The same for the domains of the S3 API and of the panel (Settings → Domains): the new domain is
+# never an argument, the panel writes it on standard input. See scripts/johnny-domains.
 # Adjust www-data if your distro uses nginx/php-fpm with another user.
 
 Cmnd_Alias JOHNNY_UPDATE = /usr/local/bin/johnny update status, \
@@ -15,5 +17,8 @@ Cmnd_Alias JOHNNY_UPDATE = /usr/local/bin/johnny update status, \
                            /usr/local/bin/johnny update system-auto on, \
                            /usr/local/bin/johnny update system-auto off
 
+Cmnd_Alias JOHNNY_DOMAINS = /usr/local/bin/johnny domains status, \
+                            /usr/local/bin/johnny domains start
+
 www-data ALL=(johnny) NOPASSWD: /usr/local/bin/johnny
-www-data ALL=(root) NOPASSWD: JOHNNY_UPDATE
+www-data ALL=(root) NOPASSWD: JOHNNY_UPDATE, JOHNNY_DOMAINS

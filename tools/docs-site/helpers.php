@@ -9,7 +9,7 @@ function nav_sections(): array
         'Start' => ['/docs/', '/docs/quickstart/', '/docs/how-it-works/', '/docs/whats-new/'],
         'The panel' => ['/docs/panel/', '/docs/buckets/', '/docs/access-keys/', '/docs/transfers/', '/docs/account/', '/docs/single-sign-on/', '/docs/audit-log/'],
         'Use it' => ['/docs/connect/', '/docs/api/', '/docs/cli/'],
-        'Run it' => ['/docs/backups/', '/docs/updates/', '/docs/email/', '/docs/security/'],
+        'Run it' => ['/docs/backups/', '/docs/updates/', '/docs/domains/', '/docs/email/', '/docs/security/'],
         'Deep dive' => ['/docs/configuration/', '/docs/local-demo/'],
     ];
 }
