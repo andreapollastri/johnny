@@ -13,6 +13,7 @@ return [
 <h3 id="v2-2">New in 2.2</h3>
 <div class="defs">
   <dl><dt>Domains</dt><dd>Move the S3 API or the panel to another domain from <em>Settings → Domains</em> or with <code>sudo johnny domains set</code>: the certificate of the new domain first, the switch after, and everything back as it was if it does not come. See <a href="/docs/domains/">Domains</a>.</dd></dl>
+  <dl><dt>A domain that points here (2.2.1)</dt><dd>A new domain is no longer refused because the server’s own resolver still remembers it as missing from before the record was added: the certificate of Let’s Encrypt is the check of the DNS.</dd></dl>
   <dl><dt>Patched dependencies</dt><dd>Laravel 13.46, Guzzle 8.7, Symfony 8.2 and the WebAuthn libraries, for the advisories published after 2.1.0; every other dependency at its latest version.</dd></dl>
 </div>
 

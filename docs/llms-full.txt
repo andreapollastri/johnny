@@ -1,4 +1,4 @@
-# Johnny 2.2.0 — the documentation
+# Johnny 2.2.1 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -713,11 +713,11 @@ sudo johnny domains set --s3 storage.example.com --panel panel.example.com
 
 Before you start
 
-Point the DNS of the new domain — an A or AAAA record — at this server, and wait until it resolves. Let’s Encrypt gives a certificate only to a domain it can reach here, on ports 80 and 443: that is the whole check, and it works behind a NAT too. The old domain needs nothing: it keeps answering until the switch.
+Point the DNS of the new domain — an A or AAAA record — at this server. Let’s Encrypt gives a certificate only to a domain it can reach here, on ports 80 and 443: that is the whole check of the DNS, and it works behind a NAT too. The server’s own resolver is not asked: it may still remember the domain as missing from before the record was there. The old domain needs nothing: it keeps answering until the switch.
 
 From the panel
 
-Open Settings from the account menu, then Domains, and confirm it is you. The page shows the endpoint of the S3 API and the address of the panel; under each, type the new domain and press Move. What cannot work is refused at once, in words — a name that is not a domain, one that does not resolve yet, the same domain for both.
+Open Settings from the account menu, then Domains, and confirm it is you. The page shows the endpoint of the S3 API and the address of the panel; under each, type the new domain and press Move. What cannot work is refused at once, in words — a name that is not a domain, the same domain for both.
 
 The page then follows the change: the step it is at, its log, and the result. When it is the panel that moves, the address you are on stops answering at the end: the page takes you to the same page on the new domain, where you sign in again.
 
@@ -725,7 +725,7 @@ The page then follows the change: the step it is at, its log, and the result. Wh
 
 What one change does
 
- Check. The new domain is a hostname, is not the domain of the other site, and resolves. Nothing is touched before this passes.
+ Check. The new domain is a hostname and is not the domain of the other site. Nothing is touched before this passes.
 
  Both domains. Caddy answers on the new domain and on the old one, and asks for the new certificate. Johnny waits for it up to two minutes (JOHNNY_DOMAINS_WAIT, in seconds, to wait longer from a shell).
 
@@ -839,7 +839,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own VPS: Garage underneath, HTTPS, nightly backups and self-updates on top, a clean web panel and a JSON API to run it. One command to install, nothing to rent.
 
-v2.2.0A new panel, keys with scopes, transfers and syncs
+v2.2.1A new panel, keys with scopes, transfers and syncs
  Your own S3on one server.
 
  Johnny turns a VPS into S3-compatible object storage: Garage underneath, HTTPS, nightly backups and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — the tools you use keep working, and nothing is billed per gigabyte.
@@ -1696,6 +1696,9 @@ New in 2.2
 
  Domains
 Move the S3 API or the panel to another domain from Settings → Domains or with sudo johnny domains set: the certificate of the new domain first, the switch after, and everything back as it was if it does not come. See Domains.
+
+ A domain that points here (2.2.1)
+A new domain is no longer refused because the server’s own resolver still remembers it as missing from before the record was added: the certificate of Let’s Encrypt is the check of the DNS.
 
  Patched dependencies
 Laravel 13.46, Guzzle 8.7, Symfony 8.2 and the WebAuthn libraries, for the advisories published after 2.1.0; every other dependency at its latest version.
