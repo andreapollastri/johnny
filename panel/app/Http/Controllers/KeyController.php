@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Access\KeyAccess;
 use App\Services\GlobalKeys;
 use App\Services\JohnnyCliService;
 use App\Support\KeyScopes;
@@ -18,9 +19,10 @@ class KeyController extends Controller
     public function __construct(
         private JohnnyCliService $johnny,
         private GlobalKeys $globalKeys,
+        private KeyAccess $keyAccess,
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $output = $this->johnny->runJohnny(['key', 'list']);
         $error = null;
@@ -30,10 +32,11 @@ class KeyController extends Controller
 
         return view('keys.index', [
             'error' => $error,
-            'keys' => $this->johnny->userKeys($this->johnny->parseKeyList($output ?? '')),
-            'global' => $this->globalKeys->all(),
-            'buckets' => $this->johnny->listAllBucketNamesFromGarage(),
+            'keys' => $this->keyAccess->visible($request->user(), $this->johnny->parseKeyList($output ?? '')),
+            'global' => $request->user()->isAdmin() ? $this->globalKeys->all() : [],
+            'buckets' => $this->keyAccess->grantableBuckets($request->user(), $this->johnny->listAllBucketNamesFromGarage()),
             'scopes' => KeyScopes::all(),
+            'isAdmin' => $request->user()->isAdmin(),
         ]);
     }
 
@@ -55,9 +58,14 @@ class KeyController extends Controller
         $scope = $validated['scope'] ?? KeyScopes::READ_WRITE;
         $buckets = [];
 
+        // Every bucket, now and later, is for admins: a user picks among their own.
+        if ($access === 'all' && ! $request->user()->isAdmin()) {
+            return back()->withErrors(['access' => 'Pick the buckets this key may use.'])->withInput();
+        }
+
         if ($access === 'buckets') {
             $buckets = array_values(array_intersect(
-                $this->johnny->listAllBucketNamesFromGarage(),
+                $this->keyAccess->grantableBuckets($request->user(), $this->johnny->listAllBucketNamesFromGarage()),
                 $validated['buckets'] ?? [],
             ));
 
@@ -73,6 +81,9 @@ class KeyController extends Controller
         }
 
         $credentials = $this->johnny->parseKeyCreateOutput($result->output());
+        if ($credentials !== null) {
+            $this->keyAccess->record($request->user(), $credentials['access_key_id'], $validated['name']);
+        }
         $status = 'Key created. Grant bucket permissions from the bucket detail page.';
         $failed = [];
 
@@ -110,9 +121,9 @@ class KeyController extends Controller
             : $redirect->withErrors(['buckets' => 'Access could not be granted on: '.implode(', ', $failed).'.']);
     }
 
-    public function show(string $keyId): View
+    public function show(Request $request, string $keyId): View
     {
-        $key = $this->userKey($keyId);
+        $key = $this->userKey($request, $keyId);
         $info = $this->johnny->keyInfo($key['id']);
 
         return view('keys.show', [
@@ -120,8 +131,9 @@ class KeyController extends Controller
             'global' => $this->globalKeys->find($key['id']),
             'grants' => $info['buckets'],
             'infoKnown' => $info['known'],
-            'buckets' => $this->johnny->listAllBucketNamesFromGarage(),
+            'buckets' => $this->keyAccess->grantableBuckets($request->user(), $this->johnny->listAllBucketNamesFromGarage()),
             'scopes' => KeyScopes::all(),
+            'isAdmin' => $request->user()->isAdmin(),
         ]);
     }
 
@@ -130,7 +142,7 @@ class KeyController extends Controller
      */
     public function allBuckets(Request $request, string $keyId): RedirectResponse
     {
-        $key = $this->userKey($keyId);
+        $key = $this->userKey($request, $keyId);
 
         $validated = $request->validate([
             'scope' => ['required', Rule::in([...KeyScopes::ids(), 'off'])],
@@ -157,14 +169,14 @@ class KeyController extends Controller
      */
     public function grant(Request $request, string $keyId): RedirectResponse
     {
-        $key = $this->userKey($keyId);
+        $key = $this->userKey($request, $keyId);
 
         $validated = $request->validate([
             'bucket' => ['required', 'string', 'max:255'],
             'scope' => ['required', Rule::in([...KeyScopes::ids(), 'none'])],
         ]);
 
-        if (! in_array($validated['bucket'], $this->johnny->listAllBucketNamesFromGarage(), true)) {
+        if (! in_array($validated['bucket'], $this->keyAccess->grantableBuckets($request->user(), $this->johnny->listAllBucketNamesFromGarage()), true)) {
             return back()->withErrors(['bucket' => 'Bucket not found.']);
         }
 
@@ -197,11 +209,17 @@ class KeyController extends Controller
             return back()->withErrors(['key_id' => 'System keys cannot be deleted.']);
         }
 
+        if (! $this->keyAccess->canManage($request->user(), $keyId)) {
+            return back()->withErrors(['key_id' => 'Key not found.']);
+        }
+
         $result = $this->johnny->deleteKey($keyId);
 
         if (! $result->successful()) {
             return back()->withErrors(['key_id' => $this->johnny->errorDetail($result, 'Key deletion failed.')]);
         }
+
+        $this->keyAccess->forget($keyId);
 
         return redirect()->route('keys.index')->with('status', 'Key deleted.');
     }
@@ -212,9 +230,9 @@ class KeyController extends Controller
      *
      * @return array{id: string, name: string, created: ?string}
      */
-    private function userKey(string $keyId): array
+    private function userKey(Request $request, string $keyId): array
     {
-        foreach ($this->johnny->userKeys($this->johnny->listAllKeys()) as $key) {
+        foreach ($this->keyAccess->visible($request->user(), $this->johnny->listAllKeys()) as $key) {
             if (strcasecmp($key['id'], $keyId) === 0 && ! $this->johnny->isSystemKey($key['id'])) {
                 return $key;
             }

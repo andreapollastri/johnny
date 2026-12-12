@@ -46,11 +46,11 @@ class AuthenticationTest extends TestCase
     public function test_admin_command_creates_and_updates_users(): void
     {
         $this->artisan('johnny:admin', ['email' => 'ops@example.com', 'password' => 'first-pass'])
-            ->expectsOutput('User created.')
+            ->expectsOutput('Admin created.')
             ->assertSuccessful();
 
         $this->artisan('johnny:admin', ['email' => 'ops@example.com', 'password' => 'second-pass'])
-            ->expectsOutput('User updated.')
+            ->expectsOutput('User updated: an admin, with the new password.')
             ->assertSuccessful();
 
         $this->assertTrue(Hash::check('second-pass', User::where('email', 'ops@example.com')->value('password')));

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Access\KeyAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\KeyController;
 use App\Services\GlobalKeys;
@@ -17,9 +18,10 @@ class KeyApiController extends Controller
     public function __construct(
         private JohnnyCliService $johnny,
         private GlobalKeys $globalKeys,
+        private KeyAccess $keyAccess,
     ) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $output = $this->johnny->runJohnny(['key', 'list']);
         if ($output === null) {
@@ -36,7 +38,7 @@ class KeyApiController extends Controller
                 'all_buckets' => isset($global[$key['id']]),
                 'scope' => isset($global[$key['id']]) ? $global[$key['id']]->scope : null,
             ],
-            $this->johnny->userKeys($this->johnny->parseKeyList($output)),
+            $this->keyAccess->visible($request->user(), $this->johnny->parseKeyList($output)),
         )]);
     }
 
@@ -64,9 +66,13 @@ class KeyApiController extends Controller
         $scope = $validated['scope'] ?? KeyScopes::READ_WRITE;
         $buckets = [];
 
+        if ($access === 'all' && ! $request->user()->isAdmin()) {
+            return response()->json(['message' => 'Keys for all buckets are for admins: list the buckets (access "buckets").'], 403);
+        }
+
         if ($access === 'buckets') {
             $wanted = array_values(array_unique($validated['buckets'] ?? []));
-            $buckets = array_values(array_intersect($this->johnny->listAllBucketNamesFromGarage(), $wanted));
+            $buckets = array_values(array_intersect($this->keyAccess->grantableBuckets($request->user(), $this->johnny->listAllBucketNamesFromGarage()), $wanted));
 
             if ($wanted === [] || count($buckets) !== count($wanted)) {
                 return response()->json([
@@ -95,6 +101,8 @@ class KeyApiController extends Controller
             ], 201);
         }
 
+        $this->keyAccess->record($request->user(), $parsed['access_key_id'], $validated['name']);
+
         $failed = [];
 
         if ($access === 'all') {
@@ -122,7 +130,7 @@ class KeyApiController extends Controller
         ], 201);
     }
 
-    public function show(string $keyId): JsonResponse
+    public function show(Request $request, string $keyId): JsonResponse
     {
         $output = $this->johnny->runJohnny(['key', 'list']);
         if ($output === null) {
@@ -135,6 +143,10 @@ class KeyApiController extends Controller
             if (strcasecmp($k['id'], $keyId) === 0) {
                 if ($this->johnny->isSystemKey($k['id'])) {
                     return response()->json(['message' => 'System keys are not exposed via this API.'], 403);
+                }
+
+                if (! $this->keyAccess->canManage($request->user(), $k['id'])) {
+                    break;
                 }
 
                 $global = $this->globalKeys->find($k['id']);
@@ -210,7 +222,7 @@ class KeyApiController extends Controller
         return response()->json(['message' => 'Key not found.'], 404);
     }
 
-    public function destroy(string $keyId): JsonResponse|Response
+    public function destroy(Request $request, string $keyId): JsonResponse|Response
     {
         $canonical = $this->johnny->resolveCanonicalKeyId($keyId);
         if ($canonical === null) {
@@ -221,6 +233,10 @@ class KeyApiController extends Controller
             return response()->json(['message' => 'System keys cannot be deleted.'], 403);
         }
 
+        if (! $this->keyAccess->canManage($request->user(), $canonical)) {
+            return response()->json(['message' => 'Key not found.'], 404);
+        }
+
         $result = $this->johnny->deleteKey($canonical);
         if (! $result->successful()) {
             return response()->json([
@@ -228,6 +244,8 @@ class KeyApiController extends Controller
                 'detail' => $this->johnny->errorDetail($result, 'Unknown error from johnny key delete.'),
             ], 422);
         }
+
+        $this->keyAccess->forget($canonical);
 
         return response()->noContent();
     }

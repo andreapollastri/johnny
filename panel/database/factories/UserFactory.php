@@ -30,7 +30,20 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // Accounts made in tests administer the panel, like every account before roles.
+            'role' => 'admin',
         ];
+    }
+
+    /**
+     * A user who works in the buckets assigned to them.
+     *
+     * @param  list<string>  $buckets
+     */
+    public function asUser(array $buckets = []): static
+    {
+        return $this->state(fn () => ['role' => 'user'])
+            ->afterCreating(fn ($user) => $buckets === [] ? null : $user->setBuckets($buckets));
     }
 
     /**

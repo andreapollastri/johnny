@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Access\KeyAccess;
 use App\Services\GarageS3;
 use App\Services\GlobalKeys;
 use App\Services\JohnnyCliService;
@@ -10,6 +11,7 @@ use App\Support\KeyScopes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -25,6 +27,7 @@ class BucketController extends Controller
         private GarageS3 $garage,
         private JohnnyCliService $johnny,
         private GlobalKeys $globalKeys,
+        private KeyAccess $keyAccess,
     ) {}
 
     public function index(Request $request): View|JsonResponse
@@ -39,6 +42,12 @@ class BucketController extends Controller
                 : $e->getMessage();
         }
 
+        // A user sees the buckets assigned to them.
+        $mine = $request->user()->bucketNames();
+        if ($mine !== null) {
+            $buckets = array_values(array_filter($buckets, fn (array $bucket) => in_array($bucket['name'], $mine, true)));
+        }
+
         // The "Jump to…" palette asks for the names only.
         if ($request->expectsJson()) {
             return response()->json(['buckets' => array_column($buckets, 'name')]);
@@ -48,6 +57,7 @@ class BucketController extends Controller
             'buckets' => $buckets,
             'error' => $error,
             'protectedBuckets' => JohnnyCliService::PROTECTED_BUCKETS,
+            'isAdmin' => $request->user()->isAdmin(),
         ]);
     }
 
@@ -88,10 +98,12 @@ class BucketController extends Controller
         if ($tab === 'keys') {
             [$authorizedKeys, $bucketInfoRaw] = $this->johnny->parseBucketInfo($bucket);
 
-            // System keys are managed by Johnny itself: hide them from both lists.
-            $authorizedKeys = $this->johnny->userKeys($authorizedKeys);
-            $allKeys = $this->johnny->userKeys($this->johnny->listAllKeys());
-            $globalKeys = $this->globalKeys->all();
+            // System keys are managed by Johnny itself: hide them from both lists. A user sees
+            // the keys they made, and neither Garage's raw answer nor the keys for all buckets.
+            $authorizedKeys = $this->keyAccess->visible($request->user(), $authorizedKeys);
+            $allKeys = $this->keyAccess->visible($request->user(), $this->johnny->listAllKeys());
+            $globalKeys = $request->user()->isAdmin() ? $this->globalKeys->all() : [];
+            $bucketInfoRaw = $request->user()->isAdmin() ? $bucketInfoRaw : '';
         }
 
         if ($tab === 'settings') {
@@ -134,6 +146,7 @@ class BucketController extends Controller
             'region' => (string) config('services.garage.region', 'johnny'),
             'chunkBytes' => $this->uploadChunkBytes(),
             'shareLifetimes' => ObjectController::SHARE_LIFETIMES,
+            'isAdmin' => $request->user()->isAdmin(),
         ]);
     }
 
@@ -183,6 +196,9 @@ class BucketController extends Controller
             return back()->withErrors(['error' => $this->johnny->errorDetail($result, 'Bucket deletion failed.')]);
         }
 
+        // Nobody is assigned a bucket that is gone.
+        DB::table('bucket_user')->where('bucket', $bucket)->delete();
+
         return redirect()->route('buckets.index')->with('status', "Bucket \"{$bucket}\" deleted.");
     }
 
@@ -211,6 +227,9 @@ class BucketController extends Controller
         }
 
         $credentials = $this->johnny->parseKeyCreateOutput($result->output());
+        if ($credentials !== null) {
+            $this->keyAccess->record($request->user(), $credentials['access_key_id'], $validated['name']);
+        }
         // Without a readable id, Garage still finds the new key by its name.
         $grant = $this->johnny->bucketAllow(
             $bucket,
@@ -239,6 +258,8 @@ class BucketController extends Controller
 
         [$keyId, $flags] = $this->validatePermissionRequest($request, 'Select at least one permission.');
 
+        $this->mayManage($request, $keyId);
+
         $result = $this->johnny->bucketAllow($bucket, $keyId, ...$flags);
 
         if (! $result->successful()) {
@@ -256,6 +277,8 @@ class BucketController extends Controller
         if ($this->johnny->isSystemKey($keyId)) {
             return back()->withErrors(['key_id' => 'System key permissions are managed by Johnny and cannot be revoked.']);
         }
+
+        $this->mayManage($request, $keyId);
 
         $result = $this->johnny->bucketDeny($bucket, $keyId, ...$flags);
 
@@ -287,6 +310,8 @@ class BucketController extends Controller
             return back()->withErrors(['key_id' => 'System key permissions are managed by Johnny and cannot be changed.']);
         }
 
+        $this->mayManage($request, $keyId);
+
         $result = $this->johnny->setKeyScope($bucket, $keyId, $validated['scope']);
 
         if (! $result->successful()) {
@@ -295,6 +320,18 @@ class BucketController extends Controller
 
         return redirect()->route('buckets.show', ['bucket' => $bucket, 'tab' => 'keys'])
             ->with('status', KeyScopes::label($validated['scope']).' access granted.');
+    }
+
+    /**
+     * A user changes the access of the keys they made, and no other.
+     *
+     * @throws ValidationException
+     */
+    private function mayManage(Request $request, string $keyId): void
+    {
+        if (! $this->keyAccess->canManage($request->user(), $keyId)) {
+            throw ValidationException::withMessages(['key_id' => 'Key not found.']);
+        }
     }
 
     /**

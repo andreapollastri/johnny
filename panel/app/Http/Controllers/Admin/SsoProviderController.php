@@ -170,6 +170,14 @@ class SsoProviderController extends Controller
     {
         $roles = SsoRoles::all();
 
+        // The form has one row per role: a row left empty maps nothing.
+        if (is_array($request->input('role_map'))) {
+            $request->merge(['role_map' => array_values(array_filter(
+                $request->input('role_map'),
+                fn ($rule) => is_array($rule) && filled($rule['value'] ?? null),
+            ))]);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'preset' => ['required', Rule::in(SsoPresets::ids())],

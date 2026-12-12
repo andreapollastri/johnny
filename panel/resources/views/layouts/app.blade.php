@@ -23,21 +23,26 @@
 <body>
 @auth
 @php
-    $updateAvailable = app(\App\Services\JohnnyUpdates::class)->available();
-    $activeTransfers = \App\Support\Nav::activeTransfers();
+    // Users work in their buckets: transfers, updates, the audit log and the server are for admins.
+    $isAdmin = auth()->user()->isAdmin();
+    $updateAvailable = $isAdmin ? app(\App\Services\JohnnyUpdates::class)->available() : null;
+    $activeTransfers = $isAdmin ? \App\Support\Nav::activeTransfers() : 0;
     $paletteItems = [
         ['label' => 'Dashboard', 'kind' => 'Page', 'url' => route('dashboard')],
         ['label' => 'Buckets', 'kind' => 'Page', 'url' => route('buckets.index')],
         ['label' => 'Access keys', 'kind' => 'Page', 'url' => route('keys.index')],
-        ['label' => 'Transfers', 'kind' => 'Page', 'url' => route('transfers.index')],
-        ['label' => 'Updates', 'kind' => 'Page', 'url' => route('updates.show')],
+        ['label' => 'Transfers', 'kind' => 'Page', 'url' => route('transfers.index'), 'admin' => true],
+        ['label' => 'Updates', 'kind' => 'Page', 'url' => route('updates.show'), 'admin' => true],
         ['label' => 'Settings', 'kind' => 'Page', 'url' => route('settings.show')],
         ['label' => 'API docs', 'kind' => 'Page', 'url' => route('api.docs')],
-        ['label' => 'Create a bucket', 'kind' => 'Action', 'url' => route('buckets.index').'#create'],
+        ['label' => 'Create a bucket', 'kind' => 'Action', 'url' => route('buckets.index').'#create', 'admin' => true],
         ['label' => 'Create an access key', 'kind' => 'Action', 'url' => route('keys.index').'#create'],
-        ['label' => 'Import or export a bucket', 'kind' => 'Action', 'url' => route('transfers.create')],
+        ['label' => 'Import or export a bucket', 'kind' => 'Action', 'url' => route('transfers.create'), 'admin' => true],
         ['label' => 'Switch between light and dark', 'kind' => 'Action', 'action' => 'theme'],
+        ['label' => 'Users', 'kind' => 'Page', 'url' => route('users.index'), 'admin' => true],
+        ['label' => 'Notifications', 'kind' => 'Page', 'url' => route('notifications.index')],
     ];
+    $paletteItems = array_values(array_filter($paletteItems, fn ($item) => $isAdmin || ! ($item['admin'] ?? false)));
 @endphp
 <div class="app" id="app">
     <header class="bar">
@@ -54,12 +59,14 @@
                 <a href="{{ route('dashboard') }}" @class(['nav-link', 'is-active' => request()->routeIs('dashboard')])>Dashboard</a>
                 <a href="{{ route('buckets.index') }}" @class(['nav-link', 'is-active' => request()->routeIs('buckets.*') || request()->routeIs('objects.*')])>Buckets</a>
                 <a href="{{ route('keys.index') }}" @class(['nav-link', 'is-active' => request()->routeIs('keys.*')])>Access keys</a>
+                @if ($isAdmin)
                 <a href="{{ route('transfers.index') }}" @class(['nav-link', 'is-active' => request()->routeIs('transfers.*') || request()->routeIs('connections.*') || request()->routeIs('syncs.*')])>
                     Transfers
                     @if ($activeTransfers > 0)
                         <span class="nav-count" title="{{ $activeTransfers }} running or waiting">{{ $activeTransfers }}</span>
                     @endif
                 </a>
+                @endif
             </nav>
 
             <div class="bar-tools">
@@ -68,10 +75,19 @@
                     <span>Jump to…</span>
                     <kbd>Ctrl K</kbd>
                 </button>
+                @if ($isAdmin)
                 <a href="{{ route('updates.show') }}" @class(['icon-btn', 'is-active' => request()->routeIs('updates.*')]) title="{{ $updateAvailable ? 'Updates — '.$updateAvailable.' is available' : 'Updates' }}" aria-label="Updates">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="16 12 12 8 8 12"/><line x1="12" y1="16" x2="12" y2="8"/></svg>
                     @if ($updateAvailable)
                         <span class="nav-dot"></span>
+                    @endif
+                </a>
+                @endif
+                @php($unreadNotifications = auth()->user()->unreadNotifications()->count())
+                <a href="{{ route('notifications.index') }}" @class(['icon-btn', 'is-active' => request()->routeIs('notifications.*')]) style="position:relative" title="{{ $unreadNotifications > 0 ? $unreadNotifications.' unread notifications' : 'Notifications' }}" aria-label="Notifications{{ $unreadNotifications > 0 ? ', '.$unreadNotifications.' unread' : '' }}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                    @if ($unreadNotifications > 0)
+                        <span class="nav-count-badge">{{ $unreadNotifications > 9 ? '9+' : $unreadNotifications }}</span>
                     @endif
                 </a>
                 <button type="button" class="icon-btn" data-theme-toggle title="Switch between light and dark" aria-label="Switch between light and dark">
@@ -83,8 +99,12 @@
                     <div class="menu-panel">
                         <div class="menu-label">{{ auth()->user()->email }}</div>
                         <a href="{{ route('settings.show') }}" class="menu-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg> Settings</a>
+                        @if ($isAdmin)
                         <a href="{{ route('audit.index') }}" class="menu-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5M15 8h-5M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg> Audit log</a>
+                        @endif
+                        @if ($isAdmin)
                         <a href="{{ route('updates.show') }}" class="menu-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="16 12 12 8 8 12"/><line x1="12" y1="16" x2="12" y2="8"/></svg> Updates</a>
+                        @endif
                         <a href="{{ route('api.docs') }}" class="menu-item" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> API docs</a>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf

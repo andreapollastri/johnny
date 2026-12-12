@@ -39,7 +39,7 @@ class BucketKeyApiController extends Controller
         }
 
         $canonical = $this->johnny->resolveCanonicalKeyId($validated['key_id']);
-        if ($canonical === null) {
+        if ($canonical === null || (! $request->user()->isAdmin() && ! $request->user()->ownsKey($canonical))) {
             return response()->json(['message' => 'Key not found.'], 404);
         }
 
@@ -112,7 +112,7 @@ class BucketKeyApiController extends Controller
         }
 
         $canonical = $this->johnny->resolveCanonicalKeyId($keyId);
-        if ($canonical === null) {
+        if ($canonical === null || (! $request->user()->isAdmin() && ! $request->user()->ownsKey($canonical))) {
             return response()->json(['message' => 'Key not found.'], 404);
         }
 

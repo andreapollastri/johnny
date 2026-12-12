@@ -40,6 +40,7 @@
     </div>
 </div>
 
+@if ($isAdmin)
 <section @class(['card', 'card-highlight' => $global !== null])>
     <h2>All buckets @if ($global)<span class="badge">{{ $global->accessLabel() }}</span>@endif</h2>
     <p class="card-sub">
@@ -64,6 +65,7 @@
     </form>
     @include('partials.scope-legend')
 </section>
+@endif
 
 <section class="card card-flush">
     <div class="card-head">

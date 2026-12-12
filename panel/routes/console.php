@@ -13,3 +13,6 @@ Schedule::command('johnny:keys:apply')->everyFiveMinutes()->withoutOverlapping(1
 
 // The audit log keeps entries for AUDIT_RETENTION_DAYS (365 by default): older ones go every night.
 Schedule::command('model:prune', ['--model' => [AuditLog::class]])->dailyAt('03:30');
+
+// The disk, the size limits of buckets, updates and the nightly backup: notifications.
+Schedule::command('johnny:notifications:check')->everyTenMinutes()->withoutOverlapping(10);

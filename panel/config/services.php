@@ -52,6 +52,8 @@ return [
         // The panel shells out to the johnny CLI (Garage passthrough) as the "johnny" system user.
         // Leave JOHNNY_CLI_SUDO_USER empty to call the binary directly (local demo, containers).
         'binary' => env('JOHNNY_CLI_BINARY', '/usr/local/bin/johnny'),
+        // How the last nightly backup went (scripts/johnny-nightly-backup.py): for notifications.
+        'backup_state' => env('JOHNNY_BACKUP_STATE', '/var/lib/johnny-backup/state.json'),
         'sudo_user' => env('JOHNNY_CLI_SUDO_USER', 'johnny'),
 
         // Updates: the root updater (scripts/johnny-update) keeps its state in a JSON file the panel

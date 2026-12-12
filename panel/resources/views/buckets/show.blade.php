@@ -344,7 +344,9 @@
                     </div>
                 </form>
             @else
-                <p class="muted">There are no other keys yet. Create the first one here, or a key for all buckets from <a href="{{ route('keys.index') }}#create">Access keys</a>.</p>
+                <p class="muted">There are no other keys yet. Create the first one here.
+                    @if ($isAdmin) A key for all buckets is made in <a href="{{ route('keys.index') }}#create">Access keys</a>. @endif
+                </p>
             @endif
         </section>
     </div>
@@ -417,8 +419,8 @@
     @php
         $maxSize = $usage['max_size'] ?? null;
         $maxObjects = $usage['max_objects'] ?? null;
-        $quotaUnit = $maxSize === null ? 'GB' : ($maxSize >= 1024 ** 4 ? 'TB' : ($maxSize >= 1024 ** 3 ? 'GB' : 'MB'));
-        $quotaValue = $maxSize === null ? '' : rtrim(rtrim(number_format($maxSize / BucketSettingsController::SIZE_UNITS[$quotaUnit], 2, '.', ''), '0'), '.');
+        // In GB, to the nearest quarter: a limit set before in MB shows as the closest quarter of a GB.
+        $quotaValue = $maxSize === null ? '' : rtrim(rtrim(number_format(max(0.25, round($maxSize / 1024 ** 3 * 4) / 4), 2, '.', ''), '0'), '.');
         $sizePercent = $maxSize ? min(100, ($usage['size'] ?? 0) / $maxSize * 100) : null;
         $objectsPercent = $maxObjects ? min(100, ($usage['objects'] ?? 0) / $maxObjects * 100) : null;
         $meterState = fn (?float $percent) => $percent === null ? '' : ($percent >= 92 ? 'is-danger' : ($percent >= 80 ? 'is-warn' : ''));
@@ -451,19 +453,20 @@
             <p class="notice mb-1">The usage of this bucket could not be read from Garage (<code>johnny bucket info</code>).</p>
         @endif
 
+        @if ($isAdmin)
         <form method="POST" action="{{ route('buckets.quotas', $bucket) }}" class="mt-3">
             @csrf
             <div class="form-grid">
                 <div class="field">
-                    <label for="max_size">Largest size</label>
+                    <label for="max_size">Largest size, in GB</label>
                     <div class="input-group">
-                        <input type="number" id="max_size" name="max_size" value="{{ old('max_size', $quotaValue) }}" min="0" step="any" placeholder="No limit" inputmode="decimal">
-                        <select name="max_size_unit" aria-label="Unit">
-                            @foreach (array_keys(BucketSettingsController::SIZE_UNITS) as $unit)
-                                <option value="{{ $unit }}" @selected(old('max_size_unit', $quotaUnit) === $unit)>{{ $unit }}</option>
-                            @endforeach
-                        </select>
+                        <input type="number" id="max_size" name="max_size" value="{{ old('max_size', $quotaValue) }}" min="0.25" step="0.25" placeholder="No limit" inputmode="decimal" list="quota-steps">
+                        <input type="hidden" name="max_size_unit" value="GB">
+                        <span class="input-suffix">GB</span>
                     </div>
+                    <datalist id="quota-steps"><option value="0.25"></option><option value="0.5"></option><option value="1"></option><option value="5"></option><option value="10"></option><option value="50"></option><option value="100"></option></datalist>
+                    <p class="field-hint">In steps of 0.25 GB: 0.25 is 256 MB, 0.5 is 512 MB.</p>
+                    @error('max_size') <p class="field-error">{{ $message }}</p> @enderror
                 </div>
                 <div class="field">
                     <label for="max_objects">Most objects</label>
@@ -474,6 +477,9 @@
                 <button type="submit" class="btn btn-primary">Save quotas</button>
             </div>
         </form>
+        @else
+            <p class="muted text-sm mt-3">An admin sets the limits of this bucket.</p>
+        @endif
     </section>
 
     <section class="card">
@@ -533,6 +539,7 @@
         </form>
     </section>
 
+    @if ($isAdmin)
     <section class="card">
         <h2>Delete this bucket</h2>
         @if ($isProtected)
@@ -546,6 +553,7 @@
             </form>
         @endif
     </section>
+    @endif
 
 @else
     {{-- ===== Connect ===== --}}

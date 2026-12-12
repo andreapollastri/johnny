@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Access\KeyAccess;
 use App\Models\Transfer;
 use App\Services\GarageS3;
 use App\Services\JohnnyCliService;
@@ -19,7 +20,8 @@ class DashboardController extends Controller
 
     public function __construct(
         private GarageS3 $garage,
-        private JohnnyCliService $johnny
+        private JohnnyCliService $johnny,
+        private KeyAccess $keyAccess,
     ) {}
 
     public function __invoke(Request $request): View
@@ -38,6 +40,15 @@ class DashboardController extends Controller
         }
 
         $buckets = $stats['buckets'];
+        $user = $request->user();
+        $mine = $user->bucketNames();
+
+        // A user sees the buckets assigned to them, and the keys they made: not the server.
+        if ($mine !== null) {
+            $buckets = array_values(array_filter($buckets, fn (array $bucket) => in_array($bucket['name'], $mine, true)));
+            $stats['keys'] = count($this->keyAccess->visible($user, $this->johnny->listAllKeys()));
+        }
+
         $totalSize = array_sum(array_column($buckets, 'size'));
         $totalObjects = array_sum(array_column($buckets, 'count'));
 
@@ -53,12 +64,14 @@ class DashboardController extends Controller
             'keyCount' => $stats['keys'],
             'totalSize' => $totalSize,
             'totalObjects' => $totalObjects,
-            'disk' => $this->diskUsage(),
+            'disk' => $mine === null ? $this->diskUsage() : null,
+            'isAdmin' => $mine === null,
+            'quotas' => $mine === null ? [] : $this->quotas($buckets),
             'computedAt' => $stats['computed_at'] ? Carbon::parse($stats['computed_at']) : null,
             'topBucketsBySize' => array_slice($bySize, 0, 10),
             'topBucketsByCount' => array_slice($byCount, 0, 10),
             // One-off transfers only: a sync that runs every minute would fill the list by itself.
-            'recentTransfers' => Transfer::query()->whereNull('sync_id')->latest('id')->limit(4)->get(),
+            'recentTransfers' => $mine === null ? Transfer::query()->whereNull('sync_id')->latest('id')->limit(4)->get() : collect(),
         ]);
     }
 
@@ -77,6 +90,25 @@ class DashboardController extends Controller
             'keys' => count($this->johnny->userKeys($this->johnny->listAllKeys())),
             'computed_at' => now()->toIso8601String(),
         ];
+    }
+
+    /**
+     * The size limit of each of a user's buckets, where one is set.
+     *
+     * @param  list<array{name: string, size: int, count: int}>  $buckets
+     * @return array<string, int>
+     */
+    private function quotas(array $buckets): array
+    {
+        $quotas = [];
+        foreach ($buckets as $bucket) {
+            $max = $this->johnny->bucketUsage($bucket['name'])['max_size'] ?? null;
+            if (is_int($max) && $max > 0) {
+                $quotas[$bucket['name']] = $max;
+            }
+        }
+
+        return $quotas;
     }
 
     /**

@@ -49,10 +49,16 @@ class BucketSettingsApiController extends Controller
      */
     public function quotas(Request $request, string $bucket): JsonResponse
     {
+        // max_size in bytes, or max_size_gb in steps of 0.25 GB as the panel sets it.
         $validated = $request->validate([
-            'max_size' => ['present', 'nullable', 'integer', 'min:1'],
+            'max_size' => [Rule::excludeIf($request->exists('max_size_gb')), 'present', 'nullable', 'integer', 'min:1'],
+            'max_size_gb' => ['sometimes', 'nullable', 'numeric', 'max:1000000', BucketSettingsController::quarterGb('GB')],
             'max_objects' => ['present', 'nullable', 'integer', 'min:1'],
         ]);
+
+        if ($request->exists('max_size_gb')) {
+            $validated['max_size'] = isset($validated['max_size_gb']) ? (int) round((float) $validated['max_size_gb'] * 1024 ** 3) : null;
+        }
 
         if ($missing = $this->missing($bucket)) {
             return $missing;

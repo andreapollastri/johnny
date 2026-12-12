@@ -23,6 +23,7 @@
     <div class="flash flash-err" role="alert"><span>{{ $error }}</span></div>
 @endif
 
+@if ($isAdmin)
 <section class="card" id="create">
     <h2>Create a bucket</h2>
     <form method="POST" action="{{ route('buckets.store') }}" class="form-row">
@@ -32,6 +33,7 @@
     </form>
     <p class="field-hint">Lowercase letters, digits, dots and dashes. A bucket cannot be renamed later.</p>
 </section>
+@endif
 
 <section class="card card-flush">
     <div class="card-head">
@@ -71,7 +73,7 @@
                     <td class="col-actions">
                         <div class="actions">
                             <a href="{{ route('buckets.show', ['bucket' => $b['name'], 'tab' => 'settings']) }}" class="btn btn-ghost btn-sm">Settings</a>
-                            @unless (in_array($b['name'], $protectedBuckets, true))
+                            @unless (! $isAdmin || in_array($b['name'], $protectedBuckets, true))
                                 <form method="POST" action="{{ route('buckets.destroy', $b['name']) }}" class="inline-form" data-confirm="Delete bucket &quot;{{ $b['name'] }}&quot;? It must be empty.">
                                     @csrf
                                     @method('DELETE')

@@ -17,7 +17,7 @@ class BucketApiController extends Controller
         private JohnnyCliService $johnny
     ) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         try {
             $buckets = $this->garage->listBuckets();
@@ -30,6 +30,12 @@ class BucketApiController extends Controller
                 'message' => 'Could not list buckets.',
                 'detail' => $msg,
             ], 503);
+        }
+
+        // A user's token lists the buckets assigned to them.
+        $mine = $request->user()->bucketNames();
+        if ($mine !== null) {
+            $buckets = array_values(array_filter($buckets, fn (array $bucket) => in_array($bucket['name'], $mine, true)));
         }
 
         return response()->json(['data' => $buckets]);

@@ -17,6 +17,8 @@ from pathlib import Path
 from johnny_garage_bucket_list import parse_bucket_list_stdout
 
 CONFIG = Path("/etc/johnny/backup.json")
+# How the last run went, for the panel's notifications: readable by the PHP user.
+STATE = Path("/var/lib/johnny-backup/state.json")
 CRED = Path("/etc/johnny/credentials/backup-internal-s3.env")
 GARAGE = "/usr/local/bin/garage"
 GARAGE_CFG = "/etc/johnny/garage.toml"
@@ -181,7 +183,37 @@ def prune_old(sftp_remote: str, base_path: str, retention_days: int) -> None:
             )
 
 
+def write_state(ok: bool, failures: list[str], message: str = "") -> None:
+    """Leave how the run went where the panel reads it; never stop the backup for it."""
+    try:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        STATE.parent.chmod(0o755)
+        tmp = STATE.with_suffix(".tmp")
+        tmp.write_text(json.dumps({
+            "ok": ok,
+            "failures": failures,
+            "message": message,
+            "finished_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        }), encoding="utf-8")
+        tmp.chmod(0o644)
+        tmp.replace(STATE)
+    except OSError as exc:
+        print(f"Warning: could not write {STATE}: {exc}", file=sys.stderr)
+
+
 def main() -> None:
+    try:
+        run()
+    except SystemExit as exc:
+        if exc.code not in (0, None):
+            write_state(False, [], str(exc.code) if not isinstance(exc.code, int) else "The backup stopped early: see /var/log/johnny-nightly.log.")
+        raise
+    except Exception as exc:  # noqa: BLE001 — anything that stops the backup is worth a notification
+        write_state(False, [], f"The backup stopped: {exc}")
+        raise
+
+
+def run() -> None:
     if os.geteuid() != 0:
         die("Run as root.")
     if not CONFIG.is_file():
@@ -201,10 +233,12 @@ def main() -> None:
     ensure_backup_key_on_buckets(buckets)
     if not targets:
         print("No SFTP backup targets configured.")
+        write_state(True, [], "No SFTP backup targets configured.")
         return
     if not buckets:
         print("No buckets in Garage; nothing to sync.")
 
+    failures: list[str] = []
     for t in targets:
         name = t["name"]
         safe = re.sub(r"[^a-zA-Z0-9_]", "_", name)
@@ -232,8 +266,10 @@ def main() -> None:
             )
             if code != 0:
                 print(f"Warning: sync failed for bucket {bucket} on target {name}", file=sys.stderr)
+                failures.append(f"{bucket} to {name}")
         prune_old(remote, base_path, retention)
 
+    write_state(not failures, failures, "" if not failures else f"{len(failures)} bucket copies failed.")
     print(f"Johnny nightly backup finished at {datetime.now().isoformat()}")
 
 

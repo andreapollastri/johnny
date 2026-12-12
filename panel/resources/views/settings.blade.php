@@ -268,16 +268,20 @@
 </div>
 @endif
 
+@if ($user->isAdmin())
 <div class="card">
     <h2>Administration</h2>
-    <p class="card-sub">Who may sign in through your organisation, how the panel sends email, the domains the S3 API and this panel answer on, and the record of who signed in and what changed.</p>
+    <p class="card-sub">Who can sign in and with which role, sign-in through your organisation, how the panel sends email and notifications, the domains the S3 API and this panel answer on, and the record of who signed in and what changed.</p>
     <div class="form-row">
+        <a class="btn" href="{{ route('users.index') }}">Users</a>
         <a class="btn" href="{{ route('sso.providers.index') }}">Single sign-on</a>
+        <a class="btn" href="{{ route('notification-channels.index') }}">Notifications</a>
         <a class="btn" href="{{ route('email-settings.show') }}">Email</a>
         <a class="btn" href="{{ route('domains.show') }}">Domains</a>
         <a class="btn" href="{{ route('audit.index') }}">Audit log</a>
     </div>
 </div>
+@endif
 
 <div class="card">
     <h2>Panel API tokens</h2>

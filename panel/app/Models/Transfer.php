@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Notify\Alert;
+use App\Notify\Notifier;
 use App\Support\Format;
 use App\Support\StorageProviders;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -123,6 +125,29 @@ class Transfer extends Model
     public function path(string $bucket): string
     {
         return $this->prefix === '' ? $bucket : $bucket.'/'.$this->prefix;
+    }
+
+    protected static function booted(): void
+    {
+        // A transfer that fails: a word to whoever asked for it. A sync that fails every minute
+        // says so once an hour.
+        static::updated(function (Transfer $transfer): void {
+            if (! $transfer->wasChanged('status') || $transfer->status !== self::FAILED) {
+                return;
+            }
+
+            $alert = new Alert(
+                $transfer->sync_id ? 'sync.failed' : 'transfer.failed',
+                ($transfer->sync_id ? 'A scheduled sync failed: ' : 'A transfer failed: ').$transfer->sourceLabel().' to '.$transfer->destinationLabel(),
+                (string) $transfer->message,
+                route('transfers.show', $transfer),
+                ['transfer' => $transfer->id, 'sync' => $transfer->sync_id],
+            );
+
+            $transfer->sync_id
+                ? Notifier::once('sync.failed:'.$transfer->sync_id, 3600, $alert)
+                : Notifier::send($alert);
+        });
     }
 
     /**

@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\AuditActions;
+use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureBucketAccess;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,6 +17,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Changes made through the panel to buckets, keys and objects: the audit log.
         $middleware->web(append: [AuditActions::class]);
+
+        // admin: for admins only. bucket: the bucket of the route is one the user may use.
+        $middleware->alias([
+            'admin' => EnsureAdmin::class,
+            'bucket' => EnsureBucketAccess::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

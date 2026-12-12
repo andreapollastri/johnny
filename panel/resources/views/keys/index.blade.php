@@ -12,7 +12,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Access keys</h1>
-        <p class="page-sub">S3 credentials for your applications. Each key works on the buckets you choose, or on all of them, with one scope: read only, read and write, write only or full control.</p>
+        <p class="page-sub">S3 credentials for your applications. Each key works on the buckets you choose{{ $isAdmin ? ', or on all of them,' : '' }} with one scope: read only, read and write, write only or full control.@unless ($isAdmin) These are the keys you made.@endunless</p>
     </div>
 </div>
 
@@ -52,11 +52,13 @@
                         <strong>Selected buckets</strong>
                         <span>Only the buckets you pick below.</span>
                     </label>
+                    @if ($isAdmin)
                     <label class="seg-option">
                         <input type="radio" name="access" value="all" @checked($chosenAccess === 'all')>
                         <strong>All buckets</strong>
                         <span>Every bucket, including the ones created later.</span>
                     </label>
+                    @endif
                     <label class="seg-option">
                         <input type="radio" name="access" value="none" @checked($chosenAccess === 'none')>
                         <strong>No bucket yet</strong>
