@@ -41,7 +41,7 @@ return [
 <p>The panel follows the appearance of the system; the toggle in the bar overrides it, on that browser.</p>
 
 <h2 id="who">Who can sign in</h2>
-<p>The panel has no roles: every account is an administrator and can do everything, including starting an update. Accounts are created on the server with <code>artisan johnny:admin</code> — there is no sign-up page. Keep the list short, and turn on <a href="/docs/account/#two-factor">two-factor authentication</a> for each.</p>
+<p>Two roles. An <strong>admin</strong> does everything, including starting an update and managing the other accounts. A <strong>user</strong> works in the buckets assigned to them — their files, their access keys — and sees nothing else. Admins add accounts in <a href="/docs/users/"><em>Settings → Users</em></a>; the first one is created on the server with <code>artisan johnny:admin</code>. There is no sign-up page. Turn on <a href="/docs/account/#two-factor">two-factor authentication</a> for each.</p>
 <?= callout('<p>To give someone access to <em>data</em> without access to the panel, give them an <a href="/docs/access-keys/">access key</a> with the scope they need, on the buckets they need.</p>', 'tip') ?>
 
 <h2 id="install-later">Install the panel later</h2>

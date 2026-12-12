@@ -28,7 +28,7 @@ TXT, 'bash') ?>
 </ul>
 
 <h2 id="accounts">Panel accounts</h2>
-<p>Every account can do everything: read every bucket, create keys, start an update, move a domain. Create accounts only for the people who run the storage, give each a <a href="/docs/account/#two-factor">second factor</a> (or sign them in through <a href="/docs/single-sign-on/">single sign-on</a>), keep an eye on the <a href="/docs/audit-log/">audit log</a>, and give everyone else an <a href="/docs/access-keys/">access key</a> instead. Sign-in attempts are rate-limited; revoke an <a href="/docs/account/#api-tokens">API token</a> as soon as it may have leaked.</p>
+<p>An admin can do everything: read every bucket, create keys, start an update, move a domain, manage the accounts. Make admins only of the people who run the storage; give the others a <a href="/docs/users/">user</a> account with their buckets, or just an <a href="/docs/access-keys/">access key</a>. Give each a <a href="/docs/account/#two-factor">second factor</a> (or sign them in through <a href="/docs/single-sign-on/">single sign-on</a>), keep an eye on the <a href="/docs/audit-log/">audit log</a>, and give everyone else an <a href="/docs/access-keys/">access key</a> instead. Sign-in attempts are rate-limited; revoke an <a href="/docs/account/#api-tokens">API token</a> as soon as it may have leaked.</p>
 
 <h2 id="sudoers">What the panel may run</h2>
 <p>The panel runs as <code>www-data</code>. <code>/etc/sudoers.d/johnny-panel</code> lets it run:</p>
@@ -46,7 +46,9 @@ TXT, 'bash') ?>
 <h2 id="data">Protecting the data</h2>
 <ul>
   <li><strong>Keys that cannot delete</strong>: Garage has no permission to write without overwriting or deleting. Give <a href="/docs/access-keys/#scopes">read-only</a> keys to whatever only reads.</li>
-  <li><strong>No versioning</strong>: a deleted object is gone. The <a href="/docs/backups/">nightly backup</a> and the syncs are your history.</li>
+  <li><strong>No versioning</strong>: a deleted object is gone. The <a href="/docs/backups/">nightly backup</a>, the syncs and the <a href="/docs/mirrors/">mirrors</a> are your history.</li>
+  <li><strong>Mirrors</strong> keep a bucket’s files, and what was deleted or overwritten, where no key can write: a server that backs up here and is broken into cannot take its backups with it. See <a href="/docs/mirrors/">Mirrored buckets</a>.</li>
+  <li><strong>Backup checks and alerts</strong>: a backup that stops arriving, a bucket emptied in minutes, a burst of delete calls — Johnny <a href="/docs/notifications/">tells you</a>. See <a href="/docs/backup-checks/">Backup checks</a>.</li>
   <li><strong>Share links</strong> cannot be revoked before they expire: pick the shortest lifetime that works.</li>
   <li><strong>Mirror</strong> and the nightly <code>rclone sync</code> delete at the destination what the source no longer has. Use <em>copy</em> for exports you want to keep, and a dry run before a first mirror.</li>
   <li><strong>SFTP with keys</strong>: for off-site copies, prefer a <a href="/docs/transfers/#connections">connection</a> with a private key to a password.</li>

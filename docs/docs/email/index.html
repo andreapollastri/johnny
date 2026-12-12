@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Email for password resets and codes — Johnny</title>
-<meta name="description" content="Set the mail server of the Johnny panel from Settings → Email, with a test message, or in panel/.env: password-reset links and codes by email, common providers, and the encryption to choose.">
+<title>Email: SMTP, Resend, SES, Postmark, Mailgun — Johnny</title>
+<meta name="description" content="How the Johnny panel sends email — SMTP, Resend, Amazon SES, Postmark, Mailgun, Cloudflare or sendmail — set in Settings → Email with a test message, or in panel/.env: password resets, codes by email and notifications.">
 <link rel="canonical" href="https://johnny.web.ap.it/docs/email/">
 <meta name="author" content="Andrea Pollastri">
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="Johnny">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Email, for password resets and codes">
-<meta property="og:description" content="Set the mail server of the Johnny panel from Settings → Email, with a test message, or in panel/.env: password-reset links and codes by email, common providers, and the encryption to choose.">
+<meta property="og:description" content="How the Johnny panel sends email — SMTP, Resend, Amazon SES, Postmark, Mailgun, Cloudflare or sendmail — set in Settings → Email with a test message, or in panel/.env: password resets, codes by email and notifications.">
 <meta property="og:url" content="https://johnny.web.ap.it/docs/email/">
 <meta property="og:image" content="https://johnny.web.ap.it/og/email.png">
 <meta property="og:image:type" content="image/png">
@@ -22,7 +22,7 @@
 <meta property="og:image:alt" content="Email, for password resets and codes — Johnny, your own S3 on one server">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Email, for password resets and codes">
-<meta name="twitter:description" content="Set the mail server of the Johnny panel from Settings → Email, with a test message, or in panel/.env: password-reset links and codes by email, common providers, and the encryption to choose.">
+<meta name="twitter:description" content="How the Johnny panel sends email — SMTP, Resend, Amazon SES, Postmark, Mailgun, Cloudflare or sendmail — set in Settings → Email with a test message, or in panel/.env: password resets, codes by email and notifications.">
 <meta name="twitter:image" content="https://johnny.web.ap.it/og/email.png">
 <meta name="twitter:image:alt" content="Email, for password resets and codes — Johnny, your own S3 on one server">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -34,12 +34,12 @@
 <link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css?v=5534cb641d">
 <script>(function(){try{var t=localStorage.getItem('johnny-theme');}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');})();</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"Email, for password resets and codes","description":"Set the mail server of the Johnny panel from Settings → Email, with a test message, or in panel/.env: password-reset links and codes by email, common providers, and the encryption to choose.","url":"https://johnny.web.ap.it/docs/email/","image":"https://johnny.web.ap.it/og/email.png","inLanguage":"en","dateModified":"2026-12-12","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"Email","item":"https://johnny.web.ap.it/docs/email/"}]}]}</script></head>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"Email, for password resets and codes","description":"How the Johnny panel sends email — SMTP, Resend, Amazon SES, Postmark, Mailgun, Cloudflare or sendmail — set in Settings → Email with a test message, or in panel/.env: password resets, codes by email and notifications.","url":"https://johnny.web.ap.it/docs/email/","image":"https://johnny.web.ap.it/og/email.png","inLanguage":"en","dateModified":"2026-12-12","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"Email","item":"https://johnny.web.ap.it/docs/email/"}]}]}</script></head>
 <body class="layout-docs">
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="header-in">
-    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.2.2</span></a>
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.3.0</span></a>
     <nav class="main-nav" aria-label="Main">
       <a href="/docs/" aria-current="page">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/">What’s new</a>    </nav>
     <div class="header-actions">
@@ -55,11 +55,11 @@
           <h5>Start</h5>
       <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/quickstart/">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul>
           <h5>The panel</h5>
-      <ul><li><a href="/docs/panel/">A tour of the panel</a></li><li><a href="/docs/buckets/">Buckets and files</a></li><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers and syncs</a></li><li><a href="/docs/account/">Sign-in and 2FA</a></li><li><a href="/docs/single-sign-on/">Single sign-on</a></li><li><a href="/docs/audit-log/">Audit log</a></li></ul>
+      <ul><li><a href="/docs/panel/">A tour of the panel</a></li><li><a href="/docs/buckets/">Buckets and files</a></li><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/mirrors/">Mirrored buckets</a></li><li><a href="/docs/transfers/">Transfers and syncs</a></li><li><a href="/docs/account/">Sign-in and 2FA</a></li><li><a href="/docs/users/">Users and roles</a></li><li><a href="/docs/single-sign-on/">Single sign-on</a></li><li><a href="/docs/audit-log/">Audit log</a></li></ul>
           <h5>Use it</h5>
       <ul><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/api/">The API</a></li><li><a href="/docs/cli/">The CLI</a></li></ul>
           <h5>Run it</h5>
-      <ul><li><a href="/docs/backups/">Backups</a></li><li><a href="/docs/updates/">Updates</a></li><li><a href="/docs/domains/">Domains</a></li><li><a href="/docs/email/" aria-current="page">Email</a></li><li><a href="/docs/security/">Security</a></li></ul>
+      <ul><li><a href="/docs/backups/">Backups</a></li><li><a href="/docs/backup-checks/">Backup checks</a></li><li><a href="/docs/notifications/">Notifications</a></li><li><a href="/docs/updates/">Updates</a></li><li><a href="/docs/domains/">Domains</a></li><li><a href="/docs/email/" aria-current="page">Email</a></li><li><a href="/docs/security/">Security</a></li></ul>
           <h5>Deep dive</h5>
       <ul><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/local-demo/">Local demo</a></li></ul>
       </nav>
@@ -67,19 +67,21 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Run it</span></nav>
     <header class="docs-head">
       <h1>Email, for password resets and codes</h1>
-      <p class="lead">The panel sends two kinds of email: password-reset links and codes by email. Out of the box it uses <code>MAIL_MAILER=log</code>, so messages are only written to the Laravel log. Give it an SMTP server — in <em>Settings → Email</em> or in <code>panel/.env</code> — and they arrive.</p>    </header>
+      <p class="lead">The panel sends password-reset links, codes by email and <a href="/docs/notifications/">notifications</a>. Out of the box it uses <code>MAIL_MAILER=log</code>, so messages are only written to the Laravel log. Give it an SMTP server or an email API — in <em>Settings → Email</em> or in <code>panel/.env</code> — and they arrive.</p>    </header>
     <article class="prose">
 <h2 id="panel">From the panel<a class="anchor" href="#panel" aria-label="Link to this section">#</a></h2>
-<p>Open <em>Settings</em>, then <em>Email</em>, and confirm it is you. Choose <em>Send through an SMTP server</em>, fill in the host, the port, the encryption, the user name and the password of your provider, and the sender address and name; then <em>Save</em>.</p>
+<p>Open <em>Settings</em>, then <em>Email</em>, and confirm it is you (admins only). Pick how the panel sends in <em>Sending</em>, fill in what that way needs and the sender address and name; then <em>Save</em>.</p>
+<div class="table-wrap"><table><thead><tr><th>Sending</th><th>What it needs</th></tr></thead><tbody><tr><td>SMTP server</td><td>Host, port, encryption, user name and password.</td></tr><tr><td>Resend</td><td>An API key (<code>re_…</code>) with sending access.</td></tr><tr><td>Amazon SES</td><td>An access key ID and secret of an IAM user allowed <code>ses:SendEmail</code> and <code>ses:SendRawEmail</code>, and the region (SES API v2).</td></tr><tr><td>Postmark</td><td>A server API token and, if not the default, the message stream.</td></tr><tr><td>Mailgun</td><td>The sending domain, an API key, and the region of the account (US or EU).</td></tr><tr><td>Cloudflare Email</td><td>The account ID and an API token.</td></tr><tr><td>Sendmail on this server</td><td>Nothing: <code>/usr/sbin/sendmail -bs -i</code>, so Postfix, Exim or msmtp must be installed and able to deliver.</td></tr><tr><td>Do not send</td><td>Nothing: each message goes to the log.</td></tr></tbody></table></div><p>The drivers of every provider are installed with the panel: nothing to add with Composer.</p>
 <p><em>Send test</em> sends a message with the saved settings, to your email or another address. When it fails, the page shows the mail server’s own answer — a wrong password, a refused sender, a port that does not answer — so there is nothing to look for in the logs.</p>
 <ul>
   <li><strong>What is saved wins over <code>panel/.env</code>.</strong> The page says which the panel uses now. <em>Use panel/.env</em> forgets what is saved and goes back to the <code>MAIL_*</code> lines.</li>
-  <li><strong>The password</strong> is stored encrypted with <code>APP_KEY</code>, never shown again, and never written to the <a href="/docs/audit-log/">audit log</a>; an empty field keeps the saved one. If <code>APP_KEY</code> changes, type it again.</li>
+  <li><strong>The password, API keys and tokens</strong> are stored encrypted with <code>APP_KEY</code>, never shown again, and never written to the <a href="/docs/audit-log/">audit log</a>; an empty field keeps the saved one. If <code>APP_KEY</code> changes, type them again.</li>
   <li><em>Do not send: write each message to the log</em> is the setting for a server without email.</li>
 </ul>
 <h2 id="encryption">Encryption<a class="anchor" href="#encryption" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap"><table><thead><tr><th>Choice</th><th>Port</th><th>What it does</th></tr></thead><tbody><tr><td>STARTTLS</td><td>587</td><td>Plain connection, then TLS before anything is sent. Required: if the server does not offer it, nothing is sent.</td></tr><tr><td>TLS</td><td>465</td><td>TLS from the first byte.</td></tr><tr><td>None</td><td>25 or other</td><td>For a relay on this server or the local network only: the password and the messages travel in clear.</td></tr></tbody></table></div>
-<h2 id="providers">Common providers<a class="anchor" href="#providers" aria-label="Link to this section">#</a></h2>
+<h2 id="providers">SMTP hosts of common providers<a class="anchor" href="#providers" aria-label="Link to this section">#</a></h2>
+<p>Most providers also take SMTP, if you prefer it to their API:</p>
 <div class="table-wrap"><table><thead><tr><th>Provider</th><th>Host</th><th>Port</th><th>Encryption</th></tr></thead><tbody><tr><td>Mailgun</td><td><code>smtp.mailgun.org</code></td><td>587</td><td>STARTTLS</td></tr><tr><td>Amazon SES</td><td><code>email-smtp.&lt;region&gt;.amazonaws.com</code></td><td>587</td><td>STARTTLS</td></tr><tr><td>Brevo</td><td><code>smtp-relay.brevo.com</code></td><td>587</td><td>STARTTLS</td></tr><tr><td>Postmark</td><td><code>smtp.postmarkapp.com</code></td><td>587</td><td>STARTTLS</td></tr><tr><td>Gmail</td><td><code>smtp.gmail.com</code></td><td>587</td><td>STARTTLS (with an app password)</td></tr><tr><td>Any SMTP server</td><td>its host</td><td>587 / 465</td><td>STARTTLS / TLS</td></tr></tbody></table></div><p>Many providers send only from an address of a domain you verified with them: if the test is refused, look at the sender address first.</p>
 <h2 id="env">In panel/.env<a class="anchor" href="#env" aria-label="Link to this section">#</a></h2>
 <div class="code"><div class="code-bar"><span>/opt/johnny/panel/.env</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">MAIL_MAILER</span>=smtp
@@ -99,7 +101,7 @@
   </main>
   <aside class="toc" aria-label="On this page">
           <h5>On this page</h5>
-      <ul><li class=""><a href="#panel">From the panel</a></li><li class=""><a href="#encryption">Encryption</a></li><li class=""><a href="#providers">Common providers</a></li><li class=""><a href="#env">In panel/.env</a></li><li class=""><a href="#without">Without email</a></li></ul>
+      <ul><li class=""><a href="#panel">From the panel</a></li><li class=""><a href="#encryption">Encryption</a></li><li class=""><a href="#providers">SMTP hosts of common providers</a></li><li class=""><a href="#env">In panel/.env</a></li><li class=""><a href="#without">Without email</a></li></ul>
         <a class="edit" href="https://github.com/andreapollastri/johnny/edit/main/tools/docs-site/pages/email.php"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit this page</a>
   </aside>
 </div>

@@ -133,7 +133,7 @@
         <input type="checkbox" name="enabled" value="1" @checked(old('enabled', $check->enabled ?? true))>
         On
     </label>
-    <p class="field-hint">When it fails, the events “A backup check failed” of Settings → Notifications are sent: in the panel by default, by email or chat if you added them.</p>
+    <p class="field-hint">When it fails, the event “A backup check did not pass” of Settings → Notifications are sent: in the panel by default, by email or chat if you added them.</p>
 
     <div class="form-actions">
         <button type="submit" class="btn btn-primary">Save check</button>

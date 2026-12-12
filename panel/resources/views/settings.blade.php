@@ -284,9 +284,10 @@
 </div>
 @endif
 
+@if ($user->isAdmin())
 <div class="card">
     <h2>Panel API tokens</h2>
-    <p class="muted text-sm" style="margin-bottom:0.75rem;">Tokens authenticate HTTP requests to the panel API (Sanctum). Revoke a token if it may be compromised.</p>
+    <p class="muted text-sm" style="margin-bottom:0.75rem;">Tokens authenticate HTTP requests to the panel API (Sanctum). The API is for admins: a token acts as you, on everything. Revoke a token if it may be compromised.</p>
 
     <form method="POST" action="{{ route('settings.tokens.store') }}" class="form-row">
         @csrf
@@ -333,6 +334,7 @@
         <p>No API tokens yet. Create one above to call the panel's API from scripts or CI.</p>
     </div>
 </div>
+@endif
 @endif
 @endsection
 

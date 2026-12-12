@@ -41,24 +41,24 @@
             <div class="input-group"><input type="number" id="activity_window" name="window" value="{{ old('window', $activity['window']) }}" min="10" max="1440" required><span class="input-suffix">minutes</span></div>
         </div>
         <div class="field">
-            <label for="activity_deleted">A bucket loses at least</label>
-            <div class="input-group"><input type="number" id="activity_deleted" name="deleted_percent" value="{{ old('deleted_percent', $activity['deleted_percent']) }}" min="1" max="100" required><span class="input-suffix">% of its files or size</span></div>
+            <label for="activity_deleted">A bucket loses, of its files or size</label>
+            <div class="input-group"><input type="number" id="activity_deleted" name="deleted_percent" value="{{ old('deleted_percent', $activity['deleted_percent']) }}" min="1" max="100" required><span class="input-suffix">%</span></div>
         </div>
         <div class="field">
             <label for="activity_min">…and at least</label>
             <div class="input-group"><input type="number" id="activity_min" name="min_objects" value="{{ old('min_objects', $activity['min_objects']) }}" min="1" required><span class="input-suffix">files</span></div>
         </div>
         <div class="field">
-            <label for="activity_deletes">Delete calls, all buckets</label>
-            <div class="input-group"><input type="number" id="activity_deletes" name="delete_calls" value="{{ old('delete_calls', $activity['delete_calls']) }}" min="1" required><span class="input-suffix">or more</span></div>
+            <label for="activity_deletes">Delete calls on all buckets, at least</label>
+            <div class="input-group"><input type="number" id="activity_deletes" name="delete_calls" value="{{ old('delete_calls', $activity['delete_calls']) }}" min="1" required><span class="input-suffix">calls</span></div>
         </div>
         <div class="field">
-            <label for="activity_writes">Uploads and copies, all buckets</label>
-            <div class="input-group"><input type="number" id="activity_writes" name="write_calls" value="{{ old('write_calls', $activity['write_calls']) }}" min="1" required><span class="input-suffix">or more</span></div>
+            <label for="activity_writes">Uploads and copies on all buckets, at least</label>
+            <div class="input-group"><input type="number" id="activity_writes" name="write_calls" value="{{ old('write_calls', $activity['write_calls']) }}" min="1" required><span class="input-suffix">calls</span></div>
         </div>
         <div class="field">
-            <label for="activity_mirror">A mirror run sees deleted or overwritten</label>
-            <div class="input-group"><input type="number" id="activity_mirror" name="mirror_percent" value="{{ old('mirror_percent', $activity['mirror_percent']) }}" min="1" max="100" required><span class="input-suffix">% of the copy</span></div>
+            <label for="activity_mirror">A mirror run finds deleted or overwritten, of its copy</label>
+            <div class="input-group"><input type="number" id="activity_mirror" name="mirror_percent" value="{{ old('mirror_percent', $activity['mirror_percent']) }}" min="1" max="100" required><span class="input-suffix">%</span></div>
         </div>
     </div>
     @unless ($metrics)
@@ -115,7 +115,7 @@
         </div>
     </div>
     @include('admin.partials.notification-channel-fields', ['channel' => null, 'type' => null])
-    @include('admin.partials.notification-events', ['chosen' => old('events', ['backup.failed', 'transfer.failed', 'sync.failed', 'update.failed', 'disk.low', 'bucket.quota']), 'prefix' => 'new'])
+    @include('admin.partials.notification-events', ['chosen' => old('events', ['backup.failed', 'transfer.failed', 'sync.failed', 'update.failed', 'backup-check.failed', 'mirror.failed', 'disk.low', 'bucket.quota', 'activity.deletions', 'mirror.frozen']), 'prefix' => 'new'])
     <div class="form-actions"><button type="submit" class="btn btn-primary">Add the channel</button></div>
 </form>
 @endsection

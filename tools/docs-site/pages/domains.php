@@ -23,7 +23,7 @@ TXT, 'bash') ?>
 <h2 id="panel">From the panel</h2>
 <p>Open <em>Settings</em> from the account menu, then <em>Domains</em>, and confirm it is you. The page shows the endpoint of the S3 API and the address of the panel; under each, type the new domain and press <em>Move</em>. What cannot work is refused at once, in words — a name that is not a domain, the same domain for both.</p>
 <p>The page then follows the change: the step it is at, its log, and the result. When it is the panel that moves, the address you are on stops answering at the end: the page takes you to the same page on the new domain, where you sign in again.</p>
-<?= callout('<p>Every account can move a domain, like everything else in the panel: there are no roles. The change is written to the <a href="/docs/audit-log/">audit log</a> with who asked for it, from which domain and to which.</p>', 'note') ?>
+<?= callout('<p>Only admins move a domain; users do not see the page. The change is written to the <a href="/docs/audit-log/">audit log</a> with who asked for it, from which domain and to which.</p>', 'note') ?>
 
 <h2 id="one-change">What one change does</h2>
 <ol class="numbered">

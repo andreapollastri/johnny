@@ -57,6 +57,9 @@ class SettingsController extends Controller
 
     public function storeToken(Request $request): RedirectResponse
     {
+        // The API is for admins.
+        abort_unless($request->user()->isAdmin(), 403, 'API tokens are for admins.');
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
         ]);

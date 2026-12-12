@@ -11,8 +11,8 @@ return [
     'title' => 'The Johnny API',
     'nav' => 'The API',
     'h1' => 'The API',
-    'description' => 'The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 38 endpoints for buckets and their settings, keys and scopes, connections, transfers and syncs.',
-    'lead' => 'Everything the panel does, the API does too: 38 JSON endpoints for buckets and their settings, keys and scopes, connections, transfers and syncs — and one call that creates a bucket with a key of its own. Objects themselves are read and written with the S3 API, using an access key.',
+    'description' => 'The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 52 endpoints for buckets and their settings, mirrors, users, keys and scopes, connections, transfers and syncs — for the tokens of admins.',
+    'lead' => '52 JSON endpoints for the admins of Johnny: buckets and their size limits, mirrors, users and their buckets, keys and scopes, connections, transfers and syncs — and one call that creates a bucket with a key of its own. Objects themselves are read and written with the S3 API, using an access key.',
     'og' => ['title' => 'A bucket and its key, {in one call}', 'kicker' => 'Docs · Use it'],
     'body' => function () use ($ep) { ?>
 
@@ -23,6 +23,7 @@ Authorization: Bearer <your-token>
 Accept: application/json
 TXT, 'http') ?>
 <p>The base URL is the panel’s: <code>https://panel.example.com/api</code>.</p>
+<p><strong>The API is for admins.</strong> A token acts as its account, and only the tokens of admins are accepted: <a href="/docs/users/">users</a> work in the panel, cannot create tokens, and any token of theirs answers <code>403</code>. An admin who is made a user loses their tokens.</p>
 
 <h2 id="openapi">The spec and Swagger UI</h2>
 <p>The full contract, with every field and response, is an OpenAPI 3 spec served by the panel at <code>/api/openapi.yaml</code>. <code>/api/docs</code> renders it with Swagger UI, in the browser, without a token. Generate a client from it, or import it into Postman or Insomnia.</p>
@@ -66,11 +67,35 @@ TXT, 'bash') ?>
     $ep('GET', '/api/buckets', 'List buckets.'),
     $ep('POST', '/api/buckets', 'Create one: <code>{"name":"my-bucket"}</code>. System keys and keys for all buckets are granted on it.'),
     $ep('GET', '/api/buckets/{bucket}', 'Size, object count, quotas, and the keys that can use it, each with its <code>scope</code>.'),
-    $ep('DELETE', '/api/buckets/{bucket}', 'Delete an empty bucket; <code>default</code> is protected.'),
+    $ep('DELETE', '/api/buckets/{bucket}', 'Delete an empty bucket, and its <a href="/docs/mirrors/">mirror</a>; <code>default</code> is protected.'),
     $ep('GET', '/api/buckets/{bucket}/settings', 'Usage, quotas, the CORS rule and the expiry rules, in one call.'),
-    $ep('PUT', '/api/buckets/{bucket}/quotas', '<code>{"max_size": 10737418240, "max_objects": null}</code> — bytes and a count; <code>null</code> removes a limit.'),
+    $ep('PUT', '/api/buckets/{bucket}/quotas', 'Admins. <code>{"max_size_gb": 10.5, "max_objects": null}</code> in steps of 0.25 GB, or <code>max_size</code> in bytes; <code>null</code> removes a limit.'),
     $ep('PUT', '/api/buckets/{bucket}/cors', '<code>{"origins":["https://app.example.com"],"methods":["GET","PUT"]}</code>; empty <code>origins</code> removes the rule.'),
     $ep('PUT', '/api/buckets/{bucket}/lifecycle', '<code>{"expire_days": 30, "expire_prefix": "tmp/", "abort_days": 7}</code>; <code>null</code> turns a rule off.'),
+]) ?>
+
+<p>A <a href="/docs/mirrors/">mirror</a> bucket answers <code>409</code> to deletion, quotas, CORS and expiry rules, and <code>422</code> to a key with more than <code>read</code> on it.</p>
+
+<h2 id="mirrors">Mirrors</h2>
+<?= table(['Method', 'Path', 'What it does'], [
+    $ep('GET', '/api/mirrors', 'Every mirror, with its rules, last run, next run and whether it is frozen.'),
+    $ep('GET', '/api/buckets/{bucket}/mirror', 'The mirror of a bucket; <code>404</code> when it has none.'),
+    $ep('POST', '/api/buckets/{bucket}/mirror', 'Turn it on: <code>{"rules":[{"every":"daily","at":"04:00","keep_days":7},{"every":"weekly","at":"05:00","day":7,"keep_days":60}]}</code>; without <code>rules</code>, every day at 04:00 for 7 days. The first copy starts at once.'),
+    $ep('PUT', '/api/buckets/{bucket}/mirror', 'Replace the rules. <code>every</code> is <code>hourly</code>, <code>6h</code>, <code>12h</code>, <code>daily</code> or <code>weekly</code>; <code>day</code> 1–7 from Monday.'),
+    $ep('POST', '/api/buckets/{bucket}/mirror/run', 'Run it now (<code>202</code>); <code>409</code> when it is running.'),
+    $ep('POST', '/api/buckets/{bucket}/mirror/unlock', 'Unlock a frozen history.'),
+    $ep('DELETE', '/api/buckets/{bucket}/mirror', 'Turn it off: <code>&lt;bucket&gt;-mirror</code>, its copy and its history are deleted in the background (<code>202</code>).'),
+]) ?>
+
+<h2 id="users">Users</h2>
+<?= table(['Method', 'Path', 'What it does'], [
+    $ep('GET', '/api/users', 'Every account: role, buckets (<code>null</code> for admins) and how many keys it made.'),
+    $ep('POST', '/api/users', '<code>{"name":"Ada","email":"ada@example.org","role":"user","buckets":["site-backups"],"send_link":true}</code> — a <code>password</code>, or <code>send_link</code> to email a link to set one.'),
+    $ep('GET', '/api/users/{user}', 'One account.'),
+    $ep('PATCH', '/api/users/{user}', 'Change the fields sent: <code>name</code>, <code>email</code>, <code>role</code>, <code>password</code>, <code>buckets</code>. Not your own role.'),
+    $ep('PUT', '/api/users/{user}/buckets', '<code>{"buckets":["media","site-backups"]}</code> — exactly these. The keys the user made lose access to the buckets taken away. Not the <code>default</code> bucket, not a mirror.'),
+    $ep('POST', '/api/users/{user}/reset-link', 'Email a link to set a new password.'),
+    $ep('DELETE', '/api/users/{user}', 'Delete the account and its tokens; <code>?delete_keys=1</code> its keys too. Not your own.'),
 ]) ?>
 
 <h2 id="keys">Keys and scopes</h2>

@@ -1,6 +1,6 @@
 # Johnny
 
-> Johnny is open-source (MIT), self-hosted, S3-compatible object storage for a single Ubuntu VPS (andreapollastri/johnny). Garage stores the objects; Caddy serves the S3 API over HTTPS with Let’s Encrypt; a Laravel panel and a JSON API (Sanctum tokens, OpenAPI spec) manage buckets, objects, access keys with one scope per bucket, quotas, expiry rules and CORS; transfers import, export and keep buckets in sync with other S3 providers and SFTP servers on a schedule; nightly SFTP backups with retention; nightly updates of Johnny and of the server, with a rollback. A `johnny` CLI runs on the server. Version 2.2.2.
+> Johnny is open-source (MIT), self-hosted, S3-compatible object storage for a single Ubuntu VPS (andreapollastri/johnny). Garage stores the objects; Caddy serves the S3 API over HTTPS with Let’s Encrypt; a Laravel panel and a JSON API (Sanctum tokens, OpenAPI spec) manage buckets, objects, access keys with one scope per bucket, quotas, expiry rules and CORS; transfers import, export and keep buckets in sync with other S3 providers and SFTP servers on a schedule; nightly SFTP backups with retention; nightly updates of Johnny and of the server, with a rollback. A `johnny` CLI runs on the server. Version 2.3.0.
 
 Install: `sudo git clone https://github.com/andreapollastri/johnny /opt/johnny && sudo bash /opt/johnny/scripts/autoinstall.sh` on a fresh Ubuntu 24.04 LTS VPS, with DNS pointing at it. The whole documentation as one text file: https://johnny.web.ap.it/llms-full.txt
 
@@ -16,23 +16,27 @@ Install: `sudo git clone https://github.com/andreapollastri/johnny /opt/johnny &
 - [The web panel](https://johnny.web.ap.it/docs/panel/): A tour of the Johnny panel: the bar, the dashboard, Jump to…, light and dark, who can sign in, and how to install the panel on a server that skipped it.
 - [Buckets and files](https://johnny.web.ap.it/docs/buckets/): Create and delete buckets in the Johnny panel; browse, upload, preview, share, rename and delete files; set quotas, expiry rules and CORS.
 - [Access keys and scopes](https://johnny.web.ap.it/docs/access-keys/): S3 access keys in Johnny: four scopes (read only, read and write, write only, full control), keys for chosen buckets or for all buckets, the secret shown once, and the two keys Johnny keeps for itself.
+- [Mirrored buckets](https://johnny.web.ap.it/docs/mirrors/): A copy of a bucket that no access key can change: the current files plus the history of what was deleted or overwritten, kept for the days you choose, frozen when a run looks like an attack.
 - [Transfers and scheduled syncs](https://johnny.web.ap.it/docs/transfers/): Import buckets into Johnny from AWS S3, R2, Spaces, B2 and any S3 provider or SFTP server, export them, or keep them in sync on a schedule as often as every minute. Run by rclone on the server.
 - [Sign-in, two-factor and API tokens](https://johnny.web.ap.it/docs/account/): Panel accounts in Johnny: create them on the server, change your name, email and password in Settings, sign in with a passkey, single sign-on or a password and a second factor (authenticator app, passkey, code by email), reset a password by email, and create tokens for the API.
+- [Users and roles](https://johnny.web.ap.it/docs/users/): Admins and users in the Johnny panel: assign buckets to a user, who sees what, the keys they make, accounts from the API and from single sign-on.
 - [Single sign-on](https://johnny.web.ap.it/docs/single-sign-on/): Sign in to Johnny with Checkin, Microsoft Entra ID, Google, Okta, Keycloak, Authentik, Pocket ID, Zitadel or any OpenID Connect provider: who gets in, with which role, and the second factor.
 - [Audit log](https://johnny.web.ap.it/docs/audit-log/): Who signed in, who tried, and who changed what in Johnny: filters, details, CSV export, and the rules that keep it within the GDPR.
 
 ## Use it
 
 - [Connect your apps to Johnny](https://johnny.web.ap.it/docs/connect/): Use Johnny from Laravel’s s3 disk, the AWS CLI, rclone, Python (boto3) and Node.js: the endpoint, region johnny and path-style addressing.
-- [The Johnny API](https://johnny.web.ap.it/docs/api/): The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 38 endpoints for buckets and their settings, keys and scopes, connections, transfers and syncs.
+- [The Johnny API](https://johnny.web.ap.it/docs/api/): The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 52 endpoints for buckets and their settings, mirrors, users, keys and scopes, connections, transfers and syncs — for the tokens of admins.
 - [The johnny CLI](https://johnny.web.ap.it/docs/cli/): Reference of the johnny command on the server: version and status, Garage buckets and keys, SFTP backup targets and retention, the updater, and the domains.
 
 ## Run it
 
 - [Backups](https://johnny.web.ap.it/docs/backups/): Nightly backups in Johnny: every bucket copied to one or more SFTP servers at 03:00, in a folder per day, with date-based retention; plus syncs to other providers and Garage-to-Garage replication.
+- [Backup checks](https://johnny.web.ap.it/docs/backup-checks/): Check on a schedule that the backups other servers send to Johnny are there: a folder named after the date, enough files, big enough, recent, and archives that open. Notified when not.
+- [Notifications](https://johnny.web.ap.it/docs/notifications/): What Johnny tells you and where: the bell of the panel, email, webhooks signed with HMAC, Slack, Discord and Telegram; failed backups and checks, full disks, quotas, updates, sign-ins and unusual activity.
 - [Updates](https://johnny.web.ap.it/docs/updates/): How Johnny updates: stable and beta channels, what one update does, the automatic rollback, forced updates, the nightly schedule of Johnny and of the server’s packages, and update.env.
 - [Domains](https://johnny.web.ap.it/docs/domains/): How to change the domain of Johnny’s S3 API or of its panel, from Settings → Domains or with johnny domains set: the certificate first, the switch after, and everything back as it was if the new domain does not answer.
-- [Email for password resets and codes](https://johnny.web.ap.it/docs/email/): Set the mail server of the Johnny panel from Settings → Email, with a test message, or in panel/.env: password-reset links and codes by email, common providers, and the encryption to choose.
+- [Email: SMTP, Resend, SES, Postmark, Mailgun](https://johnny.web.ap.it/docs/email/): How the Johnny panel sends email — SMTP, Resend, Amazon SES, Postmark, Mailgun, Cloudflare or sendmail — set in Settings → Email with a test message, or in panel/.env: password resets, codes by email and notifications.
 - [Security](https://johnny.web.ap.it/docs/security/): Securing a Johnny server: the firewall, the credential files, panel accounts, second factors, single sign-on and the audit log, what the panel may run as root, secrets of connections and backups, and keys that cannot delete.
 
 ## Deep dive

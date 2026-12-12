@@ -2,6 +2,57 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.3.0 — 2026-12-12
+
+Johnny for teams, and for backups you can trust: users who see only their buckets, mirrors that no stolen key can empty, checks that last night's backup is there and opens, and notifications when something is wrong. Seven new database migrations and shell migration `013`, run by the updater.
+
+### Users and roles
+
+- **Admins and users.** An admin does everything. A user works in the buckets assigned to them — the file browser, keys on those buckets, their own dashboard — and sees no transfers, syncs, connections, updates, domains, audit log or server settings. Accounts that existed before 2.3 are admins; `artisan johnny:admin` makes admins.
+- **Settings → Users** (behind *confirm it is you*): add an account with a password or a link to set one, its role and its buckets (1 to N); change, remove. An admin cannot delete their own account or change their own role. Taking a bucket away revokes, there, every key the user made; deleting a user can delete their keys too. All of it in the audit log.
+- **Keys of users**: a user sees and deletes only the keys they made, on their buckets; keys for all buckets stay with the admins.
+- **The API is for admins.** Only the tokens of admins are accepted; users work in the panel, cannot create tokens (in Settings or with `artisan johnny:api-token`), and an admin made a user loses theirs.
+- **New endpoints** (52 in all, in the OpenAPI spec): `/api/users` to list, create, change and delete accounts, `PUT /api/users/{user}/buckets` to assign buckets, `POST /api/users/{user}/reset-link`; `/api/mirrors` and `/api/buckets/{bucket}/mirror` to turn mirrors on and off, change their rules, run, unlock; `max_size_gb` on `/api/buckets/{bucket}/quotas`.
+- **Single sign-on**: accounts created at the first sign-in get the provider's default role (*user* by default, no bucket until an admin assigns one); the role can come from a claim, updated at each sign-in if you want, and the last admin is never demoted.
+
+### Mirrored buckets
+
+- **Buckets → Mirror** (admins), off by default: Johnny copies the bucket into `<bucket>-mirror` with `rclone sync … --backup-dir`. `current/` is the latest copy; whatever a run would delete or overwrite is moved first to `history/<time>-keep<N>d/`, kept for the days of the rule.
+- **Rules**: every hour, 6 hours, 12 hours, day or week, at a time, each with its days of history — every day at 04:00 for 7 days by default; up to six; a run called by several rules keeps its history for the longest. *Run now*; the first copy starts when the mirror is turned on.
+- **No key writes to a mirror** but `johnny-mirror`, a key the panel makes for this and keeps encrypted: every other key, the panel's own and keys for all buckets included, at most reads. Admins attach read-only keys. In the panel a mirror cannot be uploaded to, changed, limited in size, given expiry rules or CORS, deleted, or imported into; users never see it. It is deleted only when its mirror is turned off or its bucket is deleted.
+- **Frozen history**: a run that deletes or overwrites more than 25% of the copy (or finds the bucket emptied) freezes the history — nothing expires — and alerts the admins until one unlocks it.
+
+### Backup checks
+
+- **Settings → Backup checks** (admins): a bucket, a path with the date (`backups/{dd}-{mm}-{yyyy}/`, `db/{date}*.sql.gz`; `<dd>`, `{aaaa}` and `{gg}` work too) for today, yesterday or a week ago, and conditions: at least a size, at least a number of files, the newest at most so many hours old, and the newest archive opens — zip (checksums of every entry), tar and its compressions, gz, bz2, xz, zst, 7z — downloaded to a temporary file and deleted. On a schedule, with *Run now*. A failing check notifies once a day while it fails, and again when it passes.
+
+### Notifications
+
+- **The bell** in the bar, and **channels** in *Settings → Notifications*: email, webhook (JSON, `X-Johnny-Signature` HMAC-SHA256), Slack, Discord and Telegram, each with its events and a test.
+- **Events**: the nightly backup, a transfer, a sync, an update, a backup check or a mirror failed; the disk at 90%; a bucket at 90% of its size limit; an update available or installed; a user added, a key created, an admin signed in, too many failed sign-ins; many files deleted or overwritten; a mirror frozen. Conditions that last are said once.
+- **Unusual activity**, every five minutes: a bucket losing 20% of its files (at least 50) or of its size in the last hour, 1,000 delete calls or 10,000 writes on the S3 API (from Garage's metrics), a mirror run seeing 10% of its copy changed — every threshold adjustable.
+
+### Files
+
+- **Decrypt and download** in the file browser: OpenSSL `enc` (PBKDF2 and the legacy SHA-256 and MD5 kinds, binary or base64, any common cipher), GPG with a passphrase, age with a passphrase (armored too), ZIP (ZipCrypto, AES) and 7z with a password. The password is typed once, handed to the tools on standard input, used by a run after the response and never stored, queued or logged; the clear copy waits an hour for whoever asked, then is deleted.
+
+### Buckets
+
+- **Size limits in GB**, in steps of 0.25 GB, set by admins, in the panel and the API.
+
+### Email
+
+- **Settings → Email** sends through SMTP, **Resend**, **Amazon SES**, **Postmark**, **Mailgun** (US or EU), **Cloudflare** or **sendmail**, or to the log. Their drivers are installed (resend/resend-php 1.20, symfony/postmark-mailer and mailgun-mailer 8.2, symfony/http-client 8.2); keys and tokens are stored encrypted and never shown again.
+
+### Server
+
+- Migration `013`: installs `p7zip-full`, `zstd`, `bzip2`, `xz-utils`, `gnupg` and `age` where missing, writes `GARAGE_METRICS_TOKEN` in `panel/.env` from `garage.toml`, and creates `/var/lib/johnny-backup`, where the nightly backup now writes how it went. New installs get the same.
+- The panel's scheduler also runs the mirrors and the backup checks (every minute, when due), the notifications (every ten minutes), the alerts on unusual activity (every five) and the cleanup of decrypted copies.
+
+### Docs
+
+- New pages: Users and roles, Mirrored buckets, Backup checks, Notifications. Buckets (encrypted files, size limits), Email, API, Security, Single sign-on, Configuration and the README follow.
+
 ## 2.2.2 — 2026-12-12
 
 Your account and the panel's email, both in Settings.

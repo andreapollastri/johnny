@@ -23,6 +23,12 @@ class CreateUserApiToken extends Command
             return self::FAILURE;
         }
 
+        if (! $user->isAdmin()) {
+            $this->error("{$email} is a user, not an admin: the API is for admins.");
+
+            return self::FAILURE;
+        }
+
         $token = $user->createToken($name)->plainTextToken;
 
         $this->line($token);

@@ -16,7 +16,7 @@ class EnsureAdmin
         $user = $request->user();
 
         if ($user === null || ! $user->isAdmin()) {
-            abort(403, 'This is for admins only.');
+            abort(403, $request->is('api/*') ? 'The API is for the tokens of admins.' : 'This is for admins only.');
         }
 
         return $next($request);

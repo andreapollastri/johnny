@@ -34,13 +34,29 @@ return [
   <li><strong>Download</strong> the file.</li>
   <li><strong>Share link</strong> — a presigned URL that works for 1 hour, 1 day, 3 days or 7 days: anyone with it can download this one file, without a key, until it expires. The panel signs it with its own key and stores nothing, so a link cannot be revoked before it expires.</li>
   <li><strong>Rename or move</strong> — to another name or folder in the same bucket.</li>
-  <li><strong>Delete</strong> — there is no versioning in Garage: a deleted file is gone, except in last night’s <a href="/docs/backups/">backup</a>.</li>
+  <li><strong>Delete</strong> — there is no versioning in Garage: a deleted file is gone, except in last night’s <a href="/docs/backups/">backup</a> or the bucket’s <a href="/docs/mirrors/">mirror</a>.</li>
+  <li><strong>Decrypt and download</strong> — for encrypted files (<code>.enc</code>, <code>.gpg</code>, <code>.age</code>, <code>.zip</code>, <code>.7z</code>…), see below.</li>
+</ul>
+
+<h3 id="decrypt">Encrypted files</h3>
+<p>Backups are often encrypted before they leave the server. <em>Decrypt and download</em> opens one in the panel: type the password once, Johnny downloads the file to the server, opens it, and gives you the result to download.</p>
+<?= table(['Encrypted with', 'Files', 'Notes'], [
+    ['OpenSSL', '<code>.enc</code> (starts with <code>Salted__</code>), in binary or base64', '<code>openssl enc -aes-256-cbc -pbkdf2</code> and the older kinds without <code>-pbkdf2</code> (SHA-256, or MD5 before OpenSSL 1.1): <em>Try them all</em> finds which. Another cipher, or <code>-iter</code>, can be picked.'],
+    ['GPG', '<code>.gpg</code>, <code>.pgp</code>, <code>.asc</code>', 'With a passphrase (<code>gpg --symmetric</code>). A file encrypted for a key needs that private key: not here.'],
+    ['age', '<code>.age</code>, armored or not', 'With a passphrase (<code>age -p</code>).'],
+    ['ZIP', '<code>.zip</code>', 'ZipCrypto or AES. One file comes out as itself; several come out in a new ZIP without a password.'],
+    ['7z', '<code>.7z</code>', 'With or without encrypted names (<code>-mhe</code>).'],
+]) ?>
+<ul>
+  <li><strong>The password is never stored.</strong> It is used in memory by a run that starts after the page answers, handed to <code>openssl</code>, <code>gpg</code> and <code>7z</code> on their standard input — never on a command line, where other processes could read it — and forgotten when the run ends. It is not queued, logged or written to the audit log (which records that a file was decrypted, by whom).</li>
+  <li><strong>The decrypted copy waits an hour</strong> on the server, for the person who asked only, then it is deleted; <em>Delete the copy now</em> does it at once. A wrong password keeps nothing.</li>
+  <li>Users can decrypt the files of their buckets, admins any file, mirrors included. Files up to 20 GB, when the disk has room for twice the file.</li>
 </ul>
 
 <h2 id="settings">Settings: quotas, expiry, CORS</h2>
 <?= shot('bucket-settings', 'The Settings tab of media-library: usage 510.98 MB of a 614.40 MB quota and 35 of 1,000 objects; expiry after 90 days in tmp/ and cleanup of unfinished uploads after 7 days; CORS for two origins with GET, HEAD and PUT; Delete this bucket') ?>
 <h3 id="quotas">Quotas</h3>
-<p>A ceiling for the bucket: a largest size (in MB, GB or TB) and a largest number of objects. Garage refuses the uploads that would go over it. Leave a field empty for no limit. The bars show how much of each is used.</p>
+<p>A ceiling for the bucket, set by admins: a largest size in GB, in steps of 0.25 GB (0.25 is 256 MB, 0.5 is 512 MB), and a largest number of objects. Garage refuses the uploads that would go over it. Leave a field empty for no limit. The bars show how much of each is used, and a <a href="/docs/notifications/">notification</a> goes out at 90%.</p>
 <h3 id="expiry">Expiry rules</h3>
 <p>Let Garage delete old objects on its own — logs, exports, temporary files:</p>
 <ul>
@@ -52,11 +68,12 @@ return [
 <p>Needed only when a web page talks to the bucket straight from the browser — for example an upload with a presigned URL. Server-side clients ignore it. List the websites allowed, one origin per line without a path (<code>*</code> allows any), and tick the methods: <code>GET</code>, <code>HEAD</code>, <code>PUT</code>, <code>POST</code>, <code>DELETE</code>. An empty list removes the rule.</p>
 
 <h3 id="delete">Delete a bucket</h3>
-<p>A bucket can be deleted once it is empty. Its keys keep existing; they only lose this bucket.</p>
+<p>Admins can delete a bucket once it is empty. Its keys keep existing; they only lose this bucket. Its <a href="/docs/mirrors/">mirror</a>, if it has one, is deleted with it.</p>
 
 <h2 id="tabs">The other tabs</h2>
 <?= cards([
     ['/docs/access-keys/#from-a-bucket', 'Access keys', 'A new key that works on this bucket alone, or a scope here for a key you already have.', 'key'],
+    ['/docs/mirrors/', 'Mirror', 'For admins: a copy of the bucket with the history of what was deleted or overwritten, that no key can change.', 'shield'],
     ['/docs/connect/', 'Connect', 'The endpoint, the region and ready-to-paste configuration for Laravel, the AWS CLI, rclone, Python and Node.js.', 'code'],
 ]) ?>
 

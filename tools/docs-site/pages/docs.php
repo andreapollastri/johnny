@@ -15,7 +15,7 @@ return [
     ['/docs/buckets/', 'Buckets and files', 'The file browser, uploads, previews and share links; quotas, expiry rules and CORS.', 'folder'],
     ['/docs/access-keys/', 'Access keys', 'Four scopes, keys for chosen buckets or for all of them, and the two keys Johnny keeps for itself.', 'key'],
     ['/docs/transfers/', 'Transfers and syncs', 'Import, export and keep buckets in sync with other S3 providers and SFTP servers.', 'swap'],
-    ['/docs/api/', 'The API', '38 JSON endpoints with an OpenAPI spec, and one call to provision a bucket with its key.', 'code'],
+    ['/docs/api/', 'The API', '52 JSON endpoints for admins with an OpenAPI spec, and one call to provision a bucket with its key.', 'code'],
 ]) ?>
 
 <h2>Johnny in one minute</h2>

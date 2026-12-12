@@ -63,7 +63,12 @@ Point any S3 client at it — the AWS CLI and SDKs, Laravel's `s3` disk, rclone,
 | **One-command install** | Single script sets up Garage, Caddy (Let's Encrypt TLS), rclone, cron |
 | **Automated SFTP backups** | Nightly sync of every bucket to one or more remote servers, with configurable retention |
 | **Web panel** | Dashboard, file browser with previews and share links, bucket quotas / expiry / CORS, scoped access keys, transfers (optional) |
-| **Panel API** | 38 JSON endpoints with an OpenAPI spec: buckets and their settings, keys and scopes, connections, transfers, syncs, one-call tenant provisioning |
+| **Users and roles** | Admins, and users who see only the buckets assigned to them — in the panel and the API |
+| **Mirrored buckets** | A copy of a bucket no key can change, with the history of what was deleted or overwritten; frozen when a run looks like an attack |
+| **Backup checks** | Is last night's backup there, big enough, recent, and does it open? On a schedule, with dated paths |
+| **Notifications** | Bell, email, signed webhooks, Slack, Discord, Telegram: failures, full disks, quotas, updates, sign-ins, mass deletions |
+| **Decrypt and download** | Open OpenSSL, GPG, age, ZIP and 7z files with a password typed once and never stored |
+| **Panel API** | 52 JSON endpoints with an OpenAPI spec, for admins: buckets and their settings, mirrors, users and their buckets, keys and scopes, connections, transfers, syncs, one-call tenant provisioning |
 | **Two-factor auth** | TOTP 2FA + password reset via SMTP on the web panel |
 | **Self-updating** | Nightly cron installs the latest release, runs migrations, and refreshes the panel |
 | **Import, export, sync** | Move buckets from and to other S3 providers and SFTP servers, once or on a schedule (every minute and up) |
@@ -174,16 +179,21 @@ What the panel does, page by page:
 - **Dashboard** — stored data, disk space, largest buckets, latest transfers.
 - **Buckets → Objects** — folders, drag and drop of files and folders, resumable uploads in chunks (no `php.ini` limits to raise), previews (images, video, audio, PDF, text), rename/move, bulk delete, temporary share links (presigned URLs, up to 7 days), filter by name prefix.
 - **Buckets → Access keys** — create a key for one bucket, or grant an existing key a scope there.
-- **Buckets → Settings** — quotas (size, object count), expiry rules (delete after N days, abort incomplete multipart uploads), CORS.
+- **Buckets → Settings** — quotas (size in steps of 0.25 GB, object count; admins), expiry rules (delete after N days, abort incomplete multipart uploads), CORS.
+- **Buckets → Mirror** (admins) — copy the bucket into `<bucket>-mirror`, `current/` plus `history/<time>/` of what was deleted or overwritten, on rules (every day at 04:00, 7 days by default); only Johnny's own key writes there, every other key at most reads; a run that deletes or overwrites more than 25% of the files freezes the history until an admin unlocks it.
+- **Decrypt and download** — in the file browser, for `.enc` (OpenSSL), `.gpg`, `.age`, `.zip` and `.7z`: the password is typed once, used in memory by a run after the response, never stored; the clear copy waits an hour for whoever asked.
 - **Buckets → Connect** — ready-to-paste configuration for Laravel, AWS CLI, rclone, Python and Node.js.
 - **Access keys** — keys for chosen buckets or for all buckets, each with one scope — see [Access keys and scopes](#access-keys-and-scopes).
 - **Transfers** — import and export buckets from and to other S3 providers and SFTP servers, once or on a schedule — see [Transfers and scheduled syncs](#transfers-and-scheduled-syncs).
 - **Jump to…** (`Ctrl`/`⌘` + `K`, or `/`) — go to any page or bucket by typing its name.
 - **Settings → Account** — your name, the email you sign in with, and your password.
-- **Settings → Email** — the mail server for password resets and codes by email, with a test message.
+- **Settings → Users** (admins) — admins and users, the buckets of each user, a password or a link to set one; an admin cannot delete themselves or change their own role.
+- **Settings → Email** — SMTP, Resend, Amazon SES, Postmark, Mailgun, Cloudflare or sendmail (drivers installed), with a test message.
+- **Settings → Notifications** (admins) — the bell, and channels by email, webhook (HMAC-signed), Slack, Discord or Telegram, each with its events; thresholds of the alerts on unusual activity.
+- **Settings → Backup checks** (admins) — paths with dates (`backups/{dd}-{mm}-{yyyy}/`), minimum size and files, maximum age, archives that open; notified when a check fails.
 - **Settings → Domains** — move the S3 API or the panel to another domain: the certificate first, then the switch — see [Changing the domains](#changing-the-domains).
 
-The **Updates** page (arrow icon in the bar) shows the installed version and lets you check, start and configure updates of Johnny and of the server's packages — see [Updating](#updating). The panel has no roles: every signed-in user is an administrator and can use it.
+The **Updates** page (arrow icon in the bar) shows the installed version and lets you check, start and configure updates of Johnny and of the server's packages — see [Updating](#updating). Two roles: **admins** do everything; **users** work in the buckets assigned to them — their files, their keys, their dashboard — with no transfers, updates or server settings, and their API tokens reach only their buckets. Accounts made before 2.3 are admins.
 
 ### Install the Panel
 
@@ -210,6 +220,9 @@ Besides the Laravel defaults, `panel/.env` supports:
 | `JOHNNY_CLI_BINARY` | `/usr/local/bin/johnny` | CLI used for buckets, keys and permissions |
 | `JOHNNY_CLI_SUDO_USER` | `johnny` | Run the CLI as this user via `sudo -n`; empty to call it directly |
 | `GARAGE_INTERNAL_ENDPOINT` | *(empty)* | Endpoint rclone uses for the Johnny side of a transfer, e.g. `http://127.0.0.1:3900` to skip the reverse proxy; empty uses `GARAGE_ENDPOINT` |
+| `GARAGE_METRICS_TOKEN` | *(set by migration 013)* | `metrics_token` of `/etc/johnny/garage.toml`: the panel counts delete and write calls for its alerts on unusual activity |
+| `GARAGE_METRICS_URL` | `http://127.0.0.1:3903/metrics` | Garage's Prometheus metrics |
+| `APP_TIMEZONE` | `UTC` | The time zone of the schedules of mirrors and backup checks |
 | `JOHNNY_RCLONE_BINARY` | `rclone` | rclone binary that runs transfers and syncs |
 | `JOHNNY_PHP_BINARY` | *(detected)* | PHP CLI that runs a transfer in the background; set it when the web server's PHP is not the one on the `PATH` |
 | `JOHNNY_TRANSFER_CONCURRENCY` | `2` | Transfers running at the same time; the others wait their turn |
@@ -352,7 +365,7 @@ curl -sS -X POST "https://panel.example.com/api/buckets/provision" \
 
 ### Panel API reference
 
-Same **Sanctum** authentication as provisioning (`Authorization: Bearer …`, `Accept: application/json`). The full contract, with every field and response, is the OpenAPI spec served at `/api/openapi.yaml` and rendered by Swagger UI at `/api/docs`.
+Same **Sanctum** authentication as provisioning (`Authorization: Bearer …`, `Accept: application/json`). **The API is for admins**: only an admin's token is accepted; users work in the panel and cannot create tokens. The full contract, with every field and response, is the OpenAPI spec served at `/api/openapi.yaml` and rendered by Swagger UI at `/api/docs`.
 
 Reads answer `{"data": …}`, errors `{"message": "…", "detail": "…"}`. `422` is a validation error, `409` a resource that is busy or in use, `404` an unknown bucket, key or id. Sizes are bytes, intervals minutes, dates ISO 8601.
 
@@ -365,9 +378,31 @@ Reads answer `{"data": …}`, errors `{"message": "…", "detail": "…"}`. `422
 | `GET` | `/api/buckets/{bucket}` | Size, object count, quotas and the keys that can use the bucket, each with its `scope`. |
 | `DELETE` | `/api/buckets/{bucket}` | Delete an empty bucket (the `default` bucket is protected). |
 | `GET` | `/api/buckets/{bucket}/settings` | Usage, quotas, CORS rule and expiry rules in one call. |
-| `PUT` | `/api/buckets/{bucket}/quotas` | `{"max_size": 10737418240, "max_objects": null}` — bytes and a count; `null` removes a limit. |
+| `PUT` | `/api/buckets/{bucket}/quotas` | `{"max_size_gb": 10.5, "max_objects": null}` in steps of 0.25 GB, or `max_size` in bytes; `null` removes a limit. |
 | `PUT` | `/api/buckets/{bucket}/cors` | `{"origins":["https://app.example.com"],"methods":["GET","PUT"]}`; an empty `origins` removes the rule. |
 | `PUT` | `/api/buckets/{bucket}/lifecycle` | `{"expire_days": 30, "expire_prefix": "tmp/", "abort_days": 7}`; `null` turns a rule off. |
+
+**Mirrors**
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/mirrors` | Every mirror: rules, last and next run, frozen or not. |
+| `GET` | `/api/buckets/{bucket}/mirror` | The mirror of a bucket (`404` when none). |
+| `POST` | `/api/buckets/{bucket}/mirror` | Turn it on: `{"rules":[{"every":"daily","at":"04:00","keep_days":7}]}` (the default without `rules`); the first copy starts at once. |
+| `PUT` | `/api/buckets/{bucket}/mirror` | Replace the rules (`every`: `hourly`, `6h`, `12h`, `daily`, `weekly`; `day` 1–7). |
+| `POST` | `/api/buckets/{bucket}/mirror/run` | Run it now. |
+| `POST` | `/api/buckets/{bucket}/mirror/unlock` | Unlock a frozen history. |
+| `DELETE` | `/api/buckets/{bucket}/mirror` | Turn it off: the mirror bucket and its history are deleted. |
+
+**Users**
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/users` | Accounts, with role, buckets and keys made. |
+| `POST` | `/api/users` | `{"name":"Ada","email":"ada@example.org","role":"user","buckets":["site-backups"],"send_link":true}` — a `password`, or `send_link`. |
+| `GET` `PATCH` `DELETE` | `/api/users/{user}` | Show, change the fields sent, delete (`?delete_keys=1`). Not your own role or account. |
+| `PUT` | `/api/users/{user}/buckets` | `{"buckets":["media"]}` — exactly these; keys the user made lose the buckets taken away. |
+| `POST` | `/api/users/{user}/reset-link` | Email a link to set a new password. |
 
 **Keys and scopes**
 
@@ -424,7 +459,7 @@ Objects themselves are read and written with the S3 API of the storage endpoint,
 - **Single sign-on** (**Settings → Single sign-on**) with any OpenID Connect provider — presets for **Checkin**, Microsoft Entra ID, Google, Okta, Keycloak, Authentik, Pocket ID and Zitadel —, Authorization Code with PKCE and verified ID tokens; accounts created at the first sign-in or not, allowed email domains, the provider's second factor or Johnny's own too, sign-out at the provider, *single sign-on only* (administrators keep the password as the way back in), and a provider in `.env` (`SSO_OIDC_*`).
 - **Audit log** (**Settings → Audit log**): sign-ins, failed attempts, lockouts, second factors, single sign-on, and every change made through the panel to buckets, keys, objects, connections, transfers, API tokens and updates, with who, from where and when; filters and CSV export. Kept the way the GDPR asks: `AUDIT_RETENTION_DAYS` (365) then deleted every night, `AUDIT_MASK_IP` for shortened addresses, no secrets, and a pseudonym for deleted accounts.
 
-Johnny has no roles: whoever signs in administers it, so who gets in is decided by the provider (with Checkin, by assigning people to the application), *Create accounts at first sign-in* and the allowed email domains.
+Who gets in is decided by the provider (with Checkin, by assigning people to the application), *Create accounts at first sign-in* and the allowed email domains. New accounts get the provider's default role (*user*, with no bucket until an admin assigns one), or the role from a claim of the provider.
 
 | Single sign-on | Audit log | Second factor |
 |---|---|---|
@@ -464,11 +499,11 @@ The website, [johnny.web.ap.it](https://johnny.web.ap.it), is built from `tools/
 
 ---
 
-## Email (password resets and codes by email)
+## Email (password resets, codes and notifications)
 
-The panel sends two kinds of email: password-reset links and codes by email. Out of the box it uses `MAIL_MAILER=log`: messages are **not sent**, only written to `panel/storage/logs/laravel.log`.
+The panel sends password-reset links, codes by email and notifications. Out of the box it uses `MAIL_MAILER=log`: messages are **not sent**, only written to `panel/storage/logs/laravel.log`.
 
-**From the panel:** **Settings → Email** (behind *confirm it is you*) — sending through SMTP or to the log, host, port, encryption, user name, password, sender address and name — then **Send test**, which shows the mail server's own error when it fails. What is saved there wins over the `MAIL_*` lines of `panel/.env` (the password is stored encrypted with `APP_KEY`); **Use panel/.env** goes back to them.
+**From the panel:** **Settings → Email** (behind *confirm it is you*) — sending through SMTP (host, port, encryption, user name, password), Resend, Amazon SES, Postmark, Mailgun, Cloudflare, sendmail, or to the log, with the sender address and name — then **Send test**, which shows the mail server's own error when it fails. What is saved there wins over the `MAIL_*` lines of `panel/.env` (the password is stored encrypted with `APP_KEY`); **Use panel/.env** goes back to them.
 
 **Or in `panel/.env`:**
 
@@ -701,7 +736,9 @@ sudo bash scripts/replicate-run.sh config/replication/media-to-eu.env
 - Prefer **SSH keys** on backup servers for production use; Johnny documents password auth for simplicity
 - Firewall: expose **443** (and **80** for ACME) only; restrict **22** to trusted IPs where possible
 - `rclone sync` can delete extra files on the destination under each dated prefix — see the [rclone sync docs](https://rclone.org/commands/rclone_sync/)
-- Every panel user is an administrator and can start updates from the **Updates** page and move a domain from **Settings → Domains**; the PHP-FPM user may run as root only the exact `johnny update …` and `johnny domains …` lines in `/etc/sudoers.d/johnny-panel`
+- **Mirrored buckets** are written only by the panel's `johnny-mirror` key (kept encrypted in the panel database): a stolen key, even one for all buckets, can at most read a mirror
+- Passwords typed to **decrypt** a file are handed to `openssl`, `gpg` and `7z` on standard input, never on a command line, and are not stored, queued or logged
+- Panel **admins** can start updates from the **Updates** page and move a domain from **Settings → Domains** (users cannot); the PHP-FPM user may run as root only the exact `johnny update …` and `johnny domains …` lines in `/etc/sudoers.d/johnny-panel`
 
 ---
 
@@ -722,7 +759,8 @@ sudo bash scripts/replicate-run.sh config/replication/media-to-eu.env
 | `/var/lib/johnny-domains/state.json` | Where the S3 API and the panel answer, and the last change of domain (read by the panel) |
 | `/var/log/johnny-domains.log` | Log of the changes of domain |
 | `/etc/cron.d/johnny-nightly` | Cron schedule (server update 02:00, Johnny update 02:30, backup 03:00) |
-| `/etc/cron.d/johnny-panel` | The panel's scheduler, every minute: scheduled syncs and keys for all buckets |
+| `/etc/cron.d/johnny-panel` | The panel's scheduler, every minute: scheduled syncs, keys for all buckets, mirrors, backup checks, notifications and the alerts on unusual activity |
+| `/var/lib/johnny-backup/state.json` | How the last nightly backup went (read by the panel for its notifications) |
 | `/etc/sudoers.d/johnny-panel` | What the panel may run: the Garage CLI as `johnny`, the update and domain commands as root |
 | `/etc/caddy/johnny.caddy` · `johnny-panel.caddy` | The Caddy sites of the S3 API and of the panel; their address is the domain (see [Changing the domains](#changing-the-domains)) |
 | `panel/.env` | Laravel panel environment (see [Panel Environment](#panel-environment)) |

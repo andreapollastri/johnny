@@ -2,24 +2,17 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Access\KeyAccess;
+use App\Access\Accounts;
 use App\Access\Role;
 use App\Actions\Fortify\PasswordValidationRules;
-use App\Audit\Audit;
 use App\Http\Controllers\Controller;
-use App\Models\BucketMirror;
 use App\Models\User;
-use App\Notify\Alert;
-use App\Notify\Notifier;
-use App\Services\JohnnyCliService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Throwable;
 
 /**
  * Settings → Users: who can sign in, as an admin or as a user of some buckets.
@@ -28,10 +21,7 @@ class UserController extends Controller
 {
     use PasswordValidationRules;
 
-    public function __construct(
-        private JohnnyCliService $johnny,
-        private KeyAccess $keyAccess,
-    ) {}
+    public function __construct(private Accounts $accounts) {}
 
     public function index(Request $request): View
     {
@@ -72,24 +62,7 @@ class UserController extends Controller
             'buckets.*' => ['string', 'max:255'],
         ]);
 
-        $user = new User([
-            'name' => $input['name'],
-            'email' => Str::lower(trim($input['email'])),
-            'role' => $input['role'],
-        ]);
-        // With a link by email, nobody knows this password until the person sets their own.
-        $user->password = filled($input['password'] ?? null) ? $input['password'] : Str::password(40);
-        $user->email_verified_at = now();
-        $user->save();
-
-        $buckets = array_values(array_intersect($this->assignableBuckets(), $input['buckets'] ?? []));
-        $user->setBuckets($buckets);
-
-        // The account itself is in the audit log as users.created (with its role); the buckets are not.
-        if ($buckets !== []) {
-            Audit::action('users.buckets-changed', $user, ['added' => $buckets]);
-        }
-        Notifier::send(new Alert('user.created', "{$user->email} was added as ".($user->isAdmin() ? 'an admin' : 'a user'), 'By '.$request->user()->email.'.', route('users.edit', $user), ['email' => $user->email, 'role' => $user->role]));
+        $user = $this->accounts->create($input, $request->user());
 
         $status = "{$user->email} can sign in now.";
         if ($request->boolean('send_link')) {
@@ -126,47 +99,17 @@ class UserController extends Controller
             'buckets.*' => ['string', 'max:255'],
         ]);
 
-        // Your own role stays: an admin never locks the panel out of its last admin.
-        if ($isSelf && $input['role'] !== $user->role) {
-            return back()->withErrors(['role' => 'You cannot change your own role: ask another admin.'])->withInput();
-        }
-
-        $user->fill([
-            'name' => $input['name'],
-            'email' => Str::lower(trim($input['email'])),
-            'role' => $input['role'],
-        ]);
-        if (filled($input['password'] ?? null)) {
-            $user->password = $input['password'];
-        }
-        $passwordChanged = $user->isDirty('password');
-        $user->save();
-
-        if ($passwordChanged) {
-            Audit::action('users.password-set', $user);
-        }
-
-        // Buckets taken away: the keys this person made lose their access there.
-        $before = DB::table('bucket_user')->where('user_id', $user->getKey())->pluck('bucket')->all();
-        $after = array_values(array_intersect($this->assignableBuckets(), $input['buckets'] ?? []));
-        $removed = array_values(array_diff($before, $after));
-        $user->setBuckets($after);
-
-        $failed = [];
-        foreach ($removed as $bucket) {
-            $failed = [...$failed, ...$this->keyAccess->revokeOnBucket($user, $bucket)];
-        }
-
-        $added = array_values(array_diff($after, $before));
-        if ($added !== [] || $removed !== []) {
-            Audit::action('users.buckets-changed', $user, array_filter(['added' => $added, 'removed' => $removed]));
+        try {
+            $failed = $this->accounts->update($user, $input + ['buckets' => $input['buckets'] ?? []], $request->user());
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->withInput();
         }
 
         $redirect = redirect()->route('users.edit', $user)->with('status', 'Saved.');
 
         return $failed === []
             ? $redirect
-            : $redirect->withErrors(['buckets' => 'The access of these keys could not be revoked on the buckets taken away: '.implode(', ', array_unique($failed)).'. Revoke it from the bucket page.']);
+            : $redirect->withErrors(['buckets' => 'The access of these keys could not be revoked on the buckets taken away: '.implode(', ', $failed).'. Revoke it from the bucket page.']);
     }
 
     public function sendResetLink(User $user): RedirectResponse
@@ -178,50 +121,28 @@ class UserController extends Controller
 
     public function destroy(Request $request, User $user): RedirectResponse
     {
-        if ($user->is($request->user())) {
-            return back()->withErrors(['user' => 'You cannot delete your own account.']);
-        }
-
         $deleteKeys = $request->boolean('delete_keys');
-        $failed = [];
-
-        $owned = $user->ownedKeyIds();
-
-        if ($deleteKeys) {
-            foreach ($owned as $keyId) {
-                if ($this->johnny->isSystemKey($keyId) || ! $this->johnny->deleteKey($keyId)->successful()) {
-                    $failed[] = $keyId;
-                } else {
-                    $this->keyAccess->forget($keyId);
-                }
-            }
-        }
-
         $email = $user->email;
-        if ($deleteKeys) {
-            Audit::action('users.keys-deleted', $user, ['deleted' => count($owned) - count($failed), 'failed' => count($failed)]);
+
+        try {
+            $failed = $this->accounts->delete($user, $request->user(), $deleteKeys);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
         }
-        $user->tokens()->delete();
-        $user->delete();
 
         $redirect = redirect()->route('users.index')->with('status', "{$email} can no longer sign in.".($deleteKeys ? ' Their access keys were deleted.' : ''));
 
         return $failed === [] ? $redirect : $redirect->withErrors(['user' => 'These keys could not be deleted: '.implode(', ', $failed).'.']);
     }
 
-    /** @return list<string> every bucket but Johnny's own */
+    /** @return list<string> */
     private function assignableBuckets(): array
     {
-        // Mirrors are for admins only.
-        return array_values(array_diff($this->johnny->listAllBucketNamesFromGarage(), JohnnyCliService::PROTECTED_BUCKETS, array_keys(BucketMirror::mirrorBuckets())));
+        return $this->accounts->assignableBuckets();
     }
 
     private function sendLink(User $user): bool
     {
-        try {
-            return Password::sendResetLink(['email' => $user->email]) === Password::RESET_LINK_SENT;
-        } catch (Throwable) {
-            return false;
-        }
+        return $this->accounts->sendLink($user);
     }
 }

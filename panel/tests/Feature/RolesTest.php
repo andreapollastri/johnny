@@ -131,23 +131,31 @@ class RolesTest extends TestCase
         $this->assertTrue($this->user->ownsKey('GK9e3b8d1f2a4c6e8b0d2f4a6c'));
     }
 
-    public function test_the_api_follows_the_same_rules(): void
+    public function test_the_api_is_for_admins_only(): void
     {
         Sanctum::actingAs($this->user);
 
-        $this->getJson('/api/buckets')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'media');
-        $this->getJson('/api/buckets/tenant-acme')->assertNotFound();
-        $this->postJson('/api/buckets', ['name' => 'x1'])->assertForbidden();
-        $this->getJson('/api/transfers')->assertForbidden();
-        $this->getJson('/api/connections')->assertForbidden();
-        $this->putJson('/api/buckets/media/quotas', ['max_size' => 1, 'max_objects' => null])->assertForbidden();
-
-        $keys = $this->getJson('/api/keys')->assertOk()->json('data');
-        $this->assertSame(['web-app'], array_column($keys, 'name'));
-        $this->getJson('/api/keys/GK0ebf959e88d80ace27a01597')->assertNotFound();
-        $this->deleteJson('/api/keys/GK0ebf959e88d80ace27a01597')->assertNotFound();
-        $this->postJson('/api/keys', ['name' => 'k', 'access' => 'all'])->assertForbidden();
-        $this->postJson('/api/buckets/media/keys', ['key_id' => 'GK0ebf959e88d80ace27a01597', 'scope' => 'read'])->assertNotFound();
+        foreach (['/api/buckets', '/api/buckets/media', '/api/keys', '/api/transfers', '/api/users', '/api/scopes'] as $url) {
+            $this->getJson($url)->assertForbidden()->assertJsonPath('message', 'The API is for the tokens of admins.');
+        }
+        $this->postJson('/api/buckets/media/keys', ['key_id' => self::WEB_APP_KEY_ID, 'scope' => 'read'])->assertForbidden();
         $this->assertJohnnyDidntRun(['bucket', 'allow']);
+
+        // No token for a user, from the panel or the server.
+        $this->actingAs($this->user)->post('/settings/tokens', ['name' => 'ci'])->assertForbidden();
+        $this->get('/settings')->assertOk()->assertDontSee('Panel API tokens');
+        $this->artisan('johnny:api-token', ['email' => 'u@example.org'])->assertFailed();
+    }
+
+    public function test_an_admin_made_a_user_loses_their_tokens(): void
+    {
+        $admin = User::factory()->create();
+        $other = User::factory()->create();
+        $other->createToken('ci');
+        $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()]);
+
+        $this->put('/settings/users/'.$other->id, ['name' => $other->name, 'email' => $other->email, 'role' => 'user'])->assertSessionHasNoErrors();
+
+        $this->assertSame(0, $other->tokens()->count());
     }
 }
