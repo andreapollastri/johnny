@@ -10,6 +10,8 @@ return [
     'og' => ['title' => 'A bucket on its own domain, cached', 'kicker' => 'Docs · The panel'],
     'body' => function () { ?>
 
+<?= clips(['share'], ['caption' => 'website-assets made public: its addresses, the cache and its rules, a purge — and the bucket’s usage.']) ?>
+
 <h2 id="how">How it works</h2>
 <?= code(<<<'TXT'
 browser ──HTTPS──▶ Caddy ──▶ nginx cache (127.0.0.1:3920) ──▶ Garage website endpoint (127.0.0.1:3902)

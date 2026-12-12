@@ -39,7 +39,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="header-in">
-    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.4.0</span></a>
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.4.1</span></a>
     <nav class="main-nav" aria-label="Main">
       <a href="/docs/" aria-current="page">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/">What’s new</a>    </nav>
     <div class="header-actions">
@@ -76,7 +76,7 @@
   <li><strong>Actions</strong> — every change made through the panel to buckets, their settings, keys and their grants, objects, connections, transfers and syncs, API tokens, single sign-on providers and updates, with the values before and after; accounts created and roles changed by single sign-on; exports of the audit log itself.</li>
 </ul>
 <p>Each entry says who did it (or the address that was typed, for a failed attempt), on what, from which address and with which browser. Filter by kind, event, person, address and dates; open an entry for its details; <strong>Export CSV</strong> downloads what the filters show.</p>
-<figure class="shot"><div class="frame"><div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>panel.example.com</span></div><a href="/img/shots/audit.webp?v=de94a12cea" data-zoom aria-label="Open the full screenshot: The audit log: sign-ins, a lockout, single sign-on and the changes of the administrators"><img src="/img/shots/audit.webp?v=de94a12cea" srcset="/img/shots/audit-1080.webp?v=5a5b610b73 1080w, /img/shots/audit.webp?v=de94a12cea 2560w" sizes="(max-width: 980px) 100vw, 780px" width="2560" height="1600" alt="The audit log: sign-ins, a lockout, single sign-on and the changes of the administrators" loading="lazy" decoding="async"></a></div></figure>
+<figure class="shot"><div class="frame"><div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>panel.example.com</span></div><a href="/img/shots/audit.webp?v=966f515623" data-zoom aria-label="Open the full screenshot: The audit log: sign-ins, a lockout, single sign-on and the changes of the administrators"><img src="/img/shots/audit.webp?v=966f515623" srcset="/img/shots/audit-1080.webp?v=77f7de2d8e 1080w, /img/shots/audit.webp?v=966f515623 2560w" sizes="(max-width: 980px) 100vw, 780px" width="2560" height="1600" alt="The audit log: sign-ins, a lockout, single sign-on and the changes of the administrators" loading="lazy" decoding="async"></a></div></figure>
 <h2 id="gdpr">Kept the way the GDPR asks<a class="anchor" href="#gdpr" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap"><table><thead><tr><th></th><th>How</th></tr></thead><tbody><tr><td>Retention</td><td>Entries older than <code>AUDIT_RETENTION_DAYS</code> (365) are deleted every night by the scheduler (<code>model:prune</code>).</td></tr><tr><td>Addresses</td><td><code>AUDIT_MASK_IP=true</code> keeps only the network: IPv4 /24, IPv6 /48. <code>AUDIT_STORE_USER_AGENT=false</code> keeps no browser.</td></tr><tr><td>Secrets</td><td>Passwords, tokens, client secrets, recovery codes and codes by email never reach an entry.</td></tr><tr><td>Erasure</td><td>Deleting an account replaces its name and email with a pseudonym (<code>Deleted account #…</code>) and drops address and browser, in every entry about it and in the failed attempts typed with its address: what happened stays, who it was does not.</td></tr></tbody></table></div><p>Turn the log off with <code>AUDIT_ENABLED=false</code> — not recommended: it is how you answer “who did this?” and how you notice someone guessing passwords.</p>
     </article>
@@ -111,6 +111,6 @@
     <div class="search-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>↵</kbd> to open</span><span><kbd>esc</kbd> to close</span></div>
   </div>
 </div>
-<script src="/assets/site.js?v=23681aaa77" defer></script>
+<script src="/assets/site.js?v=2dbab463fb" defer></script>
 </body>
 </html>

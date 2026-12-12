@@ -95,6 +95,17 @@ class JohnnyCliServiceTest extends TestCase
         );
     }
 
+    public function test_it_reads_the_binary_size_when_garage_prints_the_decimal_one_first(): void
+    {
+        // Captured from Garage on the local demo: "Size: 8.4 MB (8.0 MiB)", "maximum size: 2.7 GB (2.5 GiB)".
+        $usage = $this->cli->parseBucketUsage($this->fixture('bucket-info-live'));
+
+        $this->assertSame((int) round(8.0 * 1024 ** 2), $usage['size']);
+        $this->assertSame(18, $usage['objects']);
+        $this->assertSame((int) round(2.5 * 1024 ** 3), $usage['max_size']);
+        $this->assertSame(5000, $usage['max_objects']);
+    }
+
     public function test_quotas_are_set_in_bytes_and_removed_with_none(): void
     {
         $this->fakeJohnny();

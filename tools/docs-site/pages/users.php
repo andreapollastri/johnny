@@ -10,6 +10,8 @@ return [
     'og' => ['title' => 'Admins, users, and the buckets they get', 'kicker' => 'Docs · The panel'],
     'body' => function () { ?>
 
+<?= clips(['access'], ['caption' => 'Sign-in, second factors, single sign-on, admins and users, the audit log.']) ?>
+
 <h2 id="roles">What each role can do</h2>
 <?= table(['', 'Admin', 'User'], [
     ['Buckets', 'All of them; create, delete, size limits', 'The ones assigned; no create, delete or size limit'],

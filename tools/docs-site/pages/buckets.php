@@ -10,7 +10,7 @@ return [
     'og' => ['title' => 'Buckets, and the files in them', 'kicker' => 'Docs · The panel'],
     'body' => function () { ?>
 
-<?= clips(['files'], ['caption' => 'From the dashboard to a file and a link that expires.']) ?>
+<?= clips(['files'], ['caption' => 'From the dashboard to a photo, its preview, and a link that expires.']) ?>
 
 <h2 id="create">Create a bucket</h2>
 <?= shot('buckets', 'The Buckets page: a form to create a bucket, and the list of eight buckets with Settings and Delete; default is marked protected') ?>

@@ -19,12 +19,14 @@ use App\Models\PublicBucket;
 use App\Models\User;
 use App\Notify\Alert;
 use App\Notify\Notifier;
-use Illuminate\Support\Carbon;
+use App\Services\GarageS3;
+use App\Services\JohnnyCliService;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 
 require __DIR__.'/../panel/vendor/autoload.php';
 $app = require __DIR__.'/../panel/bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$app->make(Kernel::class)->bootstrap();
 
 config(['services.garage.internal_endpoint' => config('services.garage.endpoint')]);
 mt_srand(42);
@@ -61,13 +63,19 @@ $public = PublicBucket::query()->updateOrCreate(['bucket' => 'website-assets'], 
     ],
 ]);
 $public->forceFill(['status' => PublicBucket::APPLIED])->save();
-app(App\Services\JohnnyCliService::class)->runJohnnyResult(['bucket', 'website', '--allow', '--index-document', 'index.html', 'website-assets']);
+app(JohnnyCliService::class)->runJohnnyResult(['bucket', 'website', '--allow', '--index-document', 'index.html', 'website-assets']);
 
-// Backup checks, run now: the dumps are there; the Redis snapshot is random bytes, so it does not open.
+// The website's bucket has room for 2.5 GB: the Usage and limits section shows how much is used.
+app(JohnnyCliService::class)->setBucketQuotas('website-assets', (int) (2.5 * 1024 ** 3), 5000);
+
+// Logs that clean up after themselves: nginx and Laravel logs go after 30 days, half-done uploads after 7.
+app(GarageS3::class)->putLifecycle('app-logs', 30, 'nginx/', 7);
+
+// Backup checks, run now: all three pass — until demo/attack.php empties db-backups.
 $checks = [
     ['name' => 'Nightly Postgres dumps', 'bucket' => 'db-backups', 'path' => 'postgres/', 'min_files' => 7, 'min_bytes' => 300 * 1024 ** 2, 'max_age_hours' => 48],
     ['name' => 'Redis snapshot opens', 'bucket' => 'db-backups', 'path' => 'redis/*.rdb.gz', 'test_archive' => true],
-    ['name' => 'Invoices of the month', 'bucket' => 'invoices-2026', 'path' => '2026-{mm}/', 'min_files' => 1],
+    ['name' => 'October invoices archived', 'bucket' => 'invoices-2026', 'path' => '2026/10/', 'min_files' => 14],
 ];
 foreach ($checks as $check) {
     $model = BackupCheck::query()->updateOrCreate(['name' => $check['name']], $check + ['every' => 'daily', 'at' => '08:00', 'day' => 1, 'enabled' => true, 'day_offset' => 0]);
@@ -79,13 +87,13 @@ foreach ($checks as $check) {
 // What the bell has said lately.
 Notifier::send(new Alert('transfer.completed', 'A transfer finished: Spaces production: cernusco-media to Johnny: media-library', '1,284 files, 4.20 GB copied.', '/transfers'));
 Notifier::send(new Alert('update.installed', 'Johnny updated itself overnight', 'The newest release is installed; the previous build stays ready to roll back.', '/updates'));
-Notifier::send(new Alert('backup.failed', 'The nightly backup could not reach backup-eu', 'sftp: connection timed out after 30s — the other target got it.', '/dashboard'));
+Notifier::send(new Alert('user.created', 'Marta Rossi was added', 'A user, working in invoices-2026 and website-assets.', '/settings/users'));
 
 // The sizes now, measured for real; then 30 days of history before them, generated.
 app(ActivityMonitor::class)->check();
 $profiles = [
-    'website-assets' => [12_000, 2_000, 9, 0.2],
-    'media-library' => [2_800, 160, 3, 0.5],
+    'website-assets' => [12_000, 2_000, 9, 4.0],
+    'media-library' => [2_800, 160, 3, 2.5],
     'db-backups' => [40, 60, 2, 3.0],
     'invoices-2026' => [600, 140, 1, 0.2],
     'app-logs' => [300, 2_400, 3, 1.0],

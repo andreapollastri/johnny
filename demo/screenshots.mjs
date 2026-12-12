@@ -9,7 +9,8 @@
 // JOHNNY_DEMO_EMAIL, JOHNNY_DEMO_PASSWORD.
 
 import { chromium } from 'playwright-core';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -66,21 +67,21 @@ async function gotoConfirmed(page, url) {
   }
 }
 
-// The S3 endpoint and key of the demo, from the env file demo/up.sh writes for the panel.
-async function demoS3() {
-  const env = {};
-  const text = await readFile(resolve(here, '../panel/.env.demo'), 'utf8');
-  for (const line of text.split('\n')) {
-    const match = line.match(/^(GARAGE_[A-Z_]+)=(.*)$/);
-    if (match) env[match[1]] = match[2].trim();
-  }
-  return env;
+// A PHP script of the demo, in the panel (demo/showcase.php, demo/attack.php).
+function demoPhp(script, ...args) {
+  const out = execFileSync('php', [resolve(here, script), ...args], { cwd: resolve(here, '../panel'), encoding: 'utf8' });
+  process.stdout.write(out.split('\n').filter(Boolean).map((l) => `    ${l}\n`).join(''));
+  return out;
 }
 
-async function transfers(page) {
-  const s3 = await demoS3();
-
+// connection.jpg (a connection's page lists the provider's buckets live) is not taken here: a laptop has
+// nothing to list. Transfers: a laptop has no other provider, so demo/showcase.php writes sample connections, syncs
+// and an import at work into the panel's database; the pages render them as on a server.
+async function transfers(page, staged) {
+  const spaces = (staged.match(/spaces=(\d+)/) || [])[1] ?? '';
   await page.goto(`${baseUrl}/transfers`);
+  await shot(page, 'transfers');
+
   await page.click('[data-dialog-open="#connection-dialog"]');
   await page.waitForSelector('#connection-dialog[open]');
   await page.fill('#conn-name', 'Office NAS');
@@ -88,44 +89,19 @@ async function transfers(page) {
   await page.fill('#conn-host', 'nas.example.com');
   await page.fill('#conn-user', 'backup');
   await shot(page, 'sftp', { fullPage: false });
+  await page.keyboard.press('Escape');
 
-  // Not saved: the demo has no SFTP server. Save a connection to the demo's own S3 instead.
-  await page.fill('#conn-name', 'Johnny demo');
-  await page.selectOption('#conn-provider', 'johnny');
-  await page.fill('#conn-endpoint', s3.GARAGE_ENDPOINT);
-  await page.fill('#conn-key', s3.GARAGE_ACCESS_KEY_ID);
-  await page.fill('#conn-secret', s3.GARAGE_SECRET_ACCESS_KEY);
-  await page.fill('#conn-region', s3.GARAGE_DEFAULT_REGION ?? 'johnny');
-  await page.check('input[name=path_style]');
-  await Promise.all([page.waitForURL(/\/connections\/\d+/), page.click('#connection-dialog button[type=submit]')]);
-  await shot(page, 'connection');
-  const connectionUrl = page.url();
-
-  await page.goto(`${baseUrl}/transfers/new?schedule=repeat&direction=import`);
-  await page.fill('#remote_bucket', 'website-assets');
-  await page.fill('#local_bucket', 'website-assets-copy');
-  await page.selectOption('#interval', '5');
+  await page.goto(`${baseUrl}/transfers/new?schedule=repeat&direction=import&connection=${spaces}`);
+  await page.fill('#remote_bucket', 'cernusco-media');
+  await page.fill('#local_bucket', 'media-library');
+  await page.selectOption('#interval', '60').catch(() => {});
   await shot(page, 'transfer-new');
-  await Promise.all([page.waitForURL(/\/syncs\/\d+/), page.click('[data-transfer-form] button[type=submit]')]);
-  await page.waitForTimeout(4000);
-  await page.reload();
-  await shot(page, 'sync');
-  const syncUrl = page.url();
 
-  await page.locator('tr[data-transfer] a', { hasText: 'Details' }).first().click();
-  await page.waitForLoadState('load');
+  await page.goto(`${baseUrl}/transfers/${(staged.match(/running=(\d+)/) || [])[1]}`);
   await shot(page, 'transfer');
 
-  await page.goto(`${baseUrl}/transfers`);
-  await shot(page, 'transfers');
-
-  // Leave the demo as it was: no sync, no connection (the copied bucket stays).
-  await page.goto(syncUrl);
-  await page.waitForTimeout(3000);
-  await confirmSubmit(page, page.locator('form[action*="/syncs/"] button.btn-danger'));
-  await page.goto(connectionUrl);
-  const remove = page.locator('form[data-confirm] button.btn-danger').last();
-  if (await remove.count()) await confirmSubmit(page, remove);
+  await page.goto(`${baseUrl}/syncs/${(staged.match(/sync=(\d+)/) || [])[1]}`);
+  await shot(page, 'sync');
 }
 
 console.log(`Capturing ${baseUrl} → ${outDir}`);
@@ -168,14 +144,13 @@ console.log(`Capturing ${baseUrl} → ${outDir}`);
   await shot(page, 'public');
   await page.goto(`${baseUrl}/buckets/db-backups?tab=mirror`);
   await shot(page, 'mirror');
-  await page.goto(`${baseUrl}/buckets/website-assets?tab=settings&section=expiry`);
+  await page.goto(`${baseUrl}/buckets/app-logs?tab=settings&section=expiry`);
+  await page.evaluate(() => document.querySelectorAll('details.explain').forEach((d) => { d.open = true; }));
   await shot(page, 'expiry');
   await page.goto(`${baseUrl}/settings/backup-checks`);
-  await shot(page, 'backup-checks');
+  await shot(page, 'backup-checks-ok');
   await page.goto(`${baseUrl}/settings/notifications?tab=activity`);
   await shot(page, 'notifications');
-  await page.goto(`${baseUrl}/notifications`);
-  await shot(page, 'bell', { fullPage: false });
   await gotoConfirmed(page, `${baseUrl}/settings/users`);
   await shot(page, 'users');
   await gotoConfirmed(page, `${baseUrl}/settings/sso`);
@@ -212,11 +187,22 @@ console.log(`Capturing ${baseUrl} → ${outDir}`);
 
   // A file open in the preview drawer.
   await page.goto(`${baseUrl}/buckets/media-library?tab=objects&prefix=photos/2026/09/`);
+  await shot(page, 'photos', { fullPage: false });
   if (await page.locator('[data-fm-open]').count()) {
     await page.locator('[data-fm-open]').first().click();
     await page.waitForSelector('#fm-drawer:not([hidden])');
     await page.waitForTimeout(800);
     await shot(page, 'preview', { fullPage: false });
+    // A link that expires: a week, created and ready to copy.
+    await page.click('[data-fm-share]');
+    await page.waitForSelector('#fm-share[open]');
+    await page.selectOption('#fm-share-expires', { index: (await page.locator('#fm-share-expires option').count()) - 1 });
+    await page.click('[data-share-create]');
+    await page.waitForSelector('[data-share-result]:not([hidden])');
+    await page.$eval('#fm-share-url', (el) => { el.setSelectionRange(0, 0); el.scrollLeft = 0; el.blur(); });
+    await page.waitForTimeout(300);
+    await shot(page, 'share', { fullPage: false });
+    await page.keyboard.press('Escape');
   }
 
   await page.goto(`${baseUrl}/dashboard`);
@@ -229,10 +215,9 @@ console.log(`Capturing ${baseUrl} → ${outDir}`);
   await page.goto(`${baseUrl}/updates`);
   await shot(page, 'updates');
 
-  // Transfers need another provider: the demo connects to itself, as "another Johnny", and keeps
-  // one bucket in sync with a second one. Needs rclone; without it the pages are still captured.
+  const staged = demoPhp('showcase.php', 'transfers');
   try {
-    await transfers(page);
+    await transfers(page, staged);
   } catch (error) {
     console.log(`  ! transfers not captured: ${error.message.split('\n')[0]}`);
   }
@@ -270,8 +255,34 @@ console.log(`Capturing ${baseUrl} → ${outDir}`);
   await shot(page, 'objects-dark', { fullPage: false });
   await page.goto(`${baseUrl}/transfers`);
   await shot(page, 'transfers-dark', { fullPage: false });
+  demoPhp('showcase.php', 'clean');
   await page.goto(`${baseUrl}/buckets/website-assets?tab=usage`);
   await shot(page, 'usage-dark', { fullPage: false });
+  await context.close();
+}
+
+// --- The night db-backups is emptied -------------------------------------
+// demo/attack.php deletes every backup with the backup-agent key; the panel then does what it does on
+// a server: the deletion alert, the mirror freezing its history, the checks failing.
+if (!process.env.NO_ATTACK) {
+  const context = await newContext('light');
+  const page = await context.newPage();
+  await login(page);
+  const night = demoPhp('attack.php');
+  await page.goto(`${baseUrl}/notifications`);
+  await shot(page, 'bell', { fullPage: false });
+  await page.goto(`${baseUrl}/buckets`);
+  await shot(page, 'buckets-attack');
+  await page.goto(`${baseUrl}/buckets/db-backups?tab=mirror`);
+  await shot(page, 'mirror-frozen');
+  await page.goto(`${baseUrl}/buckets/db-backups?tab=usage&range=24h`);
+  await shot(page, 'usage-attack');
+  await page.goto(`${baseUrl}/settings/backup-checks`);
+  await shot(page, 'backup-checks');
+  // What the attacker could not touch: last night's dumps, in the history of the mirror.
+  const kept = (night.match(/history: (\S+)/) || [])[1] ?? 'history/';
+  await page.goto(`${baseUrl}/buckets/db-backups-mirror?tab=objects&prefix=${encodeURIComponent(kept)}postgres/`);
+  await shot(page, 'mirror-history');
   await context.close();
 }
 

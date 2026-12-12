@@ -100,17 +100,17 @@ return [
   <div class="wrap">
     <div class="section-head reveal">
       <span class="eyebrow">See it run</span>
-      <h2>A minute in the real panel.<br>And why the mirror matters.</h2>
-      <p>The tour was recorded on the local demo — a real Garage node, real buckets, real files. The cartoon tells the night a server is hacked.</p>
+      <h2>The real panel, in ninety seconds.<br>And the night a key was stolen.</h2>
+      <p>Both were made on the local demo — a real Garage node, real buckets, real files. In the demo, the attack is real too: <code>php demo/attack.php</code> deletes every backup with a stolen key, and you watch Johnny answer.</p>
     </div>
     <div class="films">
       <figure class="film reveal">
         <div class="frame"><div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>panel.example.com</span></div><video controls playsinline preload="none" poster="<?= media('/media/tour.webp') ?>" width="1280" height="720"><source src="<?= media('/media/tour.mp4') ?>" type="video/mp4"></video></div>
-        <figcaption><b>The tour.</b> Sign in, buckets and mirrors, previews, usage charts, a public bucket, backup checks, alerts, users and the confirmations — in a minute.</figcaption>
+        <figcaption><b>The tour.</b> A photo shared with a link that expires, a key for an app, a client brought home from DigitalOcean, a website from a bucket — then the night db-backups is emptied, and what Johnny kept.</figcaption>
       </figure>
       <figure class="film reveal">
         <div class="frame"><div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i><span>the night server A was hacked</span></div><video controls playsinline preload="none" poster="<?= media('/media/cartoon.webp') ?>" width="1280" height="720"><source src="<?= media('/media/cartoon.mp4') ?>" type="video/mp4"></video></div>
-        <figcaption><b>The cartoon.</b> A stolen key empties the backup bucket; the mirror says no, Johnny tells you, and last night comes back.</figcaption>
+        <figcaption><b>The cartoon.</b> Server A is hacked at 02:14 and its S3 key empties the backup bucket. The mirror says no, Johnny tells you, and last night comes back.</figcaption>
       </figure>
     </div>
   </div>

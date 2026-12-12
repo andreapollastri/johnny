@@ -31,8 +31,8 @@ Point any S3 client at it — the AWS CLI and SDKs, Laravel's `s3` disk, rclone,
 
 <table>
   <tr>
-    <td width="50%"><a href="https://johnny.web.ap.it/#films"><img src="docs/media/tour.webp" alt="A minute in the real panel"></a><br><sub><b>▶ <a href="docs/media/tour.mp4">The tour</a></b> — a minute in the real panel, recorded on the local demo</sub></td>
-    <td width="50%"><a href="https://johnny.web.ap.it/#films"><img src="docs/media/cartoon.webp" alt="The night server A was hacked"></a><br><sub><b>▶ <a href="docs/media/cartoon.mp4">The cartoon</a></b> — a stolen key empties the backup bucket; the mirror says no</sub></td>
+    <td width="50%"><a href="https://johnny.web.ap.it/#films"><img src="docs/media/tour.webp" alt="A minute in the real panel"></a><br><sub><b>▶ <a href="docs/media/tour.mp4">The tour</a></b> — the real panel in ninety seconds, on the local demo: files, keys, transfers, a website, and the night a key was stolen</sub></td>
+    <td width="50%"><a href="https://johnny.web.ap.it/#films"><img src="docs/media/cartoon.webp" alt="The night server A was hacked"></a><br><sub><b>▶ <a href="docs/media/cartoon.mp4">The cartoon</a></b> — server A is hacked at 02:14 and its key empties the backup bucket; the mirror says no</sub></td>
   </tr>
 </table>
 
@@ -524,7 +524,19 @@ bash demo/up.sh            # Garage + ~1 GB of sample data + panel on http://127
 bash demo/down.sh --wipe   # stop and delete the demo data
 ```
 
-Sign in with `demo@johnny.test` / `johnny-demo`. The seed creates eight buckets, seven application keys with different permissions, three API tokens, and provisions `tenant-acme` through the real REST API. Regenerate the documentation screenshots with `npm --prefix demo install && node demo/screenshots.mjs`. Details: [`demo/README.md`](demo/README.md).
+Sign in with `demo@johnny.test` / `johnny-demo`. The seed creates eight buckets, seven application keys with different permissions, three API tokens, and provisions `tenant-acme` through the real REST API; then users, a mirror, a public bucket, backup checks and 30 days of usage. The panel's scheduler runs as cron does on a server.
+
+Then play the night a key is stolen — every line after the first comes from the panel's own code:
+
+```bash
+php demo/attack.php
+# attacker: 8 objects deleted from db-backups with the backup-agent key
+# alert: Many files deleted from db-backups
+# mirror: … 8 deleted (their old versions are in the history). The history is frozen …
+# check Nightly Postgres dumps: failed — The folder postgres/ is missing or empty.
+```
+
+Open the bell, the Mirror tab of `db-backups` and `db-backups-mirror/history/`: last night's dumps are all there. Regenerate the documentation screenshots on a fresh demo with `npm --prefix demo install && node demo/screenshots.mjs`. Details: [`demo/README.md`](demo/README.md).
 
 ---
 

@@ -1,4 +1,4 @@
-# Johnny 2.4.0 — the documentation
+# Johnny 2.4.1 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -429,7 +429,7 @@ URL: https://johnny.web.ap.it/docs/buckets/
 
 Create and delete buckets in the Johnny panel; browse, upload, preview, share, rename and delete files; set quotas, expiry rules and CORS.
 
-From the dashboard to a file and a link that expires.
+From the dashboard to a photo, its preview, and a link that expires.
 
 Create a bucket
 
@@ -1012,7 +1012,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own server: buckets, keys, mirrors no key can erase, backup checks, alerts, public buckets and an audit log, in a clean web panel with a JSON API. Open source, one script to install, nothing to rent.
 
-v2.4.0Public buckets, usage charts, mirrors no key can erase
+v2.4.1Public buckets, usage charts, mirrors no key can erase
  Your own S3on one server.
 
  Johnny turns a server of yours into S3-compatible object storage: Garage underneath, HTTPS, backups, mirrors and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — your tools keep working, your data stays in the country you pick, and nothing is billed per gigabyte.
@@ -1079,14 +1079,14 @@ Without the operations job.
  In the country you pick, with an audit log of every sign-in and change. Open source under MIT: read it, run it, keep it.
 
  See it run
- A minute in the real panel.
-And why the mirror matters.
+ The real panel, in ninety seconds.
+And the night a key was stolen.
 
- The tour was recorded on the local demo — a real Garage node, real buckets, real files. The cartoon tells the night a server is hacked.
+ Both were made on the local demo — a real Garage node, real buckets, real files. In the demo, the attack is real too: php demo/attack.php deletes every backup with a stolen key, and you watch Johnny answer.
 
- The tour. Sign in, buckets and mirrors, previews, usage charts, a public bucket, backup checks, alerts, users and the confirmations — in a minute.
+ The tour. A photo shared with a link that expires, a key for an app, a client brought home from DigitalOcean, a website from a bucket — then the night db-backups is emptied, and what Johnny kept.
 
- The cartoon. A stolen key empties the backup bucket; the mirror says no, Johnny tells you, and last night comes back.
+ The cartoon. Server A is hacked at 02:14 and its S3 key empties the backup bucket. The mirror says no, Johnny tells you, and last night comes back.
 
  How it works
  One VPS, four pieces
@@ -1360,9 +1360,13 @@ public
 Click the terminal to skip to the end of a step. These are the installer’s own questions and lines; the full walkthrough is in the Quickstart.
 
 Step 1 — Point the DNS
+ubuntu@vps:~$ curl -4 -s ifconfig.me
+203.0.113.10
+# the address of this VPS; now the two names you chose:
 ubuntu@vps:~$ dig +short s3.example.com panel.s3.example.com
 203.0.113.10
 203.0.113.10
+✓ Both names point here: Let’s Encrypt can issue their certificates.
 
  Read the full guide
 
@@ -1497,7 +1501,20 @@ brew install garage # or put a Garage 2.x binary in PATH, or set GARAGE_BIN
 bash demo/up.sh # Garage + about 1 GB of sample data + the panel on http://127.0.0.1:8099
 bash demo/down.sh --wipe # stop it and delete the demo data
 
-Sign in with demo@johnny.test / johnny-demo. The seed creates eight buckets, seven application keys with different scopes, three API tokens, and provisions tenant-acme through the real API. Details are in demo/README.md.
+Sign in with demo@johnny.test / johnny-demo. The seed creates eight buckets, seven application keys with different scopes, three API tokens, and provisions tenant-acme through the real API; then a user and a second admin, a mirror of db-backups, a public bucket, three backup checks and 30 days of usage. The panel’s scheduler runs too, as cron does on a server. Details are in demo/README.md.
+
+The night a key is stolen
+
+Server A backs up to db-backups with the backup-agent key. Play the night someone breaks into it:
+
+Terminal
+php demo/attack.php
+# attacker: 8 objects deleted from db-backups with the backup-agent key
+# alert: Many files deleted from db-backups
+# mirror: 0 files copied, 0 updated, 8 deleted (their old versions are in the history). The history is frozen …
+# check Nightly Postgres dumps: failed — The folder postgres/ is missing or empty.
+
+Every line after the first comes from the panel’s own code. Then open the bell, the Mirror tab of db-backups, and db-backups-mirror → history/: last night’s dumps are all there. See Mirrored buckets.
 
 The screenshots
 
@@ -1508,7 +1525,7 @@ npm --prefix demo install
 node demo/screenshots.mjs # docs/img/*.jpg
 cd tools/docs-site && node media.mjs && php build.php
 
-When a screen’s layout moves, check the clips that use it in tools/docs-site/clips.php. See tools/docs-site/README.md.
+The screenshots of the Transfers pages use sample connections and syncs that demo/showcase.php writes and removes, since a laptop has no other provider; the last ones are taken after demo/attack.php. When a screen’s layout moves, check the clips that use it in tools/docs-site/clips.php: python3 tools/videos/clipsheet.py draws every shot as the player frames it. The two videos are made by the scripts of tools/videos.
 
 Developing the panel
 
@@ -1533,6 +1550,8 @@ johnny.web.ap.it is built from tools/docs-site into docs/, which Netlify publish
 URL: https://johnny.web.ap.it/docs/mirrors/
 
 A copy of a bucket that no access key can change: the current files plus the history of what was deleted or overwritten, kept for the days you choose, frozen when a run looks like an attack.
+
+The night db-backups is emptied with a stolen key, on the local demo: the alert, the frozen mirror, the dumps still in its history.
 
 How it works
 
@@ -1667,7 +1686,7 @@ URL: https://johnny.web.ap.it/docs/panel/
 
 A tour of the Johnny panel: the bar, the dashboard, Jump to…, light and dark, who can sign in, and how to install the panel on a server that skipped it.
 
-Jump to…, bucket settings, updates, two-factor and the dark theme, on the real panel.
+Nightly updates, limits, expiry rules in plain words, confirmations, Jump to… and the dark theme.
 
 The bar
 
@@ -1734,6 +1753,8 @@ Import it from /etc/caddy/Caddyfile, reload Caddy, and create the first account.
 URL: https://johnny.web.ap.it/docs/public-buckets/
 
 Serve a Johnny bucket to anyone over HTTPS — at /_public/<bucket>/ of the S3 domain or on a domain of its own with its certificate — through a cache on the server with rules per folder and extension, and a purge.
+
+website-assets made public: its addresses, the cache and its rules, a purge — and the bucket’s usage.
 
 How it works
 
@@ -1850,9 +1871,13 @@ The installation as the installer prints it, step by step; the package output is
 Click the terminal to skip to the end of a step. These are the installer’s own questions and lines; the full walkthrough is in the Quickstart.
 
 Step 1 — Point the DNS
+ubuntu@vps:~$ curl -4 -s ifconfig.me
+203.0.113.10
+# the address of this VPS; now the two names you chose:
 ubuntu@vps:~$ dig +short s3.example.com panel.s3.example.com
 203.0.113.10
 203.0.113.10
+✓ Both names point here: Let’s Encrypt can issue their certificates.
 
 The first panel account
 
@@ -2018,7 +2043,7 @@ URL: https://johnny.web.ap.it/docs/transfers/
 
 Import buckets into Johnny from AWS S3, R2, Spaces, B2 and any S3 provider or SFTP server, export them, or keep them in sync on a schedule as often as every minute. Run by rclone on the server.
 
-A connection, its buckets, a new sync every 15 minutes, a transfer at work and a sync’s page.
+Bringing a client home from DigitalOcean: the connections, a new sync, the import at work, syncs going out.
 
 Where data can come from and go to
 
@@ -2192,6 +2217,8 @@ johnny version
 URL: https://johnny.web.ap.it/docs/users/
 
 Admins and users in the Johnny panel: assign buckets to a user, who sees what, the keys they make, accounts from the API and from single sign-on.
+
+Sign-in, second factors, single sign-on, admins and users, the audit log.
 
 What each role can do
 

@@ -23,6 +23,7 @@ BROWN = (0x7c / 255, 0x3f / 255, 0x1d / 255)
 BLUE = (0x1d / 255, 0x4e / 255, 0xd8 / 255)
 
 SCENES = [  # start, end, caption
+    (-2.8, 0.0, None),
     (0.0, 6.5, 'Every night at 02:00, server A sends its backup to Johnny.'),
     (6.5, 13.0, 'Johnny copies it to a mirror: no key can write there, and each day is kept.'),
     (13.0, 19.5, 'One night, server A is hacked — and its S3 key goes with it.'),
@@ -244,6 +245,7 @@ def attacker(c, cx, cy, s, look=0.0):
 
 
 def key(c, cx, cy, s, rot=0.0):
+    c.new_path()
     scaled(c, cx, cy, s)
     c.rotate(rot)
     c.set_source_rgb(*ACC); c.set_line_width(4)
@@ -339,10 +341,40 @@ AX, AY = 190, 690           # the attacker
 DAYS = ['Mon', 'Tue', 'Wed']
 
 
+def intro(t):
+    """Before the story: its title, then a fade into the first frame."""
+    surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H, data=bytearray(BGARR.tobytes()), stride=BGARR.shape[1] * 4)
+    c = cairo.Context(surf)
+    o = ease((t + 2.8) / .5)
+    logo(c, W / 2 - 46, 330, 92)
+    font(c, 110, True, 'Caveat'); s_ = 'The night a key was stolen'
+    w = tw(c, s_); x, y = (W - w) / 2, 590
+    c.set_source_rgba(*MARK, .8 * o)
+    c.move_to(x - 20, y - 14); c.line_to(x + w + 20, y - 22); c.line_to(x + w + 16, y + 18); c.line_to(x - 16, y + 22); c.close_path(); c.fill()
+    c.set_source_rgba(*INK, o); c.move_to(x, y); c.show_text(s_)
+    font(c, 38); c.set_source_rgba(*MUTED, o)
+    centered(c, 'why Johnny keeps a mirror of your backups', W / 2, 690)
+    surf.flush()
+    out = np.ndarray((H, surf.get_stride() // 4, 4), np.uint8, surf.get_data())[:, :W, :3].copy()
+    k = ease((t + 0.5) / .5)
+    if k > 0:
+        out = (out.astype(np.float32) * (1 - k) + draw(0.0).astype(np.float32) * k).astype(np.uint8)
+    return out
+
+
 def draw(t):
+    if t < 0:
+        return intro(t)
     arr = BGARR.copy()
     surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H, data=bytearray(arr.tobytes()), stride=arr.shape[1] * 4)
     c = cairo.Context(surf)
+    # Night falls for the attack, and lifts when last night comes back.
+    night = ease((t - 12.9) / .7) * (1 - ease((t - 33.4) / .8))
+    if night > 0:
+        c.set_source_rgba(0x14 / 255, 0x18 / 255, 0x2c / 255, .78 * night); c.paint()
+        c.set_source_rgba(1, .96, .85, night); c.arc(90, 92, 26, 0, 2 * math.pi); c.fill()
+        c.set_source_rgba(0x2a / 255, 0x30 / 255, 0x48 / 255, night); c.arc(103, 84, 24, 0, 2 * math.pi); c.fill()
+        font(c, 44, True, 'Geist Mono'); c.set_source_rgba(*ACC, night); c.move_to(136, 108); c.show_text('02:14')
     fade_all = 1 - ease((t - 40.0) / .8)  # the story leaves for the badges
 
     if fade_all > 0:
@@ -352,8 +384,10 @@ def draw(t):
         server(c, SX, SY, pop(span(t, .2, .7)), hacked)
         font(c, 30, True); c.set_source_rgb(*INK)
         o = span(t, .6, .4)
-        c.set_source_rgba(*INK, o); centered(c, 'server A', SX, SY + 215)
-        font(c, 25); c.set_source_rgba(*MUTED, o); centered(c, 'your website', SX, SY + 250)
+        lab = tuple(INK[k] + (1 - INK[k]) * night for k in range(3))
+        sub = tuple(MUTED[k] + (0.8 - MUTED[k]) * night for k in range(3))
+        c.set_source_rgba(*lab, o); centered(c, 'server A', SX, SY + 215)
+        font(c, 25); c.set_source_rgba(*sub, o); centered(c, 'your website', SX, SY + 250)
         if hacked > 0:
             scaled(c, SX + 120, SY - 160, pop(span(t, 13.4, .5)))
             c.set_source_rgb(*RED); c.arc(0, 0, 32, 0, 2 * math.pi); c.fill()
@@ -434,10 +468,19 @@ def draw(t):
         # the attacker and the stolen key
         a = pop(span(t, 14.2, .6)) * (1 - ease((t - 36.0) / .6))
         if a > 0:
+            # the glow of a screen in the dark, so the figure reads at night
+            g = cairo.RadialGradient(AX, AY - 10, 20, AX, AY - 10, 190)
+            g.add_color_stop_rgba(0, *ACC, .35 * a * night); g.add_color_stop_rgba(1, *ACC, 0)
+            c.set_source(g); c.arc(AX, AY - 10, 190, 0, 2 * math.pi); c.fill()
             attacker(c, AX, AY, a, look=math.sin(t * 2))
         u = ease((t - 15.2) / 1.3)
+        if u <= 0 and t > 1.6:
+            # the key server A uses, in its .env
+            key(c, SX + 150, SY + 130, pop(span(t, 1.6, .5)) * .8, rot=-.3)
+            font(c, 28, True, 'Caveat'); c.set_source_rgba(*MUTED, span(t, 1.9, .4))
+            c.move_to(SX + 112, SY + 196); c.show_text('its S3 key, in .env')
         if 0 < u:
-            kx, ky = along(SX, SY + 20, AX + 40, AY - 140, u, -40)
+            kx, ky = along(SX + 150, SY + 130, AX + 40, AY - 140, u, -40)
             if t < 36:
                 key(c, kx, ky, pop(span(t, 15.0, .4)), rot=u * 6.28 * (u < 1))
         # delete!
