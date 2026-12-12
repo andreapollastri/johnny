@@ -10,7 +10,7 @@ return [
     'og' => ['title' => 'In, out, and in sync', 'kicker' => 'Docs · The panel'],
     'body' => function () { ?>
 
-<?= clips(['transfers'], ['caption' => 'A connection, its buckets, a new sync every 15 minutes, a transfer at work and a sync’s page.']) ?>
+<?= clips(['transfers'], ['caption' => 'Bringing a client home from DigitalOcean: the connections, a new sync, the import at work, syncs going out.']) ?>
 
 <h2 id="providers">Where data can come from and go to</h2>
 <?= table(['Provider', 'What it needs'], [

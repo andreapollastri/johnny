@@ -1,0 +1,23 @@
+==== BUCKET INFORMATION ====
+Bucket:                       36c8090ef8977567ef974e00bf2c57a32329e97340af326eb3e8fd09344fb9c0
+Created:                      2026-12-12 13:03:53.772 +00:00
+
+Size:                         8.4 MB (8.0 MiB)
+Objects:                      18
+
+Website access:               true
+  index document:             index.html
+  error document:             (not defined)
+
+Quotas:                       enabled
+  maximum size:               2.7 GB (2.5 GiB)
+  maximum number of objects:  5000
+
+Global alias:                 website-assets
+
+==== KEYS FOR THIS BUCKET ====
+Permissions  Access key                                  Local aliases
+R            GKfd576cc0b0588f244ff83364  web-frontend    
+RWO          GKa76b4a092954ee3b48aea23d  ci-pipeline     
+RWO          GKebf59eafa031011c37c90796  johnny-default  
+R            GK83a06fffe09f84890e22a87f  johnny-backup   

@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "$DEMO_DIR/.." && pwd)"
 # shellcheck source=demo/lib.sh
 source "$DEMO_DIR/lib.sh"
 
-for name in panel garage; do
+for name in scheduler panel garage; do
   pidfile="$STATE/$name.pid"
   if is_running "$pidfile"; then
     log "Stopping $name"

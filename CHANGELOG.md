@@ -2,6 +2,22 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.4.1 — 2026-12-12
+
+A fix to the sizes the panel shows, and a demo that tells real stories. No migrations.
+
+### Fixed
+
+- **Sizes and size limits read from Garage.** Garage prints each size twice, in decimal and binary units (`8.4 MB (8.0 MiB)`), and recent releases print the decimal one first: the panel read it as binary, so stored sizes, usage charts and limits came out up to 7% too large, and a limit of 2.5 GB showed as 2.75. It now reads the binary value whatever the order.
+
+### Local demo and site
+
+- The demo runs the panel's **scheduler** (`schedule:work`), so syncs, mirrors, backup checks, alerts and usage run as on a server, and the Transfers pages no longer warn that the scheduler is off.
+- **`php demo/attack.php`**: the night server A is hacked. The `backup-agent` key deletes every backup in `db-backups` through S3; the activity check raises *Many files deleted*, the mirror freezes its history with the dumps still in it, and the backup checks fail — all from the panel's own code.
+- `demo/showcase.php` stages sample connections, syncs and an import at work for the screenshots of the Transfers pages, and cleans them up.
+- Sample data that shows something: real photos to preview, a size limit, an expiry rule on `app-logs`, backup checks that pass until the attack, a usage history that grows.
+- The site's clips, quickstart terminal, tour and cartoon have new storyboards around those stories; `tools/videos` has the scripts that make the videos and draw the clips' frames.
+
 ## 2.4.0 — 2026-12-12
 
 Buckets on the web, and a panel easier to find your way in: public buckets with their own domain and cache, usage charts for every bucket, Settings in sections, and confirmations that never come from the browser. Two new database migrations for the panel, and shell migration `014`, run by the updater.

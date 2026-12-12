@@ -220,6 +220,8 @@
     const titleEl = el.querySelector('[data-term-title]');
     let script = []; try { script = JSON.parse(el.querySelector('.term-script').textContent); } catch {}
     const prompt = () => el.dataset.prompt || 'ubuntu@vps:~$';
+    // The prompt left at the end: a step that ends in another folder says so with {end: '…$'}.
+    const endPrompt = () => (script.find(x => x.end) || {}).end || prompt();
     let token = 0, running = false;
     const promptHTML = p => `<span class="term-prompt">${esc(p)}</span> `;
     const line = html => { const s = document.createElement('span'); s.className = 'term-line'; s.innerHTML = html; body.appendChild(s); body.scrollTop = body.scrollHeight; return s; };
@@ -232,7 +234,7 @@
         if (s.o !== undefined) line(out(s.o));
         if (s.bar) line(`<span class="t-dim">${esc(s.bar)}</span><span class="term-progress" style="--p:1"></span> <span class="t-ok">done</span>`);
       });
-      if (!script.some(s => s.noprompt)) line(promptHTML(prompt()) + '<span class="term-caret"></span>');
+      if (!script.some(s => s.noprompt)) line(promptHTML(endPrompt()) + '<span class="term-caret"></span>');
       body.scrollTop = body.scrollHeight;
       running = false; el.dataset.state = 'done';
     };
@@ -272,7 +274,7 @@
             pct.className = 't-ok'; pct.textContent = 'done';
           }
         }
-        if (!script.some(s => s.noprompt)) line(promptHTML(prompt()) + '<span class="term-caret"></span>');
+        if (!script.some(s => s.noprompt)) line(promptHTML(endPrompt()) + '<span class="term-caret"></span>');
         running = false; el.dataset.state = 'done';
         el.dispatchEvent(new CustomEvent('term:done'));
       } catch { /* superseded */ }

@@ -10,6 +10,8 @@ return [
     'og' => ['title' => 'A copy of the bucket no key can touch', 'kicker' => 'Docs · The panel'],
     'body' => function () { ?>
 
+<?= clips(['protect'], ['caption' => 'The night db-backups is emptied with a stolen key, on the local demo: the alert, the frozen mirror, the dumps still in its history.']) ?>
+
 <h2 id="how">How it works</h2>
 <p>An admin turns the mirror on in the <em>Mirror</em> tab of a bucket. Johnny creates <code>&lt;bucket&gt;-mirror</code> and, on the schedule of its rules, runs</p>
 <?= code(<<<'TXT'

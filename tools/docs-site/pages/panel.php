@@ -10,7 +10,7 @@ return [
     'og' => ['title' => 'A panel you will actually open', 'kicker' => 'Docs · The panel'],
     'body' => function () { ?>
 
-<?= clips(['operate'], ['caption' => 'Jump to…, bucket settings, updates, two-factor and the dark theme, on the real panel.']) ?>
+<?= clips(['operate'], ['caption' => 'Nightly updates, limits, expiry rules in plain words, confirmations, Jump to… and the dark theme.']) ?>
 
 <h2 id="bar">The bar</h2>
 <p>Everything starts from one bar on top: <strong>Dashboard</strong>, <strong>Buckets</strong>, <strong>Access keys</strong> and <strong>Transfers</strong> (with the number of transfers under way), then <em>Jump to…</em>, the <strong>Updates</strong> page (the arrow, with a dot when a release is waiting), the theme, and the account menu with <em>Settings</em>, <em>Updates</em> and <em>Log out</em>.</p>

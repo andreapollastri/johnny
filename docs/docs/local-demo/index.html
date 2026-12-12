@@ -39,7 +39,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="header-in">
-    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.4.0</span></a>
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.4.1</span></a>
     <nav class="main-nav" aria-label="Main">
       <a href="/docs/" aria-current="page">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/">What’s new</a>    </nav>
     <div class="header-actions">
@@ -72,12 +72,19 @@
 <h2 id="demo">The demo<a class="anchor" href="#demo" aria-label="Link to this section">#</a></h2>
 <div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">brew</span> <span class="k">install</span> garage        <span class="c"># or put a Garage 2.x binary in PATH, or set GARAGE_BIN</span>
 <span class="k">bash</span> demo/up.sh            <span class="c"># Garage + about 1 GB of sample data + the panel on http://127.0.0.1:8099</span>
-<span class="k">bash</span> demo/down.sh <span class="f">--wipe</span>   <span class="c"># stop it and delete the demo data</span></code></pre></div><p>Sign in with <code>demo@johnny.test</code> / <code>johnny-demo</code>. The seed creates eight buckets, seven application keys with different scopes, three API tokens, and provisions <code>tenant-acme</code> through the real API. Details are in <code>demo/README.md</code>.</p>
+<span class="k">bash</span> demo/down.sh <span class="f">--wipe</span>   <span class="c"># stop it and delete the demo data</span></code></pre></div><p>Sign in with <code>demo@johnny.test</code> / <code>johnny-demo</code>. The seed creates eight buckets, seven application keys with different scopes, three API tokens, and provisions <code>tenant-acme</code> through the real API; then a user and a second admin, a mirror of <code>db-backups</code>, a public bucket, three backup checks and 30 days of usage. The panel’s scheduler runs too, as cron does on a server. Details are in <code>demo/README.md</code>.</p>
+<h2 id="attack">The night a key is stolen<a class="anchor" href="#attack" aria-label="Link to this section">#</a></h2>
+<p>Server A backs up to <code>db-backups</code> with the <code>backup-agent</code> key. Play the night someone breaks into it:</p>
+<div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">php</span> demo/attack.php
+<span class="c"># attacker: 8 objects deleted from db-backups with the backup-agent key</span>
+<span class="c"># alert: Many files deleted from db-backups</span>
+<span class="c"># mirror: 0 files copied, 0 updated, 8 deleted (their old versions are in the history). The history is frozen …</span>
+<span class="c"># check Nightly Postgres dumps: failed — The folder postgres/ is missing or empty.</span></code></pre></div><p>Every line after the first comes from the panel’s own code. Then open the bell, the <em>Mirror</em> tab of <code>db-backups</code>, and <code>db-backups-mirror</code> → <code>history/</code>: last night’s dumps are all there. See <a href="/docs/mirrors/">Mirrored buckets</a>.</p>
 <h2 id="screenshots">The screenshots<a class="anchor" href="#screenshots" aria-label="Link to this section">#</a></h2>
 <p>The pictures of the panel on this site and in the README come from the demo:</p>
 <div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">npm</span> <span class="f">--prefix</span> demo <span class="k">install</span>
 <span class="k">node</span> demo/screenshots.mjs          <span class="c"># docs/img/*.jpg</span>
-<span class="k">cd</span> tools/docs-site &amp;&amp; <span class="k">node</span> media.mjs &amp;&amp; <span class="k">php</span> build.php</code></pre></div><p>When a screen’s layout moves, check the clips that use it in <code>tools/docs-site/clips.php</code>. See <code>tools/docs-site/README.md</code>.</p>
+<span class="k">cd</span> tools/docs-site &amp;&amp; <span class="k">node</span> media.mjs &amp;&amp; <span class="k">php</span> build.php</code></pre></div><p>The screenshots of the Transfers pages use sample connections and syncs that <code>demo/showcase.php</code> writes and removes, since a laptop has no other provider; the last ones are taken after <code>demo/attack.php</code>. When a screen’s layout moves, check the clips that use it in <code>tools/docs-site/clips.php</code>: <code>python3 tools/videos/clipsheet.py</code> draws every shot as the player frames it. The two videos are made by the scripts of <code>tools/videos</code>.</p>
 <h2 id="development">Developing the panel<a class="anchor" href="#development" aria-label="Link to this section">#</a></h2>
 <div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">cd</span> panel
 <span class="k">composer</span> <span class="k">install</span>
@@ -93,7 +100,7 @@ vendor/bin/pint            <span class="c"># code style</span>
   </main>
   <aside class="toc" aria-label="On this page">
           <h5>On this page</h5>
-      <ul><li class=""><a href="#demo">The demo</a></li><li class=""><a href="#screenshots">The screenshots</a></li><li class=""><a href="#development">Developing the panel</a></li><li class=""><a href="#docs-site">This site</a></li></ul>
+      <ul><li class=""><a href="#demo">The demo</a></li><li class=""><a href="#attack">The night a key is stolen</a></li><li class=""><a href="#screenshots">The screenshots</a></li><li class=""><a href="#development">Developing the panel</a></li><li class=""><a href="#docs-site">This site</a></li></ul>
         <a class="edit" href="https://github.com/andreapollastri/johnny/edit/main/tools/docs-site/pages/local-demo.php"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit this page</a>
   </aside>
 </div>
@@ -119,6 +126,6 @@ vendor/bin/pint            <span class="c"># code style</span>
     <div class="search-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>↵</kbd> to open</span><span><kbd>esc</kbd> to close</span></div>
   </div>
 </div>
-<script src="/assets/site.js?v=23681aaa77" defer></script>
+<script src="/assets/site.js?v=2dbab463fb" defer></script>
 </body>
 </html>

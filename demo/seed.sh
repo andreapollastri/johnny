@@ -29,14 +29,14 @@ put() {
     bytes=$(( min + (RANDOM * 32768 + RANDOM) % (max - min) ))
   fi
   head -c "$bytes" /dev/urandom >"$TMP/obj"
-  curl -fsS -o /dev/null --aws-sigv4 "aws:amz:johnny:s3" --user "$ak:$sk" \
+  curl -fsS --retry 4 --retry-all-errors --retry-delay 1 -o /dev/null --aws-sigv4 "aws:amz:johnny:s3" --user "$ak:$sk" \
     -H "Content-Type: $type" -T "$TMP/obj" "$S3_URL/$bucket/$key"
 }
 
 # A real file of the repository, so the panel has something to preview.
 putfile() {
   local bucket="$1" key="$2" file="$3" type="$4"
-  curl -fsS -o /dev/null --aws-sigv4 "aws:amz:johnny:s3" --user "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY" \
+  curl -fsS --retry 4 --retry-all-errors --retry-delay 1 -o /dev/null --aws-sigv4 "aws:amz:johnny:s3" --user "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY" \
     -H "Content-Type: $type" -T "$file" "$S3_URL/$bucket/$key"
 }
 
@@ -102,7 +102,9 @@ log "Uploading objects to db-backups (≈430 MB)"
 for d in 01 02 03 04 05 06 07; do
   put db-backups "postgres/app-2026-10-$d.sql.gz" "$((58 * MB)):$((64 * MB))" application/gzip
 done
-put db-backups redis/dump-2026-10-07.rdb.gz $((12 * MB)) application/gzip
+# A real gzip, so the backup check that opens it passes (until demo/attack.php).
+head -c $((12 * MB)) /dev/urandom | gzip -1 >"$TMP/redis.rdb.gz"
+putfile db-backups redis/dump-2026-10-07.rdb.gz "$TMP/redis.rdb.gz" application/gzip
 
 log "Uploading objects to invoices-2026"
 n=1

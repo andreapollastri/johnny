@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 W, H, FPS = 1920, 1080, 30
-SRC = VID + '/frames'
+SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), '../../docs/img'))
 OUT = VID + '/scenes'
 XF = 0.45  # crossfade into each scene, seconds
 INK, BG, ACC, MARK = (0x12, 0x15, 0x1c), (0xf7, 0xf8, 0xfa), (0xfb, 0x92, 0x3c), (0xfd, 0xba, 0x74)
@@ -26,33 +26,48 @@ def ease(t):
     return t * t * (3 - 2 * t)
 
 
-# Scenes: img, duration, cam from/to [scale, fx, fy], cursor from/to (fractions of the picture), click time, caption.
+# Scenes: img (a screenshot of docs/img, from demo/screenshots.mjs), duration, cam from/to [scale, fx, fy], cursor
+# from/to (fractions of the picture), click time, caption, and the chapter shown in the corner. Each scene frames
+# what its caption says, with the cursor on the thing it names.
 SCENES = [
-    dict(kind='title', dur=3.4),
-    dict(img='01-login', dur=4.2, cam=([1, .5, .5], [1.75, .25, .55]), cur=([.40, .30], [.244, .647]), click=3.1,
-         cap='Sign in with a password, a passkey or your company’s single sign-on.'),
-    dict(img='02-dashboard', dur=4.6, cam=([1, .5, .5], [1.35, .4, .42]), cur=([.244, .647], [.298, .29]),
-         cap='The dashboard: what the node stores, the disk left, the largest buckets.'),
-    dict(img='03-buckets', dur=4.8, cam=([1.15, .5, .5], [1.6, .3, .5]), cur=([.5, .3], [.127, .412]), click=None,
-         cap='Mirrors sit under their bucket, in brown. Public buckets wear a blue tag.'),
-    dict(img='04-preview', dur=4.6, cam=([1, .5, .5], [1.45, .78, .55]), cur=([.3, .6], [.760, .955]), click=3.9,
-         cap='A real file browser: previews, links that expire, rename and move.'),
-    dict(img='05-usage', dur=5.2, cam=([1.2, .32, .25], [1.2, .32, .72]), cur=([.25, .45], [.18, .9]),
-         cap='Every bucket has its charts: storage and S3 calls, from 24 hours to 30 days.'),
-    dict(img='06-public', dur=5.2, cam=([1.05, .5, .45], [1.55, .35, .5]), cur=([.6, .3], [.255, .517]),
-         cap='Public buckets: Johnny’s address or your own domain, HTTPS and a cache you can purge.'),
-    dict(img='07-mirror', dur=5.4, cam=([1.05, .5, .45], [1.5, .45, .48]), cur=([.5, .7], [.563, .496]),
-         cap='A mirror that a stolen key cannot erase, with days of history behind it.'),
-    dict(img='08-checks', dur=4.8, cam=([1.05, .55, .5], [1.45, .62, .55]), cur=([.8, .3], [.647, .524]),
-         cap='Backup checks: last night’s folder is there, the dump has a size, the archive opens.'),
-    dict(img='09-bell', dur=4.6, cam=([1.5, .82, .2], [1.12, .47, .42]), cur=([.885, .039], [.469, .287]), click=0.7,
-         cap='When something is wrong, Johnny says so: the bell, email, Slack, Discord, Telegram.'),
-    dict(img='10-users', dur=4.6, cam=([1.05, .55, .5], [1.45, .55, .6]), cur=([.917, .235], [.606, .635]),
-         cap='Admins run the server. Users see their own buckets, and use S3 — nothing else.'),
-    dict(img='11-confirm', dur=4.2, cam=([1.0, .5, .5], [1.7, .5, .56]), cur=([.5, .8], [.613, .625]),
-         cap='What cannot be undone asks first: type the name to confirm.'),
-    dict(img='12-dark', dur=3.8, cam=([1.0, .5, .5], [1.25, .5, .45]), cur=None,
-         cap='Light or dark, as you like it.'),
+    dict(kind='title', dur=3.2),
+    dict(img='dashboard', ch='01 · Files', dur=3.8, cam=([1.0, .5, .3], [1.3, .35, .27]), cur=([.6, .6], [.3, .27]),
+         cap='What this server stores, and the disk it has left.'),
+    dict(img='photos', ch='01 · Files', dur=3.8, cam=([1.15, .45, .4], [1.5, .3, .48]), cur=([.5, .3], [.14, .495]), click=3.0,
+         cap='Open a bucket: a real file browser. Click a photo…'),
+    dict(img='preview', ch='01 · Files', dur=3.6, cam=([1.2, .6, .4], [1.6, .8, .33]), cur=([.14, .495], [.81, .29]),
+         cap='…a preview, with its key, size and type.'),
+    dict(img='share', ch='01 · Files', dur=4.4, cam=([1.3, .5, .5], [1.75, .5, .58]), cur=([.6, .3], [.63, .675]), click=3.4,
+         cap='Share it with a link that expires: that one file, for a day or a week.'),
+    dict(img='keys', ch='02 · Keys', dur=4.6, cam=([1.15, .42, .16], [1.4, .36, .3]), cur=([.7, .1], [.16, .3]),
+         cap='A key per app: the secret shown once, the .env lines ready to paste.'),
+    dict(img='transfer', ch='03 · Transfers', dur=4.4, cam=([1.05, .45, .14], [1.35, .42, .17]), cur=([.7, .4], [.33, .19]),
+         cap='Bring a client home from DigitalOcean: 8.75 GB moving on the server, 17 MB/s.'),
+    dict(img='transfers', ch='03 · Transfers', dur=4.2, cam=([1.15, .45, .5], [1.3, .42, .55]), cur=([.5, .3], [.13, .52]),
+         cap='And syncs out: backups to R2 every 15 minutes, invoices to the office NAS every night.'),
+    dict(img='public', ch='04 · Publish', dur=4.4, cam=([1.1, .45, .1], [1.45, .35, .13]), cur=([.6, .3], [.26, .125]),
+         cap='A bucket as a website: on your own domain, with HTTPS and a cache you control.'),
+    dict(img='usage', ch='04 · Publish', dur=4.8, cam=([1.2, .47, .3], [1.2, .47, .68]), cur=([.7, .38], [.39, .7]),
+         cap='Every bucket’s numbers: storage, and the calls on the S3 API.'),
+    dict(kind='night', dur=2.8),
+    dict(img='mirror', ch='05 · The night a key was stolen', dur=4.6, cam=([1.05, .45, .2], [1.3, .45, .22]), cur=([.7, .5], [.45, .26]),
+         cap='Server A backs up to db-backups every night. A mirror copies it where no key can write.'),
+    dict(img='bell', ch='05 · The night a key was stolen', dur=4.8, cam=([1.0, .5, .4], [1.25, .45, .5]), cur=([.885, .04], [.06, .57]), click=0.5,
+         cap='Someone breaks into server A and deletes every backup with its key. Johnny sees it.'),
+    dict(img='usage-attack', ch='05 · The night a key was stolen', dur=3.4, cam=([1.15, .5, .4], [1.45, .7, .43]), cur=([.5, .45], [.87, .5]),
+         cap='456 MB, then nothing.'),
+    dict(img='mirror-frozen', ch='05 · The night a key was stolen', dur=4.2, cam=([1.0, .5, .2], [1.2, .45, .14]), cur=([.6, .5], [.1, .17]),
+         cap='The mirror did not follow. It froze, with everything in it.'),
+    dict(img='mirror-history', ch='05 · The night a key was stolen', dur=4.6, cam=([1.1, .45, .5], [1.4, .38, .62]), cur=([.6, .3], [.14, .645]),
+         cap='Last night’s dumps, all there: download them, or copy them back.'),
+    dict(img='backup-checks', ch='05 · The night a key was stolen', dur=4.0, cam=([1.1, .55, .3], [1.35, .62, .3]), cur=([.9, .2], [.63, .43]),
+         cap='And the morning’s backup checks say what is missing.'),
+    dict(img='users', ch='06 · Yours', dur=4.0, cam=([1.1, .55, .4], [1.35, .55, .5]), cur=([.9, .2], [.606, .534]),
+         cap='Admins run the server; a user sees only their own buckets.'),
+    dict(img='audit', ch='06 · Yours', dur=4.0, cam=([1.0, .5, .4], [1.25, .55, .5]), cur=([.9, .2], [.6, .525]),
+         cap='Every sign-in and every change, in the audit log.'),
+    dict(img='updates', ch='06 · Yours', dur=4.4, cam=([1.05, .55, .3], [1.25, .55, .22]), cur=([.5, .6], [.8, .225]),
+         cap='And every night it updates itself — and the server — on a machine you own.'),
     dict(kind='outro', dur=4.4),
 ]
 
@@ -119,6 +134,21 @@ def caption_sprite(s):
     return surface_to_bgr(surf)
 
 
+def chapter_sprite(s):
+    """The chapter, just above the caption: a small dark tab with orange letters."""
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, 60)
+    ctx = cairo.Context(surf)
+    e = text(ctx, s.upper(), 22, cairo.FONT_WEIGHT_BOLD, 'Geist Mono')
+    pw, ph = e.x_advance + 40, 40
+    x = (W - pw) / 2
+    ctx.set_source_rgba(*rgb(INK), .92)
+    rounded(ctx, x, 10, pw, ph, 10); ctx.fill()
+    ctx.set_source_rgb(*rgb(ACC)); text(ctx, s.upper(), 22, cairo.FONT_WEIGHT_BOLD, 'Geist Mono')
+    ctx.move_to(x + 20, 10 + ph / 2 + 8); ctx.show_text(s.upper())
+    surf.flush()
+    return surface_to_bgr(surf)
+
+
 def cursor_sprite():
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, 64, 80)
     ctx = cairo.Context(surf)
@@ -165,13 +195,24 @@ def pic(name):
 def card(kind):
     surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
     ctx = cairo.Context(surf)
-    ctx.set_source_rgb(*rgb(BG)); ctx.paint()
+    night = kind == 'night'
+    ctx.set_source_rgb(*rgb(INK if night else BG)); ctx.paint()
     # a faint dotted grid, as on the site's hero
-    ctx.set_source_rgba(*rgb(INK), .06)
+    ctx.set_source_rgba(*(rgb(BG) if night else rgb(INK)), .06)
     for gx in range(0, W, 36):
         for gy in range(0, H, 36):
             ctx.arc(gx + 18, gy + 18, 1.6, 0, 2 * math.pi); ctx.fill()
-    if kind == 'title':
+    if night:
+        s = '02:14'
+        e = text(ctx, s, 150, cairo.FONT_WEIGHT_BOLD, 'Geist Mono')
+        ctx.set_source_rgb(*rgb(ACC)); ctx.move_to((W - e.x_advance) / 2, 470); ctx.show_text(s)
+        s = 'Server A is hacked.'
+        e = text(ctx, s, 96, cairo.FONT_WEIGHT_BOLD, 'Caveat')
+        ctx.set_source_rgb(1, 1, 1); ctx.move_to((W - e.x_advance) / 2, 640); ctx.show_text(s)
+        s = 'Its S3 key is in its .env. What happens to its backups?'
+        e = text(ctx, s, 36)
+        ctx.set_source_rgba(1, 1, 1, .7); ctx.move_to((W - e.x_advance) / 2, 740); ctx.show_text(s)
+    elif kind == 'title':
         logo(ctx, W / 2 - 60, 270, 120)
         ctx.set_source_rgb(*rgb(INK))
         e = text(ctx, 'Johnny', 112, cairo.FONT_WEIGHT_BOLD)
@@ -257,6 +298,13 @@ def frame(i, t):
             spr = cv2.resize(spr, None, fx=press, fy=press, interpolation=cv2.INTER_AREA)
             al = cv2.resize(al, None, fx=press, fy=press, interpolation=cv2.INTER_AREA)
         blend(out, spr, al, int(ox - 8), int(oy - 6))
+    if sc.get('ch'):
+        if 'chspr' not in sc:
+            sc['chspr'] = chapter_sprite(sc['ch'])
+        spr, al = sc['chspr']
+        o = ease((t - 0.3) / 0.4) * (1 - ease((t - sc['dur'] + 0.35) / 0.3))
+        if o > 0:
+            blend(out, spr, al, 0, H - 205 + int(12 * (1 - o)), o)
     if sc.get('cap'):
         if 'capspr' not in sc:
             sc['capspr'] = caption_sprite(sc['cap'])

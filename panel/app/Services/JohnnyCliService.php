@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Mirror\MirrorKey;
 use App\Models\BucketMirror;
 use App\Models\GlobalKey;
-use App\Support\Format;
 use App\Support\KeyScopes;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
@@ -218,9 +217,10 @@ class JohnnyCliService
     }
 
     /**
-     * Parse the counters of `garage bucket info`: "Size: 510.9 MiB (535.8 MB)", "Objects: 35" and,
-     * when quotas are set, "maximum size: 10.0 GiB (10.7 GB)" / "maximum number of objects: 1000".
-     * Sizes are what Garage prints, rounded to one decimal.
+     * Parse the counters of `garage bucket info`: "Size: 8.4 MB (8.0 MiB)", "Objects: 35" and, when
+     * quotas are set, "maximum size: 2.7 GB (2.5 GiB)" / "maximum number of objects: 1000". Garage
+     * prints each size twice, in decimal (MB = 1000²) and binary units (MiB = 1024²), in either order,
+     * rounded to one decimal: the binary one is read, with the unit it says.
      *
      * @return array{size: ?int, objects: ?int, max_size: ?int, max_objects: ?int}
      */
@@ -229,11 +229,29 @@ class JohnnyCliService
         $number = fn (string $value) => (int) preg_replace('/\D/', '', $value);
 
         return [
-            'size' => preg_match('/^\s*Size:\s*([^(\n]+)/mi', $raw, $m) ? Format::parseBytes(trim($m[1])) : null,
+            'size' => preg_match('/^\s*Size:\s*(.+)$/mi', $raw, $m) ? $this->garageBytes($m[1]) : null,
             'objects' => preg_match('/^\s*Objects:\s*([\d,.]+)/mi', $raw, $m) ? $number($m[1]) : null,
-            'max_size' => preg_match('/maximum size:\s*([^(\n]+)/i', $raw, $m) ? Format::parseBytes(trim($m[1])) : null,
+            'max_size' => preg_match('/maximum size:\s*(.+)$/mi', $raw, $m) ? $this->garageBytes($m[1]) : null,
             'max_objects' => preg_match('/maximum number of objects:\s*([\d,.]+)/i', $raw, $m) ? $number($m[1]) : null,
         ];
+    }
+
+    /** "2.7 GB (2.5 GiB)" → the bytes of 2.5 GiB; "535.8 MB" alone → 535,800,000; "0 B" → 0. */
+    private function garageBytes(string $line): ?int
+    {
+        if (! preg_match_all('/(\d+(?:[.,]\d+)?)\s*([KMGTP]?)(i?)B\b/i', $line, $all, PREG_SET_ORDER)) {
+            return null;
+        }
+        $pick = $all[0];
+        foreach ($all as $match) {
+            if (strtolower($match[3]) === 'i') {
+                $pick = $match;
+                break;
+            }
+        }
+        $power = (int) strpos(' KMGTP', strtoupper($pick[2]) ?: ' ');
+
+        return (int) round((float) str_replace(',', '.', $pick[1]) * (($pick[3] !== '' ? 1024 : 1000) ** $power));
     }
 
     /**

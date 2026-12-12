@@ -61,8 +61,10 @@ Then `demo/seed-panel.php` fills the panel:
 - **A mirror** of `db-backups`, run for real with rclone (every day kept 7 days, every week kept 60).
 - **A public bucket**: `website-assets` on `cdn.acme.test`, with cache rules. The nginx cache and the
   Caddy sites of a server are not there: the page shows the settings, the address does not answer.
-- **Three backup checks**, run for real: the Postgres dumps pass, this month's invoices and the Redis
-  snapshot (random bytes, not gzip) fail — so the bell has something to say.
+- **Three backup checks**, run for real — the Postgres dumps, the Redis snapshot (a real gzip) and the
+  October invoices: all three pass, until `demo/attack.php`.
+- **A size limit** on `website-assets` (2.5 GB, 5,000 objects) and an **expiry rule** on `app-logs`
+  (`nginx/` after 30 days, unfinished uploads after 7).
 - **Notifications** and **30 days of usage history** (generated, the same on every machine), so the
   Usage tab has charts from the first minute.
 - **The Updates page** reads `demo/.state/update-state.json`, a quiet night written by `up.sh`; its
@@ -82,6 +84,9 @@ npm --prefix demo install
 node demo/screenshots.mjs            # writes docs/img/*.jpg
 ```
 
+Run it on a fresh demo (`bash demo/down.sh --wipe && bash demo/up.sh`): it ends with `demo/attack.php`,
+for the pictures of the night db-backups is emptied. `NO_ATTACK=1` skips that part.
+
 The script signs in, captures every page in light mode (plus dashboard, file browser and
 transfers in dark mode), creates and deletes a temporary read-only key for all buckets to show
 the one-time credentials card, and starts and cancels a 2FA enrolment to show the QR code. For
@@ -99,9 +104,27 @@ Transfers need `rclone` on the `PATH` (`brew install rclone`, `apt install rclon
 without another provider, add a connection of type **Johnny** that points at the demo's own S3
 endpoint with the demo key, and copy one bucket into another.
 
-The demo has no cron: scheduled syncs start while a Transfers page is open. To run them like a
-server does, keep the scheduler going in another terminal:
+`demo/up.sh` also starts the panel's scheduler (`php artisan schedule:work`, stopped by `down.sh`), as
+cron does on a server: scheduled syncs, mirror runs, backup checks, the activity check and the usage
+charts run on their own.
+
+## The night a key is stolen
 
 ```bash
-cd panel && php artisan schedule:work
+php demo/attack.php
 ```
+
+Server A backs up to `db-backups` with the `backup-agent` key. The script plays the night someone breaks
+into it: with that key it deletes every object in `db-backups` through the S3 API, as an attacker would.
+Then the panel does what it does on a server, with its own code: the activity check raises *Many files
+deleted from db-backups*, the mirror runs and freezes its history instead of following the deletion,
+and the backup checks fail. Open the bell, the Mirror tab of `db-backups` and `db-backups-mirror` →
+`history/`: last night's dumps are all there. `bash demo/down.sh --wipe && bash demo/up.sh` starts over.
+
+## Sample transfers for the screenshots
+
+A laptop has no DigitalOcean Spaces, R2 or office NAS, so the Transfers pages would show nothing to
+look at. `php demo/showcase.php transfers` writes four sample connections, four syncs, their runs and
+one import at work straight into the panel's database; `php demo/showcase.php clean` removes them.
+`demo/screenshots.mjs` stages them, takes its pictures and cleans up — none of them is due while they
+exist, so the scheduler never tries to reach those providers.

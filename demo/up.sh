@@ -160,9 +160,22 @@ curl -fsS -o /dev/null "$PANEL_URL/up" || die "Panel did not start; see $STATE/l
 
 # --- Sample data (first run only) --------------------------------------------
 if [[ ! -f "$STATE/.seeded" ]]; then
+  artisan cache:clear >/dev/null   # alerts said once in a demo before this one are said again
   bash "$DEMO_DIR/seed.sh"
   touch "$STATE/.seeded"
 fi
+
+# The scheduler, as cron runs it on a server: syncs, mirrors, backup checks, alerts, usage.
+if ! is_running "$STATE/scheduler.pid"; then
+  log "Starting the scheduler"
+  (
+    cd "$PANEL_DIR"
+    APP_ENV=demo nohup php artisan schedule:work >"$STATE/logs/scheduler.log" 2>&1 </dev/null &
+    echo $! >"$STATE/scheduler.pid"
+  )
+fi
+# Its first tick, now: the pages that check the scheduler see it alive from the first minute.
+artisan johnny:syncs:run >/dev/null 2>&1 || true
 
 cat <<EOF
 
@@ -173,6 +186,7 @@ cat <<EOF
   S3        $S3_URL  (credentials: $STATE/credentials/default-s3.env)
   CLI       $JOHNNY bucket list
 
+  The attack:  php demo/attack.php   (a stolen key empties db-backups; see what Johnny does)
   Screenshots: npm --prefix demo install && node demo/screenshots.mjs
   Stop:        bash demo/down.sh   (add --wipe to delete all demo data)
 
