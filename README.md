@@ -179,6 +179,8 @@ What the panel does, page by page:
 - **Access keys** — keys for chosen buckets or for all buckets, each with one scope — see [Access keys and scopes](#access-keys-and-scopes).
 - **Transfers** — import and export buckets from and to other S3 providers and SFTP servers, once or on a schedule — see [Transfers and scheduled syncs](#transfers-and-scheduled-syncs).
 - **Jump to…** (`Ctrl`/`⌘` + `K`, or `/`) — go to any page or bucket by typing its name.
+- **Settings → Account** — your name, the email you sign in with, and your password.
+- **Settings → Email** — the mail server for password resets and codes by email, with a test message.
 - **Settings → Domains** — move the S3 API or the panel to another domain: the certificate first, then the switch — see [Changing the domains](#changing-the-domains).
 
 The **Updates** page (arrow icon in the bar) shows the installed version and lets you check, start and configure updates of Johnny and of the server's packages — see [Updating](#updating). The panel has no roles: every signed-in user is an administrator and can use it.
@@ -462,11 +464,13 @@ The website, [johnny.web.ap.it](https://johnny.web.ap.it), is built from `tools/
 
 ---
 
-## Configuring SMTP for Password Reset
+## Email (password resets and codes by email)
 
-By default the panel uses `MAIL_MAILER=log`, which means outbound emails (including password-reset links) are **not sent** — they are only written to the Laravel log.
+The panel sends two kinds of email: password-reset links and codes by email. Out of the box it uses `MAIL_MAILER=log`: messages are **not sent**, only written to `panel/storage/logs/laravel.log`.
 
-To enable real email delivery, edit `panel/.env` and set the SMTP variables:
+**From the panel:** **Settings → Email** (behind *confirm it is you*) — sending through SMTP or to the log, host, port, encryption, user name, password, sender address and name — then **Send test**, which shows the mail server's own error when it fails. What is saved there wins over the `MAIL_*` lines of `panel/.env` (the password is stored encrypted with `APP_KEY`); **Use panel/.env** goes back to them.
+
+**Or in `panel/.env`:**
 
 ```dotenv
 MAIL_MAILER=smtp
@@ -474,29 +478,25 @@ MAIL_HOST=smtp.example.com
 MAIL_PORT=587
 MAIL_USERNAME=your-smtp-user@example.com
 MAIL_PASSWORD=your-smtp-password
-MAIL_SCHEME=tls
+MAIL_SCHEME=smtp            # smtp = STARTTLS (587), smtps = TLS from the start (465)
 MAIL_FROM_ADDRESS=noreply@yourdomain.com
 MAIL_FROM_NAME="Johnny Panel"
 ```
 
-Then rebuild the config cache:
-
-```bash
-sudo -u www-data php /opt/johnny/panel/artisan config:cache
-```
+then `sudo -u www-data php /opt/johnny/panel/artisan config:cache`. `MAIL_SCHEME=tls` and `ssl`, which earlier versions wrote, are read as `smtp` and `smtps`.
 
 **Common SMTP providers:**
 
-| Provider | Host | Port | Scheme |
+| Provider | Host | Port | Encryption |
 |---|---|---|---|
-| **Mailgun** | `smtp.mailgun.org` | 587 | tls |
-| **Amazon SES** | `email-smtp.<region>.amazonaws.com` | 587 | tls |
-| **Brevo (Sendinblue)** | `smtp-relay.brevo.com` | 587 | tls |
-| **Postmark** | `smtp.postmarkapp.com` | 587 | tls |
-| **Gmail** | `smtp.gmail.com` | 587 | tls |
-| **Generic SMTP** | your provider's host | 465 (ssl) / 587 (tls) | ssl / tls |
+| **Mailgun** | `smtp.mailgun.org` | 587 | STARTTLS |
+| **Amazon SES** | `email-smtp.<region>.amazonaws.com` | 587 | STARTTLS |
+| **Brevo (Sendinblue)** | `smtp-relay.brevo.com` | 587 | STARTTLS |
+| **Postmark** | `smtp.postmarkapp.com` | 587 | STARTTLS |
+| **Gmail** | `smtp.gmail.com` | 587 | STARTTLS |
+| **Generic SMTP** | your provider's host | 587 / 465 | STARTTLS / TLS |
 
-Once configured, users can click **"Forgot your password?"** on the login page and receive a reset link via email.
+Once configured, **"Forgot your password?"** on the sign-in page sends a reset link by email.
 
 ---
 
