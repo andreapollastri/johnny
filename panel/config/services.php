@@ -46,6 +46,10 @@ return [
         // S3 URL rclone uses for imports and exports run on this server (e.g. http://127.0.0.1:3900,
         // which skips Caddy and TLS). Empty: the public GARAGE_ENDPOINT.
         'internal_endpoint' => env('GARAGE_INTERNAL_ENDPOINT'),
+        // Garage's Prometheus metrics (admin API, metrics_token of /etc/johnny/garage.toml): the
+        // count of delete and write calls, for the alerts on unusual activity. Written by migration 013.
+        'metrics_url' => env('GARAGE_METRICS_URL', 'http://127.0.0.1:3903/metrics'),
+        'metrics_token' => env('GARAGE_METRICS_TOKEN'),
     ],
 
     'johnny' => [

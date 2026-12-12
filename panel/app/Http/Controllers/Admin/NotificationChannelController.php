@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Activity\ActivitySettings;
 use App\Audit\Audit;
 use App\Http\Controllers\Controller;
 use App\Models\NotificationChannel;
@@ -26,7 +27,29 @@ class NotificationChannelController extends Controller
             'channels' => NotificationChannel::query()->where('type', '!=', NotificationChannel::PANEL)->orderBy('name')->get(),
             'types' => NotificationChannel::TYPES,
             'events' => Events::grouped(),
+            'activity' => ActivitySettings::get(),
+            'metrics' => filled(config('services.garage.metrics_token')),
         ]);
+    }
+
+    /**
+     * The thresholds of the alerts on unusual activity.
+     */
+    public function activity(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'window' => ['required', 'integer', 'between:10,1440'],
+            'deleted_percent' => ['required', 'integer', 'between:1,100'],
+            'min_objects' => ['required', 'integer', 'between:1,10000000'],
+            'delete_calls' => ['required', 'integer', 'between:1,100000000'],
+            'write_calls' => ['required', 'integer', 'between:1,100000000'],
+            'mirror_percent' => ['required', 'integer', 'between:1,100'],
+        ]);
+
+        ActivitySettings::save(['enabled' => $request->boolean('enabled')] + array_map('intval', $validated));
+        Audit::action('notifications.activity-thresholds', null, ['attributes' => ActivitySettings::get()]);
+
+        return redirect()->route('notification-channels.index')->with('status', 'Unusual activity: thresholds saved.');
     }
 
     public function store(Request $request): RedirectResponse

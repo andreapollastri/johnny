@@ -22,3 +22,6 @@ Schedule::command('johnny:mirrors')->everyMinute()->runInBackground()->withoutOv
 
 // Backup checks: is last night's backup there, big enough, and does it open?
 Schedule::command('johnny:backup-checks')->everyMinute()->runInBackground()->withoutOverlapping(720);
+
+// Unusual activity: buckets losing many files, bursts of delete or write calls.
+Schedule::command('johnny:activity:check')->everyFiveMinutes()->withoutOverlapping(10);

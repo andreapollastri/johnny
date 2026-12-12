@@ -82,6 +82,7 @@ Route::middleware(['auth'])->group(function () {
         // Where notifications go, and which.
         Route::get('/settings/notifications', [NotificationChannelController::class, 'index'])->name('notification-channels.index');
         Route::post('/settings/notifications', [NotificationChannelController::class, 'store'])->name('notification-channels.store');
+        Route::put('/settings/notifications/activity', [NotificationChannelController::class, 'activity'])->name('notification-channels.activity');
         Route::put('/settings/notifications/{channel}', [NotificationChannelController::class, 'update'])->whereNumber('channel')->name('notification-channels.update');
         Route::delete('/settings/notifications/{channel}', [NotificationChannelController::class, 'destroy'])->whereNumber('channel')->name('notification-channels.destroy');
         Route::post('/settings/notifications/{channel}/test', [NotificationChannelController::class, 'test'])->whereNumber('channel')->middleware('throttle:12,1')->name('notification-channels.test');

@@ -25,6 +25,48 @@
     <div class="form-actions"><button type="submit" class="btn btn-primary">Save</button></div>
 </form>
 
+{{-- Unusual activity --}}
+<form method="POST" action="{{ route('notification-channels.activity') }}" class="card">
+    @csrf
+    @method('PUT')
+    <h2>Unusual activity</h2>
+    <p class="card-sub">Every five minutes Johnny counts the files of each bucket and, from Garage, the delete and write calls on the S3 API. A sharp drop or a burst sends “Many files deleted or overwritten”: what a stolen key, or a script gone wrong, looks like.</p>
+    <label class="checkbox-inline">
+        <input type="checkbox" name="enabled" value="1" @checked(old('enabled', $activity['enabled']))>
+        Watch for unusual activity
+    </label>
+    <div class="form-grid mt-2">
+        <div class="field">
+            <label for="activity_window">Looking at the last</label>
+            <div class="input-group"><input type="number" id="activity_window" name="window" value="{{ old('window', $activity['window']) }}" min="10" max="1440" required><span class="input-suffix">minutes</span></div>
+        </div>
+        <div class="field">
+            <label for="activity_deleted">A bucket loses at least</label>
+            <div class="input-group"><input type="number" id="activity_deleted" name="deleted_percent" value="{{ old('deleted_percent', $activity['deleted_percent']) }}" min="1" max="100" required><span class="input-suffix">% of its files or size</span></div>
+        </div>
+        <div class="field">
+            <label for="activity_min">…and at least</label>
+            <div class="input-group"><input type="number" id="activity_min" name="min_objects" value="{{ old('min_objects', $activity['min_objects']) }}" min="1" required><span class="input-suffix">files</span></div>
+        </div>
+        <div class="field">
+            <label for="activity_deletes">Delete calls, all buckets</label>
+            <div class="input-group"><input type="number" id="activity_deletes" name="delete_calls" value="{{ old('delete_calls', $activity['delete_calls']) }}" min="1" required><span class="input-suffix">or more</span></div>
+        </div>
+        <div class="field">
+            <label for="activity_writes">Uploads and copies, all buckets</label>
+            <div class="input-group"><input type="number" id="activity_writes" name="write_calls" value="{{ old('write_calls', $activity['write_calls']) }}" min="1" required><span class="input-suffix">or more</span></div>
+        </div>
+        <div class="field">
+            <label for="activity_mirror">A mirror run sees deleted or overwritten</label>
+            <div class="input-group"><input type="number" id="activity_mirror" name="mirror_percent" value="{{ old('mirror_percent', $activity['mirror_percent']) }}" min="1" max="100" required><span class="input-suffix">% of the copy</span></div>
+        </div>
+    </div>
+    @unless ($metrics)
+        <p class="field-hint">The counts of calls need Garage's metrics token in <code>panel/.env</code> (<code>GARAGE_METRICS_TOKEN</code>); <code>johnny update</code> sets it. Until then only the drops in the buckets are watched.</p>
+    @endunless
+    <div class="form-actions"><button type="submit" class="btn btn-primary">Save</button></div>
+</form>
+
 {{-- Channels --}}
 @foreach ($channels as $channel)
     <details class="card channel" @if ($errors->has('channel') && str_starts_with($errors->first('channel'), $channel->name.':')) open @endif>

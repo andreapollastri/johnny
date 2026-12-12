@@ -2,6 +2,7 @@
 
 namespace App\Mirror;
 
+use App\Activity\ActivitySettings;
 use App\Audit\Audit;
 use App\Models\BucketMirror;
 use App\Notify\Alert;
@@ -117,6 +118,18 @@ class MirrorRunner
                 "The mirror of {$mirror->bucket} is frozen",
                 "{$mirror->frozen_reason} The history of the mirror is kept, nothing in it expires, until an admin unlocks it. Check the bucket before you do.",
                 route('buckets.show', $mirror->bucket, false),
+            ));
+        }
+
+        // Below the freeze, still a lot: an alert, the history keeps expiring.
+        $settings = ActivitySettings::get();
+        if (! $suspicious && $settings['enabled'] && count($to) >= BucketMirror::FREEZE_MIN_FILES && $touched / count($to) * 100 >= $settings['mirror_percent']) {
+            Notifier::once('activity.mirror.'.$mirror->id, 6 * 3600, new Alert(
+                'activity.deletions',
+                "Many files deleted or overwritten in {$mirror->bucket}",
+                sprintf('%d deleted and %d overwritten since the last mirror run, %d%% of the copy. Their previous versions are in the history of %s.', $deleted, $changed, (int) round($touched / count($to) * 100), $mirror->mirror_bucket),
+                route('buckets.show', $mirror->bucket, false),
+                ['deleted' => $deleted, 'overwritten' => $changed],
             ));
         }
 

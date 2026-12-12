@@ -355,4 +355,19 @@ class MirrorTest extends TestCase
         $this->expectException(ValidationException::class);
         app(TransferPlanner::class)->prepareLocalBucket('import', 'media-mirror');
     }
+
+    public function test_changes_below_the_freeze_still_alert(): void
+    {
+        $this->fakeCli([
+            'rclone lsjson -R --files-only --no-mimetype --fast-list J:media' => self::lsjson(['a' => 1, 'b' => 2, 'c' => 3, 'd' => 4, 'e' => 99]),
+            'rclone lsjson -R --files-only --no-mimetype --fast-list J:media-mirror/current' => self::lsjson(['a' => 1, 'b' => 2, 'c' => 3, 'd' => 4, 'e' => 5]),
+        ]);
+        $mirror = $this->mirror();
+
+        app(MirrorRunner::class)->run($mirror, 7);
+
+        $this->assertFalse($mirror->fresh()->isFrozen());
+        $this->assertSame('Many files deleted or overwritten in media', $this->admin->notifications()->sole()->data['title']);
+        $this->assertSame(1, $mirror->fresh()->stats['changed']);
+    }
 }
