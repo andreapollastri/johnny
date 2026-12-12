@@ -20,6 +20,7 @@ return [
     ['<code>GARAGE_INTERNAL_ENDPOINT</code>', '<em>empty</em>', 'The endpoint rclone uses for Johnny’s side of a transfer, e.g. <code>http://127.0.0.1:3900</code> to skip the reverse proxy; empty uses <code>GARAGE_ENDPOINT</code>'],
     ['<code>GARAGE_METRICS_TOKEN</code>', '<em>set by the 2.3 update</em>', 'The <code>metrics_token</code> of <code>/etc/johnny/garage.toml</code>: the panel counts delete and write calls for the <a href="/docs/notifications/#activity">alerts on unusual activity</a>'],
     ['<code>GARAGE_METRICS_URL</code>', '<code>http://127.0.0.1:3903/metrics</code>', 'Garage’s Prometheus metrics'],
+    ['<code>JOHNNY_S3_ACCESS_LOG</code>', '<code>/var/log/caddy/johnny-s3-access.log</code>', 'Caddy’s JSON access log of the S3 site: the calls of the <a href="/docs/buckets/#usage">usage charts</a>. Created 0640, group <code>www-data</code>, by the 2.4 update'],
     ['<code>APP_TIMEZONE</code>', '<code>UTC</code>', 'The time zone of the schedules of <a href="/docs/mirrors/">mirrors</a> and <a href="/docs/backup-checks/">backup checks</a>'],
     ['<code>JOHNNY_CLI_BINARY</code>', '<code>/usr/local/bin/johnny</code>', 'The CLI used for buckets, keys and permissions'],
     ['<code>JOHNNY_CLI_SUDO_USER</code>', '<code>johnny</code>', 'Run the CLI as this user through <code>sudo -n</code>; empty to call it directly'],

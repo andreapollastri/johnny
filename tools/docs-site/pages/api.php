@@ -11,8 +11,8 @@ return [
     'title' => 'The Johnny API',
     'nav' => 'The API',
     'h1' => 'The API',
-    'description' => 'The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 52 endpoints for buckets and their settings, mirrors, users, keys and scopes, connections, transfers and syncs — for the tokens of admins.',
-    'lead' => '52 JSON endpoints for the admins of Johnny: buckets and their size limits, mirrors, users and their buckets, keys and scopes, connections, transfers and syncs — and one call that creates a bucket with a key of its own. Objects themselves are read and written with the S3 API, using an access key.',
+    'description' => 'The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 58 endpoints for buckets and their settings, mirrors, users, keys and scopes, connections, transfers and syncs — for the tokens of admins.',
+    'lead' => '58 JSON endpoints for the admins of Johnny: buckets and their size limits, mirrors, users and their buckets, keys and scopes, connections, transfers and syncs — and one call that creates a bucket with a key of its own. Objects themselves are read and written with the S3 API, using an access key.',
     'og' => ['title' => 'A bucket and its key, {in one call}', 'kicker' => 'Docs · Use it'],
     'body' => function () use ($ep) { ?>
 
@@ -75,6 +75,20 @@ TXT, 'bash') ?>
 ]) ?>
 
 <p>A <a href="/docs/mirrors/">mirror</a> bucket answers <code>409</code> to deletion, quotas, CORS and expiry rules, and <code>422</code> to a key with more than <code>read</code> on it.</p>
+
+<h2 id="public">Public buckets</h2>
+<?= table(['Method', 'Path', 'What it does'], [
+    $ep('GET', '/api/public-buckets', 'Every public bucket, with its addresses and cache.'),
+    $ep('GET', '/api/buckets/{bucket}/public', 'One, with the state of the certificate of its domain (<code>ok</code> or <code>pending</code>).'),
+    $ep('PUT', '/api/buckets/{bucket}/public', 'Make it public or change how: <code>{"domain":"cdn.example.com","cache_ttl":86400,"browser_ttl":3600,"rules":[{"match":"prefix","value":"/assets/","cache_ttl":31536000,"browser_ttl":31536000}]}</code>. Fields left out keep their value.'),
+    $ep('POST', '/api/buckets/{bucket}/public/purge', '<code>{"paths":["/index.html","/assets/"]}</code>, or no paths for the whole cache.'),
+    $ep('DELETE', '/api/buckets/{bucket}/public', 'Make it private: its addresses stop answering, its cache goes.'),
+]) ?>
+
+<h2 id="usage">Usage</h2>
+<?= table(['Method', 'Path', 'What it does'], [
+    $ep('GET', '/api/buckets/{bucket}/usage?range=24h', 'Size, objects and S3 calls per step over <code>24h</code>, <code>3d</code>, <code>7d</code> or <code>30d</code>, with the totals — what the Usage tab charts.'),
+]) ?>
 
 <h2 id="mirrors">Mirrors</h2>
 <?= table(['Method', 'Path', 'What it does'], [

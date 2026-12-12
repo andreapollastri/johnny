@@ -1794,7 +1794,7 @@ details.log summary { margin: 0.75rem 0 0.5rem; font-size: 0.875rem; color: var(
 .stat-tile span { color: var(--muted); font-size: 0.8rem; }
 .stat-tile strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 .stat-tile small { color: var(--muted); font-size: 0.8rem; }
-.chart { display: block; width: 100%; height: 12rem; margin-top: 0.5rem; overflow: visible; }
+.chart { display: block; width: 100%; height: auto; max-height: 15rem; margin-top: 0.5rem; overflow: visible; }
 .chart-grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .chart-axis { fill: var(--muted); font-size: 11px; font-family: var(--font); }
 .chart-line { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }

@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\KeyApiController;
 use App\Http\Controllers\Api\MirrorApiController;
 use App\Http\Controllers\Api\ProvisionBucketController;
 use App\Http\Controllers\Api\PublicBucketApiController;
+use App\Http\Controllers\Api\UsageApiController;
 use App\Http\Controllers\Api\ScopeApiController;
 use App\Http\Controllers\Api\SyncApiController;
 use App\Http\Controllers\Api\TransferApiController;
@@ -49,6 +50,9 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
     Route::put('/users/{user}/buckets', [UserApiController::class, 'buckets'])->whereNumber('user')->name('api.users.buckets');
     Route::post('/users/{user}/reset-link', [UserApiController::class, 'resetLink'])->whereNumber('user')->middleware('throttle:6,1')->name('api.users.reset-link');
     Route::delete('/users/{user}', [UserApiController::class, 'destroy'])->whereNumber('user')->name('api.users.destroy');
+
+    // The usage of a bucket over time: ?range=24h|3d|7d|30d.
+    Route::get('/buckets/{bucket}/usage', UsageApiController::class)->where('bucket', '[a-z0-9][a-z0-9._-]{1,254}')->name('api.buckets.usage');
 
     // Public buckets: read by anyone over HTTPS, on Johnny's address or a domain of their own.
     Route::get('/public-buckets', [PublicBucketApiController::class, 'index'])->name('api.public.index');

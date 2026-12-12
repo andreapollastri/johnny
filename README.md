@@ -68,7 +68,7 @@ Point any S3 client at it — the AWS CLI and SDKs, Laravel's `s3` disk, rclone,
 | **Backup checks** | Is last night's backup there, big enough, recent, and does it open? On a schedule, with dated paths |
 | **Notifications** | Bell, email, signed webhooks, Slack, Discord, Telegram: failures, full disks, quotas, updates, sign-ins, mass deletions |
 | **Decrypt and download** | Open OpenSSL, GPG, age, ZIP and 7z files with a password typed once and never stored |
-| **Panel API** | 52 JSON endpoints with an OpenAPI spec, for admins: buckets and their settings, mirrors, users and their buckets, keys and scopes, connections, transfers, syncs, one-call tenant provisioning |
+| **Panel API** | 58 JSON endpoints with an OpenAPI spec, for admins: buckets and their settings, mirrors, users and their buckets, keys and scopes, connections, transfers, syncs, one-call tenant provisioning |
 | **Two-factor auth** | TOTP 2FA + password reset via SMTP on the web panel |
 | **Self-updating** | Nightly cron installs the latest release, runs migrations, and refreshes the panel |
 | **Import, export, sync** | Move buckets from and to other S3 providers and SFTP servers, once or on a schedule (every minute and up) |

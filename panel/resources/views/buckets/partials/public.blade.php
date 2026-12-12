@@ -108,7 +108,7 @@
                         <option value="extension" @selected(($row['match'] ?? '') === 'extension')>Extension</option>
                     </select>
                 </td>
-                <td><input type="text" name="rules[{{ $i }}][value]" class="input-mono" value="{{ $row['value'] ?? '' }}" placeholder="{{ $i === 0 ? 'assets/' : ($i === 1 ? 'html' : '') }}" aria-label="Folder or extension {{ $i + 1 }}"></td>
+                <td><input type="text" name="rules[{{ $i }}][value]" class="input-mono" value="{{ $row['value'] ?? '' }}" placeholder="{{ $i === 0 ? 'assets/ or html' : '' }}" aria-label="Folder or extension {{ $i + 1 }}"></td>
                 <td>{!! $ttlSelect("rules[{$i}][cache_ttl]", (int) ($row['cache_ttl'] ?? 86400), "rule-cache-{$i}") !!}</td>
                 <td>{!! $ttlSelect("rules[{$i}][browser_ttl]", (int) ($row['browser_ttl'] ?? 3600), "rule-browser-{$i}") !!}</td>
             </tr>

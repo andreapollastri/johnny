@@ -131,4 +131,17 @@ class UsageChartsTest extends TestCase
         $this->assertGreaterThan(535_000_000, (int) DB::table('bucket_metrics')->where('bucket', 'media')->value('bytes'));
         $this->assertSame(35, (int) DB::table('bucket_metrics')->where('bucket', 'media')->value('objects'));
     }
+
+    public function test_the_api_gives_the_series(): void
+    {
+        app(BucketMetrics::class)->addCalls('media', now()->subMinutes(20), ['reads' => 5]);
+        \Laravel\Sanctum\Sanctum::actingAs(User::factory()->create());
+
+        $this->getJson('/api/buckets/media/usage?range=24h')->assertOk()
+            ->assertJsonPath('data.totals.reads', 5)
+            ->assertJsonPath('data.step_seconds', 900)
+            ->assertJsonCount(96, 'data.points');
+        $this->getJson('/api/buckets/media/usage?range=1y')->assertStatus(422);
+        $this->getJson('/api/buckets/nope/usage')->assertNotFound();
+    }
 }

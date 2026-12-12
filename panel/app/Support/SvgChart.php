@@ -120,7 +120,7 @@ class SvgChart
 
     private static function frame(string $label, string $body): string
     {
-        return '<svg class="chart" viewBox="0 0 '.self::W.' '.self::H.'" role="img" aria-label="'.e($label).'" preserveAspectRatio="none">'.$body.'</svg>';
+        return '<svg class="chart" viewBox="0 0 '.self::W.' '.self::H.'" role="img" aria-label="'.e($label).'">'.$body.'</svg>';
     }
 
     private static function grid(float $max, callable $format): string

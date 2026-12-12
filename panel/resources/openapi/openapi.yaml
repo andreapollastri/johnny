@@ -57,6 +57,8 @@ tags:
     description: Accounts of the panel — admins, and users with the buckets assigned to them
   - name: Mirrors
     description: A copy of a bucket in <bucket>-mirror, current/ plus history/, that no key can change
+  - name: Public buckets
+    description: Buckets anyone reads over HTTPS, on Johnny's address or a domain of their own, through a cache
 
 components:
   securitySchemes:
@@ -360,6 +362,71 @@ components:
         frozen_reason:
           type: string
           nullable: true
+
+    PublicRule:
+      type: object
+      required: [match, value, cache_ttl, browser_ttl]
+      properties:
+        match:
+          type: string
+          enum: [prefix, extension]
+        value:
+          type: string
+          description: A folder (/assets/) or an extension (css)
+        cache_ttl:
+          type: integer
+          description: Seconds on the server, 0 for not cached
+        browser_ttl:
+          type: integer
+          description: Seconds in browsers (Cache-Control max-age), 0 for no-cache
+
+    PublicBucketRequest:
+      type: object
+      properties:
+        domain:
+          type: string
+          nullable: true
+          description: A domain or subdomain whose DNS points to the server; null for Johnny's address only
+        index_document:
+          type: string
+          default: index.html
+        error_document:
+          type: string
+          nullable: true
+        cache_ttl:
+          type: integer
+          default: 3600
+        browser_ttl:
+          type: integer
+          default: 300
+        max_size_mb:
+          type: integer
+          default: 1024
+        rules:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/PublicRule'
+
+    PublicBucket:
+      allOf:
+        - $ref: '#/components/schemas/PublicBucketRequest'
+        - type: object
+          properties:
+            bucket:
+              type: string
+            url:
+              type: string
+              example: https://cdn.example.com/
+            default_url:
+              type: string
+              example: https://s3.example.com/_public/site-assets/
+            status:
+              type: string
+              enum: [applied, failed, pending]
+            message:
+              type: string
+              nullable: true
 
     Quotas:
       type: object
@@ -2295,3 +2362,148 @@ paths:
       responses:
         '200':
           description: Unlocked
+
+  /api/buckets/{bucket}/usage:
+    parameters:
+      - $ref: '#/components/parameters/Bucket'
+    get:
+      tags: [Buckets]
+      summary: Usage over time
+      description: Size, objects and calls on the S3 API, per step, as the Usage tab charts them. 5-minute samples are kept 3 days, hourly ones 30 days.
+      parameters:
+        - name: range
+          in: query
+          schema:
+            type: string
+            enum: ['24h', '3d', '7d', '30d']
+            default: '24h'
+      responses:
+        '200':
+          description: The series
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      bucket: {type: string}
+                      range: {type: string}
+                      step_seconds: {type: integer}
+                      totals:
+                        type: object
+                        description: reads, writes, deletes, lists, errors, bytes_in, bytes_out over the range
+                      points:
+                        type: array
+                        items:
+                          type: object
+                          description: at, bytes, objects, reads, writes, deletes, lists, errors, bytes_in, bytes_out
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/public-buckets:
+    get:
+      tags: [Public buckets]
+      summary: List public buckets
+      responses:
+        '200':
+          description: Public buckets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PublicBucket'
+
+  /api/buckets/{bucket}/public:
+    parameters:
+      - $ref: '#/components/parameters/Bucket'
+    get:
+      tags: [Public buckets]
+      summary: The public settings of a bucket
+      description: With `certificate` (ok or pending) when it has a domain of its own.
+      responses:
+        '200':
+          description: Public
+        '404':
+          description: The bucket is not public
+    put:
+      tags: [Public buckets]
+      summary: Make a bucket public, or change how
+      description: Fields not sent keep their value (or the default). Garage serves the bucket as a website; nginx caches it on this server; Caddy serves the domain with its certificate. Not the default bucket, not a mirror.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicBucketRequest'
+            example:
+              domain: cdn.example.com
+              cache_ttl: 86400
+              browser_ttl: 3600
+              rules:
+                - {match: prefix, value: /assets/, cache_ttl: 31536000, browser_ttl: 31536000}
+                - {match: extension, value: html, cache_ttl: 300, browser_ttl: 0}
+      responses:
+        '200':
+          description: Changed
+        '201':
+          description: Public
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PublicBucket'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Public buckets]
+      summary: Make it private
+      description: Its addresses stop answering and its cache is deleted; the files stay.
+      responses:
+        '200':
+          description: Private
+        '404':
+          description: The bucket is not public
+
+  /api/buckets/{bucket}/public/purge:
+    parameters:
+      - $ref: '#/components/parameters/Bucket'
+    post:
+      tags: [Public buckets]
+      summary: Purge the cache
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                paths:
+                  type: array
+                  maxItems: 200
+                  items:
+                    type: string
+                  description: Paths to purge; one ending in / purges everything under it. Empty or absent purges everything.
+            example:
+              paths: [/index.html, /assets/]
+      responses:
+        '200':
+          description: Purged
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  removed:
+                    type: integer
+        '502':
+          description: The cache could not be purged
