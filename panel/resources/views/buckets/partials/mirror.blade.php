@@ -4,7 +4,8 @@
 {{-- ===== Mirror (admins) ===== --}}
 @php
     $rows = old('rules', $mirror?->rules ?? BucketMirror::DEFAULT_RULES);
-    $rows = array_values(array_pad(array_values((array) $rows), BucketMirror::MAX_RULES, []));
+    // The rules there are, and one empty row to add another.
+    $rows = array_values(array_pad(array_values((array) $rows), min(BucketMirror::MAX_RULES, count((array) $rows) + 1), []));
     $removing = $mirror?->status === BucketMirror::REMOVING;
 @endphp
 

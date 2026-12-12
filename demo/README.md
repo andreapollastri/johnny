@@ -51,8 +51,22 @@ Ports avoid a real install (3900–3903) and can be changed with `JOHNNY_DEMO_S3
 | `customer-exports` | CSV exports | `billing-service` (RW), `analytics-etl` (R) |
 | `tenant-acme` | created with `POST /api/buckets/provision`, files uploaded with the returned key | its own key (RWO) |
 
-Object contents are random bytes; names, folders and sizes are realistic and deterministic, so
-screenshots look the same on every machine.
+Object contents are random bytes, except the 30 photos, which are the six landscapes of
+`demo/photos/` so the file browser has pictures to preview; names, folders and sizes are realistic and
+deterministic, so screenshots look the same on every machine.
+
+Then `demo/seed-panel.php` fills the panel:
+
+- **Users**: Marta Rossi (*user*, on `invoices-2026` and `website-assets`) and Luca Bianchi (*admin*).
+- **A mirror** of `db-backups`, run for real with rclone (every day kept 7 days, every week kept 60).
+- **A public bucket**: `website-assets` on `cdn.acme.test`, with cache rules. The nginx cache and the
+  Caddy sites of a server are not there: the page shows the settings, the address does not answer.
+- **Three backup checks**, run for real: the Postgres dumps pass, this month's invoices and the Redis
+  snapshot (random bytes, not gzip) fail — so the bell has something to say.
+- **Notifications** and **30 days of usage history** (generated, the same on every machine), so the
+  Usage tab has charts from the first minute.
+- **The Updates page** reads `demo/.state/update-state.json`, a quiet night written by `up.sh`; its
+  buttons answer with an error, as the demo cannot update itself.
 
 ## How the panel talks to Garage here
 

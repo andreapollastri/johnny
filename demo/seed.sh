@@ -33,6 +33,13 @@ put() {
     -H "Content-Type: $type" -T "$TMP/obj" "$S3_URL/$bucket/$key"
 }
 
+# A real file of the repository, so the panel has something to preview.
+putfile() {
+  local bucket="$1" key="$2" file="$3" type="$4"
+  curl -fsS -o /dev/null --aws-sigv4 "aws:amz:johnny:s3" --user "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY" \
+    -H "Content-Type: $type" -T "$file" "$S3_URL/$bucket/$key"
+}
+
 bucket() {
   "$JOHNNY" bucket info "$1" >/dev/null 2>&1 || "$JOHNNY" bucket create "$1" >/dev/null
   # Same defaults the panel applies to new buckets: app key rw+owner, backup key read.
@@ -86,7 +93,7 @@ put media-library videos/product-tour-2026.mp4 $((148 * MB)) video/mp4
 put media-library videos/onboarding-webinar.mp4 $((96 * MB)) video/mp4
 put media-library videos/teaser-15s.mov $((38 * MB)) video/quicktime
 for i in $(seq 4101 4130); do
-  put media-library "photos/2026/09/IMG_$i.jpg" "$((2 * MB)):$((6 * MB))" image/jpeg
+  putfile media-library "photos/2026/09/IMG_$i.jpg" "$DEMO_DIR/photos/photo-$(( (i - 4101) % 6 + 1 )).jpg" image/jpeg
 done
 put media-library podcasts/episode-41.mp3 $((54 * MB)) audio/mpeg
 put media-library podcasts/episode-42.mp3 $((61 * MB)) audio/mpeg
@@ -156,3 +163,6 @@ curl -fsS -o /dev/null "$PANEL_URL/api/buckets" -H "Authorization: Bearer $CI_TO
 
 log "Seed complete"
 "$JOHNNY" bucket list
+
+log "Seeding users, a mirror, a public bucket, backup checks, notifications and usage (panel)"
+(cd "$REPO_ROOT/panel" && APP_ENV=demo php "$DEMO_DIR/seed-panel.php")

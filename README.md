@@ -5,8 +5,9 @@
 </p>
 
 <p align="center">
-  Self-hosted, S3-compatible object storage for a single VPS: <a href="https://garagehq.deuxfleurs.fr/">Garage</a> underneath,<br>
-  HTTPS, nightly backups, self-updates, a JSON API and a web panel on top.
+  Self-hosted, S3-compatible object storage on a server of yours: <a href="https://garagehq.deuxfleurs.fr/">Garage</a> underneath,<br>
+  HTTPS, backups, mirrors no key can erase, backup checks, alerts, public buckets, an audit log,<br>
+  self-updates, a JSON API and a web panel on top. Your data stays in the country you pick.
 </p>
 
 <p align="center">
@@ -28,30 +29,50 @@ sudo bash /opt/johnny/scripts/autoinstall.sh
 
 Point any S3 client at it — the AWS CLI and SDKs, Laravel's `s3` disk, rclone, boto3 — and manage the rest from the browser.
 
+<table>
+  <tr>
+    <td width="50%"><a href="https://johnny.web.ap.it/#films"><img src="docs/media/tour.webp" alt="A minute in the real panel"></a><br><sub><b>▶ <a href="docs/media/tour.mp4">The tour</a></b> — a minute in the real panel, recorded on the local demo</sub></td>
+    <td width="50%"><a href="https://johnny.web.ap.it/#films"><img src="docs/media/cartoon.webp" alt="The night server A was hacked"></a><br><sub><b>▶ <a href="docs/media/cartoon.mp4">The cartoon</a></b> — a stolen key empties the backup bucket; the mirror says no</sub></td>
+  </tr>
+</table>
+
 ## Why Johnny
 
 - **It is just S3.** Garage speaks the S3 API, so the tools you already use keep working. No lock-in, no per-GB bill.
 - **It looks after itself.** TLS certificates, nightly SFTP backups with retention, nightly updates of Johnny and of the server, automatic rollback when an update does not answer.
-- **A panel you will actually open.** Browse and preview files, share a link, set quotas and expiry rules, hand out scoped keys, watch a transfer run.
+- **A copy no key can erase.** A mirror keeps each bucket's files and the history of what was deleted or overwritten. Only Johnny writes there, and a run that looks like mass deletion freezes it: a hacked server can empty its own bucket, not the mirror.
+- **Backups that are checked.** Backup checks look for last night's folder, a dump of some size, an archive that opens — and the bell, email, Slack, Discord, Telegram or a webhook tell you when they do not, or when a bucket suddenly loses its files.
+- **Your data, on the record.** On your server, in the country you pick, with an audit log of every sign-in and change (365 days, deleted accounts pseudonymised), roles, passkeys, a second factor and single sign-on. Open source under MIT.
+- **Publish and measure.** Make a bucket public on your own domain with a cache you control and purge, and see storage and S3 calls of every bucket over 24 hours to 30 days.
 - **Data moves in and out.** Import buckets from AWS S3, R2, Spaces, B2 and any S3 provider, export to them or to an SFTP server, or keep the two in sync every minute.
-- **Everything is scriptable.** A `johnny` CLI on the server and a JSON API with one-call tenant provisioning.
+- **Everything is scriptable.** A `johnny` CLI on the server and a JSON API for admins, with one-call tenant provisioning.
+
+### Who it is for
+
+| Developers & freelancers | Agencies | Sysadmins & DevOps | Web hosters |
+|---|---|---|---|
+| The `s3` disk of your Laravel, Node or Python apps on a server of yours: one bucket and key per project, presigned links, previews, the local demo on your laptop. | A bucket per client in one API call, a user of their own who sees only their buckets, usage charts per bucket, public buckets on the client's domain. | Dumps in a write-only bucket, mirrored where a stolen key cannot reach, checked every morning, alerted in Slack; audit log, SSO, nightly updates. | S3 next to your hosting, on your servers and in your country: per-customer users, size limits in GB, domains with Let's Encrypt, imports from AWS, R2 and Spaces. |
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/img/objects.jpg" alt="File browser"><br><sub><b>File browser</b> — folders, drag and drop, resumable uploads, bulk actions</sub></td>
     <td width="50%"><img src="docs/img/preview.jpg" alt="File preview"><br><sub><b>Preview and share</b> — images, video, audio, PDF, text; links that expire</sub></td>
+    <td width="50%"><img src="docs/img/buckets.jpg" alt="Buckets"><br><sub><b>Buckets</b> — mirrors nested under their bucket, public buckets tagged</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/mirror.jpg" alt="Mirror"><br><sub><b>Mirror</b> — a copy no key can write to, with days of history</sub></td>
+    <td><img src="docs/img/backup-checks.jpg" alt="Backup checks"><br><sub><b>Backup checks</b> — is last night's backup there, and does it open?</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/usage.jpg" alt="Usage"><br><sub><b>Usage</b> — storage and S3 calls, 24 hours to 30 days</sub></td>
+    <td><img src="docs/img/public.jpg" alt="Public bucket"><br><sub><b>Public buckets</b> — your domain, HTTPS, a cache you can purge</sub></td>
   </tr>
   <tr>
     <td><img src="docs/img/transfers.jpg" alt="Transfers and syncs"><br><sub><b>Transfers</b> — import, export and scheduled syncs with other providers</sub></td>
-    <td><img src="docs/img/keys.jpg" alt="Access keys"><br><sub><b>Access keys</b> — per bucket or for all buckets, each with one scope</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/img/bucket-settings.jpg" alt="Bucket settings"><br><sub><b>Bucket settings</b> — quotas, expiry rules, CORS</sub></td>
-    <td><img src="docs/img/dashboard-dark.jpg" alt="Dark mode"><br><sub><b>Dark mode</b> — follows the system, or the toggle in the bar</sub></td>
+    <td><img src="docs/img/usage-dark.jpg" alt="Dark mode"><br><sub><b>Dark mode</b> — follows the system, or the toggle in the bar</sub></td>
   </tr>
 </table>
 
-<sub>Screenshots show the 2.0 panel with sample data. `node demo/screenshots.mjs` takes them again from the [local demo](#local-demo), a real Garage node.</sub>
+<sub>Screenshots show the panel with sample data. `node demo/screenshots.mjs` takes them again from the [local demo](#local-demo), a real Garage node.</sub>
 
 ---
 
@@ -65,11 +86,14 @@ Point any S3 client at it — the AWS CLI and SDKs, Laravel's `s3` disk, rclone,
 | **Web panel** | Dashboard, file browser with previews and share links, bucket quotas / expiry / CORS, scoped access keys, transfers (optional) |
 | **Users and roles** | Admins, and users who see only the buckets assigned to them — in the panel and the API |
 | **Mirrored buckets** | A copy of a bucket no key can change, with the history of what was deleted or overwritten; frozen when a run looks like an attack |
+| **Public buckets** | Read by anyone over HTTPS on Johnny's address or a domain of yours (Let's Encrypt), with a cache on the server and in browsers, rules by folder or extension, and a purge; admins only |
+| **Usage charts** | Storage and S3 calls (reads, listings, writes, deletions) of every bucket over 24 hours, 3, 7 or 30 days, for everyone who can open it |
+| **Audit log** | Sign-ins, attempts and every change, 365 days, CSV export, deleted accounts pseudonymised |
 | **Backup checks** | Is last night's backup there, big enough, recent, and does it open? On a schedule, with dated paths |
 | **Notifications** | Bell, email, signed webhooks, Slack, Discord, Telegram: failures, full disks, quotas, updates, sign-ins, mass deletions |
 | **Decrypt and download** | Open OpenSSL, GPG, age, ZIP and 7z files with a password typed once and never stored |
-| **Panel API** | 58 JSON endpoints with an OpenAPI spec, for admins: buckets and their settings, mirrors, users and their buckets, keys and scopes, connections, transfers, syncs, one-call tenant provisioning |
-| **Two-factor auth** | TOTP 2FA + password reset via SMTP on the web panel |
+| **Panel API** | 58 JSON endpoints with an OpenAPI spec, for admins: buckets and their settings, users and their buckets, mirrors, public buckets, usage, keys and scopes, connections, transfers, syncs, one-call tenant provisioning |
+| **Sign-in** | Passkeys, a second factor (authenticator app, passkey, code by email), single sign-on with any OpenID Connect provider |
 | **Self-updating** | Nightly cron installs the latest release, runs migrations, and refreshes the panel |
 | **Import, export, sync** | Move buckets from and to other S3 providers and SFTP servers, once or on a schedule (every minute and up) |
 | **Local demo** | `bash demo/up.sh` boots Garage, seeds sample data and serves the panel on your laptop |
@@ -104,7 +128,7 @@ flowchart TB
 
 ## Requirements
 
-- **Ubuntu 24.04 LTS** on the primary VPS
+- **Ubuntu** on the primary VPS
 - **DNS** `A`/`AAAA` record pointing your chosen hostname to the server **before** installation (Let's Encrypt needs to validate the domain)
 - For each backup target: **SSH/SFTP** reachable from the primary, with a user that can write under the remote path
 
@@ -153,7 +177,7 @@ Then configure TLS yourself — see `config/caddy-johnny.caddy.example` or `conf
 
 ## Web Panel
 
-The optional Laravel panel is a quiet, keyboard-friendly interface to everything on the node: **buckets**, **objects**, **access keys**, and **transfers** to and from other providers. One bar on top, light and dark, no build step.
+The optional Laravel panel is a quiet, keyboard-friendly interface to everything on the node: **buckets**, **objects**, **access keys**, **mirrors**, **public buckets** and **transfers** to and from other providers. One bar on top, Settings in sections, light and dark, no build step. Whatever cannot be undone asks first in a dialog of the panel — deleting a bucket asks for its name.
 
 | | |
 |---|---|
@@ -169,17 +193,28 @@ The optional Laravel panel is a quiet, keyboard-friendly interface to everything
 | **New transfer** — in or out, copy or mirror, once or kept in sync | **A sync** — schedule, pause, run now, latest runs |
 | ![A running transfer](docs/img/transfer.jpg) | ![SFTP connection](docs/img/sftp.jpg) |
 | **A transfer** — live progress, speed, log, cancel | **Connections** — S3 providers and SFTP servers |
+| ![Usage](docs/img/usage.jpg) | ![Public bucket](docs/img/public.jpg) |
+| **Usage** — storage and S3 calls, 24 hours to 30 days | **Public** — Johnny's address or your domain, cache rules, purge |
+| ![Mirror](docs/img/mirror.jpg) | ![Backup checks](docs/img/backup-checks.jpg) |
+| **Mirror** — rules, last run, history kept | **Backup checks** — what should be there, checked on a schedule |
+| ![Notifications](docs/img/notifications.jpg) | ![Users](docs/img/users.jpg) |
+| **Notifications** — channels, the bell, unusual activity | **Users** — admins, users and their buckets |
+| ![Expiry](docs/img/expiry.jpg) | ![Type to confirm](docs/img/confirm.jpg) |
+| **Expiry** — what the rules do, in plain words | **Confirmations** — type the name to delete a bucket |
 | ![Jump to](docs/img/palette.jpg) | ![Updates](docs/img/updates.jpg) |
 | **Jump to…** — `Ctrl`/`⌘` + `K` or `/`: any page or bucket by name | **Updates** — channel, nightly updates, server packages |
 | ![Settings](docs/img/settings.jpg) | ![Sign in](docs/img/login.jpg) |
-| **Settings** — TOTP 2FA and API tokens | **Sign in** — password reset by email, two-factor challenge |
+| **Settings** — sign-in and security, API tokens (admins) | **Sign in** — password, passkey, single sign-on |
 
 What the panel does, page by page:
 
 - **Dashboard** — stored data, disk space, largest buckets, latest transfers.
 - **Buckets → Objects** — folders, drag and drop of files and folders, resumable uploads in chunks (no `php.ini` limits to raise), previews (images, video, audio, PDF, text), rename/move, bulk delete, temporary share links (presigned URLs, up to 7 days), filter by name prefix.
 - **Buckets → Access keys** — create a key for one bucket, or grant an existing key a scope there.
-- **Buckets → Settings** — quotas (size in steps of 0.25 GB, object count; admins), expiry rules (delete after N days, abort incomplete multipart uploads), CORS.
+- **Buckets** — mirrors nested under their bucket with a brown *mirror* tag, public buckets with a blue tag; the `default` bucket is hidden unless **Settings → Buckets** shows it (it stays protected).
+- **Buckets → Usage** — for everyone who can open the bucket: stored size and objects (every five minutes), and the calls on the S3 API — reads, listings, writes, deletions — over the last 24 hours, 3, 7 or 30 days.
+- **Buckets → Settings** — in sections: *Usage and limits* (any size in GB, in steps of 0.25 — 0.75, 150, 2000 —, object count; admins), *Expiry* (delete after N days, abort incomplete multipart uploads, with what the rules do now in plain words and an example), *Browser access* (CORS) and the *Danger zone*.
+- **Buckets → Public** (admins) — anyone reads the files over HTTPS without a key: on `https://<s3 host>/_public/<bucket>/`, or on a domain of yours with a certificate from Let's Encrypt; index and error documents; a cache on the server and in browsers, by folder or extension, with a size cap; purge everything or some paths. Writing still needs a key and the list of files is never shown.
 - **Buckets → Mirror** (admins) — copy the bucket into `<bucket>-mirror`, `current/` plus `history/<time>/` of what was deleted or overwritten, on rules (every day at 04:00, 7 days by default); only Johnny's own key writes there, every other key at most reads; a run that deletes or overwrites more than 25% of the files freezes the history until an admin unlocks it.
 - **Decrypt and download** — in the file browser, for `.enc` (OpenSSL), `.gpg`, `.age`, `.zip` and `.7z`: the password is typed once, used in memory by a run after the response, never stored; the clear copy waits an hour for whoever asked.
 - **Buckets → Connect** — ready-to-paste configuration for Laravel, AWS CLI, rclone, Python and Node.js.
@@ -417,6 +452,17 @@ Reads answer `{"data": …}`, errors `{"message": "…", "detail": "…"}`. `422
 | `DELETE` | `/api/keys/{keyId}/all-buckets` | Stop granting the key on new buckets; what it has stays. |
 | `POST` | `/api/buckets/{bucket}/keys` | Grant a key on one bucket: `{"key_id":"GK…","scope":"read-write"}` (exact), or `read` / `write` / `owner` flags (added to what it has). |
 | `DELETE` | `/api/buckets/{bucket}/keys/{keyId}` | Revoke permissions: pass the flags to remove (query string or JSON body). System keys return **403**. |
+
+**Public buckets and usage**
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/public-buckets` | Every public bucket, with its addresses and cache. |
+| `GET` | `/api/buckets/{bucket}/public` | One public bucket, with the state of its certificate (`404` when private). |
+| `PUT` | `/api/buckets/{bucket}/public` | Make it public or change it: `{"domain":"cdn.example.com","index_document":"index.html","cache_ttl":86400,"browser_ttl":3600,"max_size_mb":2048,"rules":[{"match":"prefix","value":"assets/","cache_ttl":2592000,"browser_ttl":604800}]}`. |
+| `POST` | `/api/buckets/{bucket}/public/purge` | Empty the cache: `{"paths":["/assets/"]}`, or everything without `paths`. |
+| `DELETE` | `/api/buckets/{bucket}/public` | Make it private again. |
+| `GET` | `/api/buckets/{bucket}/usage` | `?range=24h`, `3d`, `7d` or `30d`: storage and S3 calls by kind, with the step of each point. |
 
 **Connections, transfers and syncs**
 

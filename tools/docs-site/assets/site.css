@@ -800,3 +800,22 @@ figure.shot.phone figcaption { text-align: center; }
   .family-stage, .family-stage::before, .family-art::before, .family-art::after { animation: none; transition: none; }
   .family-copy > *, .family-art img, .family-tab, .family-tab img { transition: none; }
 }
+
+/* Films: the tour of the real panel and the cartoon, side by side. */
+.films { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.film { margin: 0; }
+.film .frame video { aspect-ratio: 16 / 9; background: var(--bg-2); }
+.film figcaption { margin-top: 14px; color: var(--muted); font-size: .98rem; }
+.film figcaption b { color: var(--ink); font-weight: 600; }
+.secure { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; }
+.secure .connectors { grid-template-columns: repeat(2, 1fr); margin-top: 0; }
+.secure .feature-text > p { font-size: 1.12rem; color: var(--muted); }
+.secure h2 { font-size: clamp(1.9rem, 3.4vw, 2.8rem); letter-spacing: -0.045em; line-height: 1.04; margin: 16px 0 18px; }
+.case ul { list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 6px; color: var(--muted); font-size: .94rem; }
+.case ul li::before { content: "→ "; color: var(--marker-line); }
+@media (max-width: 980px) {
+  .films, .secure { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .secure .connectors { grid-template-columns: 1fr; }
+}

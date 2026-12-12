@@ -9,6 +9,7 @@ use App\Services\GarageS3;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\FakesJohnnyCli;
 use Tests\TestCase;
 
@@ -135,7 +136,7 @@ class UsageChartsTest extends TestCase
     public function test_the_api_gives_the_series(): void
     {
         app(BucketMetrics::class)->addCalls('media', now()->subMinutes(20), ['reads' => 5]);
-        \Laravel\Sanctum\Sanctum::actingAs(User::factory()->create());
+        Sanctum::actingAs(User::factory()->create());
 
         $this->getJson('/api/buckets/media/usage?range=24h')->assertOk()
             ->assertJsonPath('data.totals.reads', 5)

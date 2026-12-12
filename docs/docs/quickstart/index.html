@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quickstart: install Johnny on a VPS — Johnny</title>
-<meta name="description" content="Install Johnny on a fresh Ubuntu 24.04 VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.">
+<meta name="description" content="Install Johnny on a fresh Ubuntu VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.">
 <link rel="canonical" href="https://johnny.web.ap.it/docs/quickstart/">
 <meta name="author" content="Andrea Pollastri">
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
@@ -13,7 +13,7 @@
 <meta property="og:site_name" content="Johnny">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="One clone, one script">
-<meta property="og:description" content="Install Johnny on a fresh Ubuntu 24.04 VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.">
+<meta property="og:description" content="Install Johnny on a fresh Ubuntu VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.">
 <meta property="og:url" content="https://johnny.web.ap.it/docs/quickstart/">
 <meta property="og:image" content="https://johnny.web.ap.it/og/quickstart.png">
 <meta property="og:image:type" content="image/png">
@@ -22,7 +22,7 @@
 <meta property="og:image:alt" content="One clone, one script — Johnny, your own S3 on one server">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="One clone, one script">
-<meta name="twitter:description" content="Install Johnny on a fresh Ubuntu 24.04 VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.">
+<meta name="twitter:description" content="Install Johnny on a fresh Ubuntu VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.">
 <meta name="twitter:image" content="https://johnny.web.ap.it/og/quickstart.png">
 <meta name="twitter:image:alt" content="One clone, one script — Johnny, your own S3 on one server">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -32,14 +32,14 @@
 <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
 <link rel="sitemap" type="application/xml" href="/sitemap.xml">
 <link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=5534cb641d">
+<link rel="stylesheet" href="/assets/site.css?v=b02f4fb600">
 <script>(function(){try{var t=localStorage.getItem('johnny-theme');}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');})();</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"One clone, one script","description":"Install Johnny on a fresh Ubuntu 24.04 VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.","url":"https://johnny.web.ap.it/docs/quickstart/","image":"https://johnny.web.ap.it/og/quickstart.png","inLanguage":"en","dateModified":"2026-12-12","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"Quickstart","item":"https://johnny.web.ap.it/docs/quickstart/"}]}]}</script></head>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"One clone, one script","description":"Install Johnny on a fresh Ubuntu VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.","url":"https://johnny.web.ap.it/docs/quickstart/","image":"https://johnny.web.ap.it/og/quickstart.png","inLanguage":"en","dateModified":"2026-12-12","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"Quickstart","item":"https://johnny.web.ap.it/docs/quickstart/"}]}]}</script></head>
 <body class="layout-docs">
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="header-in">
-    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.3.0</span></a>
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.4.0</span></a>
     <nav class="main-nav" aria-label="Main">
       <a href="/docs/">Docs</a><a href="/docs/quickstart/" aria-current="page">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/">What’s new</a>    </nav>
     <div class="header-actions">
@@ -55,7 +55,7 @@
           <h5>Start</h5>
       <ul><li><a href="/docs/">Overview</a></li><li><a href="/docs/quickstart/" aria-current="page">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul>
           <h5>The panel</h5>
-      <ul><li><a href="/docs/panel/">A tour of the panel</a></li><li><a href="/docs/buckets/">Buckets and files</a></li><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/mirrors/">Mirrored buckets</a></li><li><a href="/docs/transfers/">Transfers and syncs</a></li><li><a href="/docs/account/">Sign-in and 2FA</a></li><li><a href="/docs/users/">Users and roles</a></li><li><a href="/docs/single-sign-on/">Single sign-on</a></li><li><a href="/docs/audit-log/">Audit log</a></li></ul>
+      <ul><li><a href="/docs/panel/">A tour of the panel</a></li><li><a href="/docs/buckets/">Buckets and files</a></li><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/mirrors/">Mirrored buckets</a></li><li><a href="/docs/public-buckets/">Public buckets</a></li><li><a href="/docs/transfers/">Transfers and syncs</a></li><li><a href="/docs/account/">Sign-in and 2FA</a></li><li><a href="/docs/users/">Users and roles</a></li><li><a href="/docs/single-sign-on/">Single sign-on</a></li><li><a href="/docs/audit-log/">Audit log</a></li></ul>
           <h5>Use it</h5>
       <ul><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/api/">The API</a></li><li><a href="/docs/cli/">The CLI</a></li></ul>
           <h5>Run it</h5>
@@ -67,14 +67,14 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Start</span></nav>
     <header class="docs-head">
       <h1>One clone, one script</h1>
-      <p class="lead">A fresh Ubuntu 24.04 LTS VPS and a DNS record that already points at it. The autoinstaller asks for the S3 hostname and whether you want the panel, and does the rest.</p>    </header>
+      <p class="lead">A fresh Ubuntu VPS and a DNS record that already points at it. The autoinstaller asks for the S3 hostname and whether you want the panel, and does the rest.</p>    </header>
     <article class="prose">
 <div class="code"><div class="code-bar"><span>On the VPS</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">sudo</span> <span class="k">git</span> clone https://github.com/andreapollastri/johnny /opt/johnny
 <span class="k">cd</span> /opt/johnny
 <span class="k">sudo</span> <span class="k">bash</span> scripts/autoinstall.sh</code></pre></div>
 <h2 id="requirements">Requirements<a class="anchor" href="#requirements" aria-label="Link to this section">#</a></h2>
 <ul>
-  <li><strong>Ubuntu 24.04 LTS</strong> on the server, amd64 or arm64, with <code>sudo</code>. Other releases install with a warning and may need tweaks.</li>
+  <li><strong>Ubuntu</strong> on the server, amd64 or arm64, with <code>sudo</code>.</li>
   <li><strong>DNS before you start</strong>: an <code>A</code> (or <code>AAAA</code>) record for the S3 hostname — for example <code>s3.example.com</code> — and one for the panel, pointing at the server. Let’s Encrypt validates them while the installer runs.</li>
   <li><strong>Ports 80 and 443</strong> open to the internet: 443 serves S3 and the panel, 80 answers Let’s Encrypt.</li>
   <li><strong>Disk</strong>: Garage keeps the objects under <code>/var/lib/johnny/data</code>, on the server’s own disk. Size the VPS, or mount a volume there, for what you will store.</li>

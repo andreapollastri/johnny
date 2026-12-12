@@ -838,7 +838,7 @@ td.col-actions .actions, .actions { display: inline-flex; align-items: center; j
 th.col-check, td.col-check { width: 1%; padding-right: 0; }
 .cell-main { font-weight: 500; color: var(--ink); text-decoration: none; }
 a.cell-main:hover { text-decoration: underline; }
-.cell-sub { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+.cell-sub { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
 .empty-row { padding: 1.5rem 0.75rem; text-align: center; color: var(--muted); }
 .key-name { font-weight: 500; }
 

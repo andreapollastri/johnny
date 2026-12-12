@@ -9,10 +9,10 @@ use App\Http\Controllers\Api\KeyApiController;
 use App\Http\Controllers\Api\MirrorApiController;
 use App\Http\Controllers\Api\ProvisionBucketController;
 use App\Http\Controllers\Api\PublicBucketApiController;
-use App\Http\Controllers\Api\UsageApiController;
 use App\Http\Controllers\Api\ScopeApiController;
 use App\Http\Controllers\Api\SyncApiController;
 use App\Http\Controllers\Api\TransferApiController;
+use App\Http\Controllers\Api\UsageApiController;
 use App\Http\Controllers\Api\UserApiController;
 use Illuminate\Support\Facades\Route;
 

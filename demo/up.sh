@@ -122,7 +122,21 @@ GARAGE_DATA_DIR=$STATE/data
 
 JOHNNY_CLI_BINARY=$JOHNNY
 JOHNNY_CLI_SUDO_USER=
+JOHNNY_UPDATE_STATE=$STATE/update-state.json
 EOF
+
+# What the root updater would have written after a quiet night, so the Updates page has something
+# to show: the demo cannot update itself (its buttons answer with an error).
+VERSION_NOW="$(tr -d '[:space:]' <"$REPO_ROOT/VERSION")"
+NIGHT="$(date -u -d 'today 02:30' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)"
+SERVER_NIGHT="$(date -u -d 'today 02:00' +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)"
+cat >"$STATE/update-state.json" <<JSON
+{"status":"succeeded","channel":"stable","auto":true,"current":"$VERSION_NOW","latest":"$VERSION_NOW","update_available":false,
+ "checked_at":"$NIGHT","finished_at":"$NIGHT","triggered_automatically":true,"message":"Johnny is up to date.",
+ "log":["Checking the newest release of the stable channel…","$VERSION_NOW is installed: nothing to do."],
+ "system":{"status":"succeeded","auto":true,"finished_at":"$SERVER_NIGHT","message":"Updated 3 packages.","reboot_required":false,
+   "log":["apt-get update","apt-get -y full-upgrade","3 upgraded, 0 newly installed, 0 to remove."]}}
+JSON
 
 touch "$STATE/panel.sqlite"
 artisan migrate --force >/dev/null

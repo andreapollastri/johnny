@@ -1,0 +1,42 @@
+import { chromium } from 'playwright';
+const base = 'http://127.0.0.1:8099';
+const out = (process.env.VID_DIR || '/tmp/johnny-video') + '/frames';
+import { mkdirSync } from 'node:fs'; mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+async function ctx(theme) {
+  const c = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2, colorScheme: theme });
+  await c.addInitScript(t => { try { localStorage.setItem('theme', t); } catch (e) {} }, theme);
+  return c;
+}
+const c = await ctx('light');
+const page = await c.newPage();
+const snap = async (name) => { await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(250); await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 92 }); console.log(name); };
+await page.goto(base + '/login');
+await page.fill('#email', 'demo@johnny.test');
+await page.fill('#password', 'johnny-demo');
+await snap('01-login');
+await Promise.all([page.waitForURL(/dashboard/), page.click('form[action$="/login"] button[type=submit]')]);
+await page.goto(base + '/dashboard?refresh=1'); await snap('02-dashboard');
+await page.goto(base + '/buckets'); await page.evaluate(() => window.scrollTo(0, 330)); await snap('03-buckets');
+await page.goto(base + '/buckets/media-library?tab=objects&prefix=photos/2026/09/');
+await page.locator('[data-fm-open]').first().click(); await page.waitForSelector('#fm-drawer:not([hidden])'); await page.waitForTimeout(900); await snap('04-preview');
+await page.goto(base + '/buckets/website-assets?tab=usage&range=7d'); await page.evaluate(() => window.scrollTo(0, 260)); await snap('05-usage');
+await page.goto(base + '/buckets/website-assets?tab=public'); await snap('06-public');
+await page.goto(base + '/buckets/db-backups?tab=mirror'); await snap('07-mirror');
+await page.goto(base + '/settings/backup-checks'); await snap('08-checks');
+await page.goto(base + '/notifications'); await snap('09-bell');
+await page.goto(base + '/settings/users');
+if (page.url().includes('confirm-password')) { await page.fill('#password', 'johnny-demo'); await Promise.all([page.waitForLoadState('load'), page.click('form[action$="/user/confirm-password"] button[type=submit]')]); await page.goto(base + '/settings/users'); }
+await snap('10-users');
+await page.goto(base + '/buckets/customer-exports?tab=settings&section=danger');
+await page.click('.danger-row button[type=submit]'); await page.waitForSelector('#confirm-dialog[open]');
+await page.type('#confirm-type-input', 'customer-exports', { delay: 0 }); await snap('11-confirm');
+await page.keyboard.press('Escape');
+await c.close();
+const d = await ctx('dark');
+const p2 = await d.newPage();
+await p2.goto(base + '/login'); await p2.fill('#email', 'demo@johnny.test'); await p2.fill('#password', 'johnny-demo');
+await Promise.all([p2.waitForURL(/dashboard/), p2.click('form[action$="/login"] button[type=submit]')]);
+await p2.goto(base + '/buckets/website-assets?tab=usage'); await p2.evaluate(() => window.scrollTo(0, 260)); await p2.waitForTimeout(300);
+await p2.screenshot({ path: `${out}/12-dark.jpg`, type: 'jpeg', quality: 92 }); console.log('12-dark');
+await browser.close();

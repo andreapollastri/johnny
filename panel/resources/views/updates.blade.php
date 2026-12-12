@@ -54,11 +54,11 @@
                 <div class="info-value"><a href="https://johnny.web.ap.it" target="_blank" rel="noopener" class="version version-link">{{ $version }}</a></div>
             </div>
         </div>
-        <p class="notice">
+        <p class="notice"><span>
             Updates are managed by the installer on the server. This panel cannot reach the updater here
             (there is no <code>/var/lib/johnny-update/state.json</code>, and no sudo rule for <code>johnny update</code>):
             on a server set up by <code>scripts/autoinstall.sh</code>, update with <code>sudo johnny update apply</code>.
-        </p>
+        </span></p>
     </div>
 @else
     {{-- Johnny itself --}}
@@ -126,7 +126,7 @@
         </div>
 
         @if ($waiting && ! $running)
-            <p class="notice">{{ $waiting }}</p>
+            <p class="notice"><span>{{ $waiting }}</span></p>
         @endif
 
         {{-- An update under way, followed by the script below (also through the panel's maintenance) --}}

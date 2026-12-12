@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install Garage as the "Johnny" service on Ubuntu 24.04 LTS.
+# Install Garage as the "Johnny" service on Ubuntu.
 # From the repo root: sudo bash scripts/install.sh
 # For interactive TLS + default keys + cron, use: sudo bash scripts/autoinstall.sh
 set -euo pipefail
@@ -16,7 +16,6 @@ die() { echo "Error: $*" >&2; exit 1; }
 
 . /etc/os-release
 [[ "${ID:-}" == "ubuntu" ]] || die "Unsupported distribution (expected Ubuntu)."
-[[ "${VERSION_ID:-}" == "24.04" ]] || echo "Warning: tested on Ubuntu 24.04; other releases may need tweaks."
 
 command -v curl >/dev/null || { apt-get update && apt-get install -y curl ca-certificates openssl; }
 command -v python3 >/dev/null || { apt-get update && apt-get install -y python3; }
