@@ -24,13 +24,19 @@ class EmailSettingsController extends Controller
             'mail' => MailSettings::current(),
             'overridesEnv' => MailSettings::overridesEnv(),
             'encryptions' => MailSettings::ENCRYPTIONS,
+            'mailers' => MailSettings::MAILER_LABELS,
+            'mailgunRegions' => MailSettings::MAILGUN_REGIONS,
             'testTo' => (string) $request->user()->email,
         ]);
     }
 
     public function update(Request $request): RedirectResponse
     {
-        $smtp = $request->input('mailer') === 'smtp';
+        $mailer = (string) $request->input('mailer');
+        $smtp = $mailer === 'smtp';
+        $saved = MailSettings::current()['api'];
+        // A field of the chosen email API: required, unless it is a secret already saved.
+        $needs = fn (string $for, string $field) => Rule::requiredIf($mailer === $for && ! (MailSettings::isSecret($field) && ($saved[$field] ?? false) === true));
 
         $input = $request->validate([
             'mailer' => ['required', Rule::in(MailSettings::MAILERS)],
@@ -42,7 +48,21 @@ class EmailSettingsController extends Controller
             'forget_password' => ['nullable', 'boolean'],
             'from_address' => ['required', 'email', 'max:255'],
             'from_name' => ['required', 'string', 'max:255'],
+            'resend_key' => [$needs('resend', 'resend_key'), 'nullable', 'string', 'max:255', 'starts_with:re_'],
+            'ses_key' => [$needs('ses', 'ses_key'), 'nullable', 'string', 'max:128', 'regex:/^[A-Z0-9]{16,128}$/'],
+            'ses_secret' => [$needs('ses', 'ses_secret'), 'nullable', 'string', 'max:255'],
+            'ses_region' => [$needs('ses', 'ses_region'), 'nullable', 'string', 'max:32', 'regex:/^[a-z]{2}(-[a-z]+)+-\d$/'],
+            'postmark_token' => [$needs('postmark', 'postmark_token'), 'nullable', 'string', 'max:255'],
+            'postmark_stream' => ['nullable', 'string', 'max:64', 'regex:/^[a-z0-9-]+$/'],
+            'mailgun_domain' => [$needs('mailgun', 'mailgun_domain'), 'nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9.-]+$/'],
+            'mailgun_secret' => [$needs('mailgun', 'mailgun_secret'), 'nullable', 'string', 'max:255'],
+            'mailgun_region' => ['nullable', Rule::in(array_keys(MailSettings::MAILGUN_REGIONS))],
+            'cloudflare_account' => [$needs('cloudflare', 'cloudflare_account'), 'nullable', 'string', 'max:64', 'regex:/^[a-f0-9]{32}$/'],
+            'cloudflare_token' => [$needs('cloudflare', 'cloudflare_token'), 'nullable', 'string', 'max:255'],
         ], [
+            'resend_key.starts_with' => 'A Resend API key starts with re_.',
+            'ses_region.regex' => 'A region like eu-west-1.',
+            'cloudflare_account.regex' => 'The account ID is 32 letters and digits, from the Cloudflare dashboard.',
             'host.regex' => 'The host is a name or an address, like smtp.example.com.',
         ]);
 
@@ -58,6 +78,7 @@ class EmailSettingsController extends Controller
             'password' => $password,
             'from_address' => $input['from_address'],
             'from_name' => $input['from_name'],
+            'api' => array_intersect_key($input, array_merge(...array_values(MailSettings::API_FIELDS))) + ['mailgun_region' => $input['mailgun_region'] ?? 'us'],
         ]);
 
         // Never the password, nor the user name of the mail server.
@@ -71,9 +92,9 @@ class EmailSettingsController extends Controller
             'password_change' => $password === null ? null : ($password === '' ? 'removed' : 'changed'),
         ], fn ($value) => $value !== null));
 
-        return redirect()->route('email-settings.show')->with('status', $input['mailer'] === 'smtp'
-            ? 'Email settings saved. Send a test message to check them.'
-            : 'Email settings saved: messages are written to the log, not sent.');
+        return redirect()->route('email-settings.show')->with('status', $input['mailer'] === 'log'
+            ? 'Email settings saved: messages are written to the log, not sent.'
+            : 'Email settings saved. Send a test message to check them.');
     }
 
     public function test(Request $request): RedirectResponse
