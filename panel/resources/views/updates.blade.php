@@ -1,14 +1,16 @@
-@extends('layouts.app')
+@extends('layouts.settings')
 
 @use('Illuminate\Support\Carbon')
 
 @section('title', 'Updates — '.config('app.name'))
 
 @section('crumbs')
+    <a href="{{ route('settings.show') }}">Settings</a>
+    <span class="sep">/</span>
     <span>Updates</span>
 @endsection
 
-@section('content')
+@section('settings')
 @php
     $busy = $running || $serverRunning;
     $newest = $channel === 'beta' ? ($state['main'] ?? null) : ($state['latest'] ?? null);
@@ -49,7 +51,7 @@
         <div class="info-grid">
             <div>
                 <div class="info-label">Installed</div>
-                <div class="info-value"><span class="version">{{ $version }}</span></div>
+                <div class="info-value"><a href="https://johnny.web.ap.it" target="_blank" rel="noopener" class="version version-link">{{ $version }}</a></div>
             </div>
         </div>
         <p class="notice">
@@ -86,7 +88,7 @@
         <div class="info-grid">
             <div>
                 <div class="info-label">Installed</div>
-                <div class="info-value"><span class="version">{{ $version }}</span></div>
+                <div class="info-value"><a href="https://johnny.web.ap.it" target="_blank" rel="noopener" class="version version-link">{{ $version }}</a></div>
                 <div class="info-sub">
                     @if (! empty($state['current']))
                         build <a href="{{ $releaseUrl($state['current']) }}" target="_blank" rel="noopener">{{ $state['current'] }}</a>

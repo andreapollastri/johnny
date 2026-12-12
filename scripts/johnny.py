@@ -339,6 +339,20 @@ def cmd_domains(argv: list[str]) -> None:
     os.execve("/bin/bash", ["/bin/bash", _root_script(DOMAINS, env), *argv], env)
 
 
+PUBLIC = "/usr/local/share/johnny/scripts/johnny_public.py"
+
+
+def cmd_public(argv: list[str]) -> None:
+    """Hand over to scripts/johnny_public.py, as root: nginx and Caddy for public buckets.
+
+    `johnny public status`, and `johnny public apply | purge` for the panel, which writes the
+    configuration on standard input.
+    """
+    require_root()
+    env = os.environ.copy()
+    os.execve("/usr/bin/python3", ["/usr/bin/python3", _root_script(PUBLIC, env), *argv], env)
+
+
 def print_help() -> None:
     print("""Johnny — Garage + SFTP backup helpers
 
@@ -351,6 +365,7 @@ Usage:
   johnny update ensure                     (the install steps of the checkout again; also: johnny update)
   johnny domains status                    (where the S3 API and the panel answer, as JSON)
   johnny domains set [--s3 DOMAIN] [--panel DOMAIN]   (move one or both to a new domain)
+  johnny public status                     (public buckets: what is applied, certificates)
   johnny backup list | create | delete | update | run | set-retention
   johnny <garage-args>...     (passed to garage -c /etc/johnny/garage.toml as user 'johnny')
 
@@ -384,6 +399,9 @@ def main() -> None:
         return
     if argv[0] == "domains":
         cmd_domains(argv[1:])
+        return
+    if argv[0] == "public":
+        cmd_public(argv[1:])
         return
     if argv[0] == "backup":
         dispatch_backup(argv[1:])

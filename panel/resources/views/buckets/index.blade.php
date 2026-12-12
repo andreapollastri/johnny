@@ -58,17 +58,41 @@
                 </tr>
             </thead>
             <tbody>
-            @foreach ($buckets as $b)
-                <tr data-filter-value="{{ $b['name'] }}">
+            @php
+                // A mirror is listed under the bucket it copies, smaller; on its own only if that bucket is gone.
+                $names = array_column($buckets, 'name');
+                $byName = array_column($buckets, null, 'name');
+                $rows = [];
+                foreach ($buckets as $b) {
+                    if (isset($mirrorOf[$b['name']]) && in_array($mirrorOf[$b['name']], $names, true)) {
+                        continue;
+                    }
+                    $rows[] = [$b, false];
+                    if (isset($mirrored[$b['name']], $byName[$mirrored[$b['name']]])) {
+                        $rows[] = [$byName[$mirrored[$b['name']]], true];
+                    }
+                }
+            @endphp
+            @foreach ($rows as [$b, $nested])
+                <tr data-filter-value="{{ $b['name'] }}{{ $nested ? ' '.$mirrorOf[$b['name']] : ' '.($mirrored[$b['name']] ?? '') }}" @class(['bucket-row-mirror' => $nested])>
                     <td>
+                        @if ($nested)<span class="mirror-branch" aria-hidden="true"></span>@endif
                         <a href="{{ route('buckets.show', $b['name']) }}" class="fm-entry fm-folder">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                            @if (isset($mirrorOf[$b['name']]))
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+                            @else
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                            @endif
                             {{ $b['name'] }}
                         </a>
+                        @if (isset($publicBuckets[$b['name']]))
+                            <span class="badge badge-public" title="Anyone can read its files">public</span>
+                        @endif
                         @if (isset($mirrorOf[$b['name']]))
-                            <span class="badge badge-muted" title="A read-only copy of {{ $mirrorOf[$b['name']] }}, kept by Johnny">mirror</span>
-                        @elseif (isset($mirrored[$b['name']]))
-                            <span class="badge badge-ok" title="Copied into {{ $mirrored[$b['name']] }}">mirrored</span>
+                            <span class="badge badge-mirror" title="A read-only copy of {{ $mirrorOf[$b['name']] }}, kept by Johnny">mirror</span>
+                            @if ($frozen[$b['name']] ?? false)
+                                <span class="badge badge-warn" title="The history is kept until an admin unlocks it">frozen</span>
+                            @endif
                         @endif
                         @if (in_array($b['name'], $protectedBuckets, true))
                             <span class="badge badge-muted" title="The default bucket holds application data and cannot be deleted">protected</span>
@@ -77,9 +101,12 @@
                     <td class="muted" title="{{ $b['created'] }}">{{ Format::date($b['created']) }}</td>
                     <td class="col-actions">
                         <div class="actions">
-                            <a href="{{ route('buckets.show', ['bucket' => $b['name'], 'tab' => 'settings']) }}" class="btn btn-ghost btn-sm">Settings</a>
+                            <a href="{{ route('buckets.show', ['bucket' => $b['name'], 'tab' => 'usage']) }}" class="btn btn-ghost btn-sm">Usage</a>
+                            <a href="{{ route('buckets.show', ['bucket' => $b['name'], 'tab' => isset($mirrorOf[$b['name']]) || ! $isAdmin ? 'settings' : 'mirror']) }}" class="btn btn-ghost btn-sm">{{ isset($mirrorOf[$b['name']]) || ! $isAdmin ? 'Settings' : 'Mirror' }}</a>
                             @unless (! $isAdmin || in_array($b['name'], $protectedBuckets, true) || isset($mirrorOf[$b['name']]))
-                                <form method="POST" action="{{ route('buckets.destroy', $b['name']) }}" class="inline-form" data-confirm="Delete bucket &quot;{{ $b['name'] }}&quot;? It must be empty.">
+                                <form method="POST" action="{{ route('buckets.destroy', $b['name']) }}" class="inline-form"
+                                      data-confirm-title="Delete {{ $b['name'] }}?" data-confirm-label="Delete the bucket" data-confirm-danger data-confirm-type="{{ $b['name'] }}"
+                                      data-confirm="The bucket must be empty. Its keys keep existing; they only lose this bucket.{{ isset($mirrored[$b['name']]) ? ' Its mirror, '.$mirrored[$b['name']].', is deleted with it, history included.' : '' }}">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-danger btn-sm">Delete</button>

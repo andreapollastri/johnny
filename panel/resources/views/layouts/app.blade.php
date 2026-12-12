@@ -34,7 +34,7 @@
         ['label' => 'Transfers', 'kind' => 'Page', 'url' => route('transfers.index'), 'admin' => true],
         ['label' => 'Updates', 'kind' => 'Page', 'url' => route('updates.show'), 'admin' => true],
         ['label' => 'Settings', 'kind' => 'Page', 'url' => route('settings.show')],
-        ['label' => 'API docs', 'kind' => 'Page', 'url' => route('api.docs')],
+        ['label' => 'API docs', 'kind' => 'Page', 'url' => route('api.docs'), 'admin' => true],
         ['label' => 'Create a bucket', 'kind' => 'Action', 'url' => route('buckets.index').'#create', 'admin' => true],
         ['label' => 'Create an access key', 'kind' => 'Action', 'url' => route('keys.index').'#create'],
         ['label' => 'Import or export a bucket', 'kind' => 'Action', 'url' => route('transfers.create'), 'admin' => true],
@@ -131,6 +131,12 @@
         @endif
 
         @yield('content')
+
+        <footer class="app-foot">
+            <a href="https://johnny.web.ap.it" target="_blank" rel="noopener" class="version-link">Johnny {{ app(\App\Services\JohnnyUpdates::class)->version() }}</a>
+            <span aria-hidden="true">·</span>
+            <a href="https://johnny.web.ap.it/docs/" target="_blank" rel="noopener">Docs</a>
+        </footer>
     </main>
 
     <div class="scrim" id="nav-scrim" hidden></div>
@@ -168,7 +174,7 @@
                 @yield('content')
             </div>
         </main>
-        <p class="auth-foot">Johnny {{ app(\App\Services\JohnnyUpdates::class)->version() }} · Your storage. Your rules.</p>
+        <p class="auth-foot"><a href="https://johnny.web.ap.it" target="_blank" rel="noopener" class="version-link">Johnny {{ app(\App\Services\JohnnyUpdates::class)->version() }}</a> · Your storage. Your rules.</p>
     </div>
     @include('partials.door')
 </div>

@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.settings')
 
 @use('Illuminate\Support\Carbon')
 
@@ -6,10 +6,11 @@
 
 @section('crumbs')
     <a href="{{ route('settings.show') }}">Settings</a>
+    <span class="sep">/</span>
     <span>Domains</span>
 @endsection
 
-@section('content')
+@section('settings')
 @php
     $lastStatus = $state['status'] ?? null;
     // Why Johnny leaves a domain alone, in words.

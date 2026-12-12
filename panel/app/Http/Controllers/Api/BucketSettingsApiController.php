@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\BucketSettingsController;
 use App\Http\Controllers\Controller;
+use App\Models\BucketMirror;
 use App\Services\GarageS3;
 use App\Services\JohnnyCliService;
 use Illuminate\Http\JsonResponse;
@@ -28,9 +29,12 @@ class BucketSettingsApiController extends Controller
 
         $usage = $this->johnny->bucketUsage($bucket);
 
+        // A mirror has neither, and the panel's key only reads it.
+        $mirror = BucketMirror::isMirrorBucket($bucket);
+
         try {
-            $cors = $this->garage->getCors($bucket);
-            $lifecycle = $this->garage->getLifecycle($bucket);
+            $cors = $mirror ? null : $this->garage->getCors($bucket);
+            $lifecycle = $mirror ? null : $this->garage->getLifecycle($bucket);
         } catch (\Throwable $e) {
             return response()->json(['message' => 'Could not read the bucket settings.', 'detail' => $e->getMessage()], 502);
         }
@@ -41,6 +45,7 @@ class BucketSettingsApiController extends Controller
             'quotas' => ['max_size' => $usage['max_size'], 'max_objects' => $usage['max_objects']],
             'cors' => $cors,
             'lifecycle' => $lifecycle,
+            'mirror_of' => BucketMirror::mirrorBuckets()[$bucket] ?? null,
         ]]);
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Activity;
 
+use App\Metrics\BucketMetrics;
 use App\Models\BucketMirror;
 use App\Notify\Alert;
 use App\Notify\Notifier;
@@ -23,7 +24,10 @@ class ActivityMonitor
     /** The same alert is not repeated for this long. */
     public const QUIET_SECONDS = 6 * 3600;
 
-    public function __construct(private JohnnyCliService $johnny) {}
+    public function __construct(
+        private JohnnyCliService $johnny,
+        private BucketMetrics $metrics,
+    ) {}
 
     /**
      * Take a sample of every bucket and of the request counters, then compare with the window.
@@ -38,13 +42,16 @@ class ActivityMonitor
 
         $mirrors = BucketMirror::mirrorBuckets();
         foreach ($this->johnny->listAllBucketNamesFromGarage() as $bucket) {
-            // A mirror shrinks when its history expires: that is not an alert.
-            if (isset($mirrors[$bucket])) {
+            $usage = $this->johnny->bucketUsage($bucket);
+            if (! ($usage['known'] ?? false) || $usage['objects'] === null) {
                 continue;
             }
 
-            $usage = $this->johnny->bucketUsage($bucket);
-            if (! ($usage['known'] ?? false) || $usage['objects'] === null) {
+            // The usage chart of the bucket.
+            $this->metrics->recordUsage($bucket, $usage['size'], $usage['objects'], $now);
+
+            // A mirror shrinks when its history expires: that is not an alert.
+            if (isset($mirrors[$bucket])) {
                 continue;
             }
 

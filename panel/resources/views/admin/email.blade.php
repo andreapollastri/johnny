@@ -1,13 +1,14 @@
-@extends('layouts.app')
+@extends('layouts.settings')
 
 @section('title', 'Email — '.config('app.name'))
 
 @section('crumbs')
     <a href="{{ route('settings.show') }}">Settings</a>
+    <span class="sep">/</span>
     <span>Email</span>
 @endsection
 
-@section('content')
+@section('settings')
 <div class="page-head">
     <div>
         <h1 class="page-title">Email</h1>
@@ -202,16 +203,20 @@
 </div>
 
 @if ($overridesEnv)
-<div class="card">
-    <h2>Back to panel/.env</h2>
-    <p class="card-sub">Forget what is saved here, the password included, and send as the <code>MAIL_*</code> lines of <code>panel/.env</code> say.</p>
-    <form method="POST" action="{{ route('email-settings.destroy') }}"
-          data-confirm-title="Back to panel/.env" data-confirm="Forget the email settings saved in the panel? The MAIL_* lines of panel/.env are used again.">
+<section class="card danger-zone">
+    <h2>Danger zone</h2>
+    <form method="POST" action="{{ route('email-settings.destroy') }}" class="danger-row"
+          data-confirm-title="Go back to panel/.env?" data-confirm-label="Use panel/.env" data-confirm-danger
+          data-confirm="The email settings saved in the panel are forgotten, passwords and API keys included. The MAIL_* lines of panel/.env are used again.">
         @csrf
         @method('DELETE')
-        <button type="submit" class="btn">Use panel/.env</button>
+        <div>
+            <h3>Go back to panel/.env</h3>
+            <p>Forget what is saved here and send as the <code>MAIL_*</code> lines of <code>panel/.env</code> say.</p>
+        </div>
+        <button type="submit" class="btn btn-danger">Use panel/.env</button>
     </form>
-</div>
+</section>
 @endif
 @endsection
 

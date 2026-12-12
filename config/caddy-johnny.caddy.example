@@ -3,6 +3,28 @@
 # Install 404.html to /var/www/johnny-static/ (autoinstall + migrations 002–003, 005).
 
 main.johnny.it {
+    # Signed calls on each bucket, for the usage charts of the panel (read by group www-data;
+    # create the file 0640 caddy:www-data first, Caddy keeps the mode when it rolls it).
+    log {
+        output file /var/log/caddy/johnny-s3-access.log {
+            roll_size 50MiB
+            roll_keep 5
+        }
+        format json
+    }
+
+    # Public buckets: /_public/<bucket>/… through the local cache (nginx, 127.0.0.1:3920) to
+    # Garage's website endpoint. See scripts/johnny_public.py.
+    @public_root path_regexp public_root ^/_public/([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])$
+    redir @public_root {path}/ 308
+    @public_site path_regexp public_site ^/_public/([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])(/.*)$
+    handle @public_site {
+        rewrite * {re.public_site.2}?{query}
+        reverse_proxy 127.0.0.1:3920 {
+            header_up Host {re.public_site.1}.web.localhost
+        }
+    }
+
     root * /var/www/johnny-static
 
     # Any path, not only / — anonymous browsers avoid Garage XML on random URLs.

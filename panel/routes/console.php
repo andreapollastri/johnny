@@ -28,3 +28,6 @@ Schedule::command('johnny:activity:check')->everyFiveMinutes()->withoutOverlappi
 
 // Decrypted copies wait an hour to be downloaded.
 Schedule::command('johnny:decrypted:prune')->everyTenMinutes();
+
+// The usage charts of the buckets: S3 calls from Caddy's access log, hourly rows, 30 days kept.
+Schedule::command('johnny:metrics:collect')->everyFiveMinutes()->withoutOverlapping(10);

@@ -1,14 +1,16 @@
-@extends('layouts.app')
+@extends('layouts.settings')
 
 @section('title', ($user ? $user->name : 'Add a user').' — '.config('app.name'))
 
 @section('crumbs')
     <a href="{{ route('settings.show') }}">Settings</a>
+    <span class="sep">/</span>
     <a href="{{ route('users.index') }}">Users</a>
+    <span class="sep">/</span>
     <span>{{ $user ? $user->name : 'Add a user' }}</span>
 @endsection
 
-@section('content')
+@section('settings')
 @php
     $role = old('role', $user?->role ?? 'user');
     $chosen = (array) old('buckets', $assigned);
@@ -95,29 +97,38 @@
 </form>
 
 @if ($user)
-    <div class="card">
+    <section class="card">
         <h2>Password</h2>
-        <p class="card-sub">Send {{ $user->email }} a link to set a new password, with the mail server of Settings → Email.</p>
-        <form method="POST" action="{{ route('users.reset-link', $user) }}">
-            @csrf
-            <button type="submit" class="btn">Send a password link</button>
-        </form>
-    </div>
-
-    @unless ($isSelf)
-        <div class="card">
-            <h2>Delete</h2>
-            <p class="card-sub">{{ $user->email }} will no longer sign in, and their API tokens stop working.</p>
-            <form method="POST" action="{{ route('users.destroy', $user) }}"
-                  data-confirm-title="Delete {{ $user->name }}" data-confirm="Delete {{ $user->email }}? They will no longer sign in. Their history stays in the audit log under a pseudonym.">
+        <div class="danger-row">
+            <div>
+                <h3>Send a password link</h3>
+                <p>{{ $user->email }} gets a link to set a new password, through the mail server of Settings → Email.</p>
+            </div>
+            <form method="POST" action="{{ route('users.reset-link', $user) }}" data-confirm="{{ $user->email }} gets an email with a link to choose a new password. The current one keeps working until they do." data-confirm-title="Send a password link?" data-confirm-label="Send the link">
                 @csrf
-                @method('DELETE')
-                @if ($ownedKeys > 0)
-                    <label class="checkbox-inline" style="margin:0 0 .75rem;"><input type="checkbox" name="delete_keys" value="1" checked> Also delete the {{ $ownedKeys }} access {{ Str::plural('key', $ownedKeys) }} they made — apps using them lose access</label>
-                @endif
-                <div><button type="submit" class="btn btn-danger">Delete the user</button></div>
+                <button type="submit" class="btn">Send a link</button>
             </form>
         </div>
+    </section>
+
+    @unless ($isSelf)
+        <section class="card danger-zone">
+            <h2>Danger zone</h2>
+            <form method="POST" action="{{ route('users.destroy', $user) }}" class="danger-row"
+                  data-confirm-title="Delete {{ $user->name }}?" data-confirm-label="Delete the user" data-confirm-danger
+                  data-confirm="{{ $user->email }} will no longer sign in, and their API tokens stop working. Their history stays in the audit log under a pseudonym.">
+                @csrf
+                @method('DELETE')
+                <div>
+                    <h3>Delete this user</h3>
+                    <p>They will no longer sign in; their API tokens stop working.</p>
+                    @if ($ownedKeys > 0)
+                        <label class="checkbox-inline" style="margin:.6rem 0 0;"><input type="checkbox" name="delete_keys" value="1" checked> Also delete the {{ $ownedKeys }} access {{ Str::plural('key', $ownedKeys) }} they made — apps using them lose access</label>
+                    @endif
+                </div>
+                <button type="submit" class="btn btn-danger">Delete the user</button>
+            </form>
+        </section>
     @endunless
 @endif
 @endsection

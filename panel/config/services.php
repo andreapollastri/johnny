@@ -56,6 +56,10 @@ return [
         // The panel shells out to the johnny CLI (Garage passthrough) as the "johnny" system user.
         // Leave JOHNNY_CLI_SUDO_USER empty to call the binary directly (local demo, containers).
         'binary' => env('JOHNNY_CLI_BINARY', '/usr/local/bin/johnny'),
+        // The JSON access log of the S3 site in Caddy: the calls in the usage charts of each bucket.
+        'metrics' => [
+            'access_log' => env('JOHNNY_S3_ACCESS_LOG', '/var/log/caddy/johnny-s3-access.log'),
+        ],
         // How the last nightly backup went (scripts/johnny-nightly-backup.py): for notifications.
         'backup_state' => env('JOHNNY_BACKUP_STATE', '/var/lib/johnny-backup/state.json'),
         'sudo_user' => env('JOHNNY_CLI_SUDO_USER', 'johnny'),

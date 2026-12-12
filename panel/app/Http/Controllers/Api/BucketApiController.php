@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Mirror\Mirrors;
+use App\Public\PublicBuckets;
 use App\Services\GarageS3;
 use App\Services\JohnnyCliService;
 use App\Support\KeyScopes;
@@ -125,6 +126,7 @@ class BucketApiController extends Controller
 
         DB::table('bucket_user')->where('bucket', $bucket)->delete();
         app(Mirrors::class)->bucketDeleted($bucket);
+        app(PublicBuckets::class)->bucketDeleted($bucket);
 
         return response()->noContent();
     }

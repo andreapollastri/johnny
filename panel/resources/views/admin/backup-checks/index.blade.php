@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.settings')
 
 @use('App\Support\Format')
 @use('App\Support\RuleSchedule')
@@ -7,10 +7,11 @@
 
 @section('crumbs')
     <a href="{{ route('settings.show') }}">Settings</a>
+    <span class="sep">/</span>
     <span>Backup checks</span>
 @endsection
 
-@section('content')
+@section('settings')
 <div class="page-head">
     <div>
         <h1 class="page-title">Backup checks</h1>

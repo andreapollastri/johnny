@@ -133,6 +133,31 @@ class NotificationsTest extends TestCase
         $this->assertSame(2, $this->admin->notifications()->count());
     }
 
+    public function test_admins_hear_how_a_transfer_goes(): void
+    {
+        $user = User::factory()->asUser(['media'])->create();
+        $transfer = Transfer::query()->forceCreate([
+            'connection_name' => 'Hetzner', 'provider' => 's3', 'direction' => 'import', 'mode' => 'copy',
+            'local_bucket' => 'media', 'remote_bucket' => 'photos', 'prefix' => '', 'status' => 'pending',
+        ]);
+
+        $transfer->forceFill(['status' => Transfer::RUNNING, 'files_total' => 40])->save();
+        $transfer->forceFill(['status' => Transfer::COMPLETED, 'files_done' => 38, 'bytes_done' => 2048, 'errors' => 2])->save();
+
+        $titles = $this->admin->notifications()->get()->map(fn ($n) => $n->data['title'])->sort()->values()->all();
+        $this->assertSame(['A transfer finished with 2 errors: Hetzner: photos to Johnny: media', 'A transfer started: Hetzner: photos to Johnny: media'], $titles);
+        // Admins only.
+        $this->assertSame(0, $user->notifications()->count());
+
+        // A scheduled sync runs often: only its failures are told.
+        $sync = Transfer::query()->forceCreate([
+            'connection_name' => 'Hetzner', 'provider' => 's3', 'direction' => 'export', 'mode' => 'sync',
+            'local_bucket' => 'media', 'remote_bucket' => 'photos', 'prefix' => '', 'status' => 'pending', 'sync_id' => null,
+        ]);
+        $sync->forceFill(['status' => Transfer::CANCELLED])->save();
+        $this->assertTrue($this->admin->notifications()->get()->contains(fn ($n) => str_starts_with($n->data['title'], 'A transfer was cancelled')));
+    }
+
     public function test_a_failed_transfer_is_notified(): void
     {
         $transfer = Transfer::query()->forceCreate([

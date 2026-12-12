@@ -28,11 +28,20 @@ class BucketManagementTest extends TestCase
             ['name' => 'media', 'created' => '2026-10-06T22:30:00+00:00'],
         ]);
 
+        // The default bucket is hidden until an admin shows it, in Settings → Buckets.
         $this->get('/buckets')
             ->assertOk()
             ->assertSee('media')
             ->assertSee('Oct 6, 2026 22:30')
-            ->assertSee('protected');
+            ->assertDontSee('protected');
+        $this->getJson('/buckets')->assertJson(['buckets' => ['media']]);
+
+        $this->put('/settings/buckets', ['show_default' => '1'])->assertRedirect('/settings/buckets');
+        $this->get('/buckets')->assertOk()->assertSee('protected');
+        $this->get('/settings/buckets')->assertOk()->assertSee('Show the default bucket');
+        // Hidden or not, it stays reachable and protected.
+        $this->put('/settings/buckets', ['show_default' => '0']);
+        $this->delete('/buckets/default')->assertSessionHasErrors();
     }
 
     public function test_creating_a_bucket_grants_the_system_keys(): void

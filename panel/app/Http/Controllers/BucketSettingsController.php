@@ -33,6 +33,11 @@ class BucketSettingsController extends Controller
      */
     public function quotas(Request $request, string $bucket): RedirectResponse
     {
+        // A free field: "1,5", "1.5 GB" or " 200 " are all 1.5 and 200.
+        if (is_string($size = $request->input('max_size'))) {
+            $request->merge(['max_size' => self::normalizeNumber($size)]);
+        }
+
         $validated = $request->validate([
             'max_size' => ['nullable', 'numeric', 'gt:0', 'max:1000000', self::quarterGb($request->input('max_size_unit', 'GB'))],
             'max_size_unit' => ['nullable', Rule::in(array_keys(self::SIZE_UNITS))],
@@ -59,11 +64,19 @@ class BucketSettingsController extends Controller
     /**
      * In GB, a size limit is a multiple of 0.25 GB (256 MB): 0.25, 0.5, 1.75, 10.
      */
+    /** "1,5", "1.5 GB", " 200 " → "1.5", "200"; anything else is left for the validation to refuse. */
+    public static function normalizeNumber(string $value): string
+    {
+        $value = trim(preg_replace('/\s*gb$/i', '', trim($value)));
+
+        return preg_match('/^\d+(,\d+)?$/', $value) ? str_replace(',', '.', $value) : $value;
+    }
+
     public static function quarterGb(?string $unit): \Closure
     {
         return function (string $attribute, mixed $value, \Closure $fail) use ($unit): void {
             if (($unit ?? 'GB') === 'GB' && is_numeric($value) && ! self::isQuarter((float) $value)) {
-                $fail('The size limit goes in steps of 0.25 GB: 0.25, 0.5, 0.75, 1, 1.25…');
+                $fail('Use steps of 0.25 GB — for example 0.25, 0.5, 0.75, 1, 1.5, 10, 100 or 250.');
             }
         };
     }
@@ -140,6 +153,13 @@ class BucketSettingsController extends Controller
 
     private function backToSettings(string $bucket): RedirectResponse
     {
-        return redirect()->route('buckets.show', ['bucket' => $bucket, 'tab' => 'settings']);
+        // Back to the section of the form that was sent.
+        $section = match (true) {
+            request()->routeIs('buckets.lifecycle') => 'expiry',
+            request()->routeIs('buckets.cors') => 'cors',
+            default => null,
+        };
+
+        return redirect()->route('buckets.show', array_filter(['bucket' => $bucket, 'tab' => 'settings', 'section' => $section]));
     }
 }

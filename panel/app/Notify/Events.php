@@ -11,6 +11,7 @@ final class Events
     public const array CATEGORIES = [
         'errors' => 'Errors',
         'space' => 'Space and quotas',
+        'transfers' => 'Transfers',
         'updates' => 'Updates',
         'security' => 'Sign-ins and security',
     ];
@@ -29,6 +30,9 @@ final class Events
         'mirror.failed' => ['errors', 'A bucket mirror run failed', 'error', true],
         'disk.low' => ['space', 'The disk is almost full (90%)', 'warning', true],
         'bucket.quota' => ['space', 'A bucket is near its size limit (90%)', 'warning', true],
+        'transfer.started' => ['transfers', 'A transfer started', 'info', true],
+        'transfer.completed' => ['transfers', 'A transfer finished (with or without errors)', 'info', true],
+        'transfer.cancelled' => ['transfers', 'A transfer was cancelled', 'warning', true],
         'update.available' => ['updates', 'A new version of Johnny is available', 'info', true],
         'update.installed' => ['updates', 'Johnny was updated', 'info', true],
         'user.created' => ['security', 'A user was added', 'info', true],

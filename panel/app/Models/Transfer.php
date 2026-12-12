@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 /**
  * One import (remote bucket → Johnny) or export (Johnny → remote bucket), run by rclone.
@@ -129,24 +130,51 @@ class Transfer extends Model
 
     protected static function booted(): void
     {
-        // A transfer that fails: a word to whoever asked for it. A sync that fails every minute
-        // says so once an hour.
+        // The admins hear of every one-off transfer: started, finished (with or without errors),
+        // cancelled, failed. A scheduled sync, which can run every minute, only when it fails — once
+        // an hour at most.
         static::updated(function (Transfer $transfer): void {
-            if (! $transfer->wasChanged('status') || $transfer->status !== self::FAILED) {
+            if (! $transfer->wasChanged('status')) {
                 return;
             }
 
-            $alert = new Alert(
-                $transfer->sync_id ? 'sync.failed' : 'transfer.failed',
-                ($transfer->sync_id ? 'A scheduled sync failed: ' : 'A transfer failed: ').$transfer->sourceLabel().' to '.$transfer->destinationLabel(),
-                (string) $transfer->message,
-                route('transfers.show', $transfer),
-                ['transfer' => $transfer->id, 'sync' => $transfer->sync_id],
-            );
+            $route = $transfer->sourceLabel().' to '.$transfer->destinationLabel();
+            $context = ['transfer' => $transfer->id, 'sync' => $transfer->sync_id, 'files' => $transfer->files_done, 'bytes' => $transfer->bytes_done, 'errors' => $transfer->errors];
+            $url = route('transfers.show', $transfer, false);
 
-            $transfer->sync_id
-                ? Notifier::once('sync.failed:'.$transfer->sync_id, 3600, $alert)
-                : Notifier::send($alert);
+            if ($transfer->status === self::FAILED) {
+                $alert = new Alert(
+                    $transfer->sync_id ? 'sync.failed' : 'transfer.failed',
+                    ($transfer->sync_id ? 'A scheduled sync failed: ' : 'A transfer failed: ').$route,
+                    (string) $transfer->message,
+                    $url,
+                    $context,
+                );
+
+                $transfer->sync_id
+                    ? Notifier::once('sync.failed:'.$transfer->sync_id, 3600, $alert)
+                    : Notifier::send($alert);
+
+                return;
+            }
+
+            if ($transfer->sync_id !== null || $transfer->dry_run) {
+                return;
+            }
+
+            $done = sprintf('%s files, %s', number_format((int) $transfer->files_done), Format::bytes((int) $transfer->bytes_done));
+            $alert = match ($transfer->status) {
+                self::RUNNING => new Alert('transfer.started', 'A transfer started: '.$route, ucfirst($transfer->mode).($transfer->files_total ? ' of '.number_format((int) $transfer->files_total).' files' : '').'.', $url, $context),
+                self::COMPLETED => $transfer->errors > 0
+                    ? new Alert('transfer.completed', "A transfer finished with {$transfer->errors} ".Str::plural('error', (int) $transfer->errors).': '.$route, $done.' copied; '.((string) $transfer->message ?: 'the log of the transfer says which files did not make it.'), $url, $context)
+                    : new Alert('transfer.completed', 'A transfer finished: '.$route, $done.' copied.', $url, $context),
+                self::CANCELLED => new Alert('transfer.cancelled', 'A transfer was cancelled: '.$route, $done.' copied before it stopped.', $url, $context),
+                default => null,
+            };
+
+            if ($alert !== null) {
+                Notifier::send($alert);
+            }
         });
     }
 

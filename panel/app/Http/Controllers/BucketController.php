@@ -3,13 +3,18 @@
 namespace App\Http\Controllers;
 
 use App\Access\KeyAccess;
+use App\Metrics\BucketMetrics;
+use App\Metrics\S3AccessLog;
 use App\Mirror\Mirrors;
 use App\Models\BucketMirror;
+use App\Models\PublicBucket;
+use App\Public\PublicBuckets;
 use App\Services\GarageS3;
 use App\Services\GlobalKeys;
 use App\Services\JohnnyCliService;
 use App\Support\Format;
 use App\Support\KeyScopes;
+use App\Support\PanelSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,7 +28,7 @@ class BucketController extends Controller
     /** Objects per page in the file browser. */
     private const PAGE_SIZE = 200;
 
-    private const TABS = ['objects', 'keys', 'settings', 'mirror', 'connect'];
+    private const TABS = ['objects', 'usage', 'keys', 'settings', 'public', 'mirror', 'connect'];
 
     public function __construct(
         private GarageS3 $garage,
@@ -45,6 +50,9 @@ class BucketController extends Controller
                 : $e->getMessage();
         }
 
+        // The default bucket is Johnny's own: listed only when an admin chose to show it.
+        $buckets = PanelSettings::withoutHidden($buckets);
+
         // A user sees the buckets assigned to them.
         $mine = $request->user()->bucketNames();
         if ($mine !== null) {
@@ -63,6 +71,8 @@ class BucketController extends Controller
             'isAdmin' => $request->user()->isAdmin(),
             'mirrorOf' => BucketMirror::mirrorBuckets(),
             'mirrored' => array_flip(BucketMirror::mirrorBuckets()),
+            'publicBuckets' => PublicBucket::query()->pluck('bucket')->flip()->all(),
+            'frozen' => BucketMirror::query()->whereNotNull('frozen_at')->pluck('mirror_bucket')->flip()->map(fn () => true)->all(),
         ]);
     }
 
@@ -73,6 +83,12 @@ class BucketController extends Controller
         if ($tab === 'mirror' && (! $request->user()->isAdmin() || BucketMirror::isMirrorBucket($bucket))) {
             $tab = 'objects';
         }
+        // Public: for admins, not on mirrors nor on the default bucket.
+        if ($tab === 'public' && (! $request->user()->isAdmin() || BucketMirror::isMirrorBucket($bucket) || in_array($bucket, JohnnyCliService::PROTECTED_BUCKETS, true))) {
+            $tab = 'objects';
+        }
+        $public = PublicBucket::query()->where('bucket', $bucket)->first();
+        $publicState = $tab === 'public' && $public !== null ? app(PublicBuckets::class)->status() : null;
         $prefix = (string) $request->query('prefix', '');
         $search = is_string($request->query('q')) ? trim($request->query('q')) : '';
         $token = $request->query('token');
@@ -115,15 +131,34 @@ class BucketController extends Controller
             $bucketInfoRaw = $request->user()->isAdmin() ? $bucketInfoRaw : '';
         }
 
-        if ($tab === 'settings') {
-            $usage = $this->johnny->bucketUsage($bucket);
+        // Settings, in sections. A mirror has no CORS or expiry rules, and the panel's key only
+        // reads it: nothing to ask Garage there, and nothing to change.
+        $isMirror = BucketMirror::isMirrorBucket($bucket);
+        $sections = array_filter([
+            'limits' => 'Usage and limits',
+            'expiry' => $isMirror ? null : 'Expiry',
+            'cors' => $isMirror ? null : 'Browser access (CORS)',
+            'danger' => $isMirror || ! $request->user()->isAdmin() ? null : 'Danger zone',
+        ]);
+        $section = array_key_exists((string) $request->query('section'), $sections) ? (string) $request->query('section') : 'limits';
 
+        if (($tab === 'settings' && $section === 'limits') || $tab === 'usage') {
+            $usage = $this->johnny->bucketUsage($bucket);
+        }
+
+        // Usage over time: the size, and the calls on the S3 API.
+        $range = array_key_exists((string) $request->query('range'), BucketMetrics::RANGES) ? (string) $request->query('range') : '24h';
+        $metrics = $tab === 'usage' ? app(BucketMetrics::class)->series($bucket, $range, now()) : null;
+
+        if ($tab === 'settings' && $section === 'cors') {
             try {
                 $cors = $this->garage->getCors($bucket);
             } catch (\Throwable $e) {
                 $settingsErrors[] = 'CORS rules could not be read: '.$e->getMessage();
             }
+        }
 
+        if ($tab === 'settings' && $section === 'expiry') {
             try {
                 $lifecycle = $this->garage->getLifecycle($bucket);
             } catch (\Throwable $e) {
@@ -153,6 +188,13 @@ class BucketController extends Controller
             'cors' => $cors,
             'lifecycle' => $lifecycle,
             'settingsErrors' => $settingsErrors,
+            'sections' => $sections,
+            'public' => $public,
+            'publicState' => $publicState,
+            'range' => $range,
+            'metrics' => $metrics,
+            'callsLogged' => $tab === 'usage' && is_readable(S3AccessLog::path()),
+            'section' => $section,
             'endpoint' => (string) config('services.garage.endpoint'),
             'region' => (string) config('services.garage.region', 'johnny'),
             'chunkBytes' => $this->uploadChunkBytes(),
@@ -210,6 +252,7 @@ class BucketController extends Controller
         // Nobody is assigned a bucket that is gone, and its mirror goes with it.
         DB::table('bucket_user')->where('bucket', $bucket)->delete();
         $this->mirrors->bucketDeleted($bucket);
+        app(PublicBuckets::class)->bucketDeleted($bucket);
 
         return redirect()->route('buckets.index')->with('status', "Bucket \"{$bucket}\" deleted.");
     }

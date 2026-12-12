@@ -32,13 +32,17 @@ class BucketSettingsTest extends TestCase
             'expire_days' => 90, 'expire_prefix' => 'tmp/', 'abort_days' => 7, 'other_rules' => 2,
         ]);
 
+        // One section at a time: Garage is asked only for what it shows.
         $this->get('/buckets/media?tab=settings')
             ->assertOk()
             ->assertSee('510.90 MB')
             ->assertSee('of 10.00 GB')
             ->assertSee('35 objects')
             ->assertSee('of 1,000')
-            ->assertSee('https://app.example.com')
+            ->assertSee('Danger zone');
+        $this->get('/buckets/media?tab=settings&section=cors')->assertOk()->assertSee('https://app.example.com');
+        $this->get('/buckets/media?tab=settings&section=expiry')
+            ->assertOk()
             ->assertSee('value="90"', false)
             ->assertSee('value="tmp/"', false)
             ->assertSee('2 more lifecycle rules written by another tool');
@@ -50,7 +54,7 @@ class BucketSettingsTest extends TestCase
         $garage->shouldReceive('getCors')->andThrow(new \RuntimeException('AccessDenied'));
         $garage->shouldReceive('getLifecycle')->andReturn(['expire_days' => null, 'expire_prefix' => '', 'abort_days' => null, 'other_rules' => 0]);
 
-        $this->get('/buckets/media?tab=settings')
+        $this->get('/buckets/media?tab=settings&section=cors')
             ->assertOk()
             ->assertSee('CORS rules could not be read: AccessDenied');
     }
@@ -93,7 +97,7 @@ class BucketSettingsTest extends TestCase
         $this->mock(GarageS3::class)->shouldReceive('putLifecycle')->once()->with('media', 30, 'logs/', 7);
 
         $this->post('/buckets/media/settings/lifecycle', ['expire_days' => '30', 'expire_prefix' => '/logs/', 'abort_days' => '7'])
-            ->assertRedirect('/buckets/media?tab=settings')
+            ->assertRedirect('/buckets/media?tab=settings&section=expiry')
             ->assertSessionHas('status', 'Expiry rules saved.');
     }
 
@@ -121,7 +125,7 @@ class BucketSettingsTest extends TestCase
             'origins' => "https://app.example.com\nhttps://admin.example.com\nhttps://app.example.com",
             'methods' => ['PUT', 'GET'],
         ])
-            ->assertRedirect('/buckets/media?tab=settings')
+            ->assertRedirect('/buckets/media?tab=settings&section=cors')
             ->assertSessionHas('status', 'CORS rule saved.');
     }
 
@@ -161,7 +165,19 @@ class BucketSettingsTest extends TestCase
         $garage->shouldReceive('getCors')->andReturn(['origins' => [], 'methods' => [], 'headers' => [], 'max_age' => 3600, 'rules' => 0]);
         $garage->shouldReceive('getLifecycle')->andReturn(['expire_days' => null, 'expire_prefix' => '', 'abort_days' => null, 'other_rules' => 0]);
 
-        $this->get('/buckets/default?tab=settings')->assertOk()->assertDontSee('Delete bucket');
-        $this->get('/buckets/media?tab=settings')->assertOk()->assertSee('Delete bucket');
+        $this->get('/buckets/default?tab=settings&section=danger')->assertOk()->assertSee('cannot be deleted')->assertDontSee('data-confirm-type', false);
+        $this->get('/buckets/media?tab=settings&section=danger')->assertOk()->assertSee('Delete bucket')->assertSee('data-confirm-type="media"', false);
+    }
+
+    public function test_the_size_limit_is_a_free_field(): void
+    {
+        $this->post('/buckets/media/settings/quotas', ['max_size' => '0,75', 'max_size_unit' => 'GB', 'max_objects' => ''])->assertSessionHasNoErrors();
+        $this->assertJohnnyRan(['bucket', 'set-quotas', '--max-size', (string) (int) (0.75 * 1024 ** 3), '--max-objects', 'none', 'media']);
+
+        $this->post('/buckets/media/settings/quotas', ['max_size' => ' 250 GB ', 'max_size_unit' => 'GB', 'max_objects' => ''])->assertSessionHasNoErrors();
+        $this->assertJohnnyRan(['bucket', 'set-quotas', '--max-size', (string) (250 * 1024 ** 3), '--max-objects', 'none', 'media']);
+
+        $this->post('/buckets/media/settings/quotas', ['max_size' => '1,3', 'max_size_unit' => 'GB'])->assertSessionHasErrors('max_size');
+        $this->post('/buckets/media/settings/quotas', ['max_size' => 'lots', 'max_size_unit' => 'GB'])->assertSessionHasErrors('max_size');
     }
 }

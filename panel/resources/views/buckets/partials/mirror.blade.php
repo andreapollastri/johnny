@@ -90,17 +90,6 @@
         </dl>
     </section>
 
-    @if ($mirror->isFrozen())
-        <section class="card">
-            <h2>Unlock the history</h2>
-            <p class="card-sub">Once unlocked, history folders past their days are deleted at the next run, the ones from before the freeze too. Do it once you are sure {{ $bucket }} is fine.</p>
-            <form method="POST" action="{{ route('mirrors.unlock', $bucket) }}" class="inline-form" data-confirm="Unlock the mirror of {{ $bucket }}? Its old history expires at the next run." data-confirm-title="Unlock">
-                @csrf
-                <button type="submit" class="btn">Unlock the mirror</button>
-            </form>
-        </section>
-    @endif
-
     <section class="card">
         <h2>Rules</h2>
         <p class="card-sub">When the mirror runs, and how long each run's history is kept. A run called by several rules keeps its history for the longest of them. Times are in {{ config('app.timezone') }}.</p>
@@ -114,13 +103,30 @@
         </form>
     </section>
 
-    <section class="card">
-        <h2>Turn off the mirror</h2>
-        <p class="card-sub"><code>{{ $mirror->mirror_bucket }}</code> is deleted, with its copy and all its history. {{ $bucket }} is not touched.</p>
-        <form method="POST" action="{{ route('mirrors.destroy', $bucket) }}" class="inline-form" data-confirm="Delete {{ $mirror->mirror_bucket }} with its copy and history? This cannot be undone." data-confirm-title="Turn off the mirror" data-confirm-label="Turn off and delete" data-confirm-danger>
+    <section class="card danger-zone">
+        <h2>Danger zone</h2>
+        @if ($mirror->isFrozen())
+            <form method="POST" action="{{ route('mirrors.unlock', $bucket) }}" class="danger-row"
+                  data-confirm-title="Unlock the mirror of {{ $bucket }}?" data-confirm-label="Unlock"
+                  data-confirm="History folders past their days — the ones from before the freeze too — are deleted at the next run. Do it once you are sure {{ $bucket }} is fine: check the audit log and the keys that can write to it.">
+                @csrf
+                <div>
+                    <h3>Unlock the history</h3>
+                    <p>Frozen {{ $mirror->frozen_at->diffForHumans() }}: nothing in the history expires until you unlock it.</p>
+                </div>
+                <button type="submit" class="btn btn-danger">Unlock</button>
+            </form>
+        @endif
+        <form method="POST" action="{{ route('mirrors.destroy', $bucket) }}" class="danger-row"
+              data-confirm-title="Turn off the mirror of {{ $bucket }}?" data-confirm-label="Turn off and delete" data-confirm-danger data-confirm-type="{{ $mirror->mirror_bucket }}"
+              data-confirm="{{ $mirror->mirror_bucket }} is deleted, with its copy and all its history. {{ $bucket }} is not touched. This cannot be undone.">
             @csrf
             @method('DELETE')
-            <button type="submit" class="btn btn-danger">Turn off and delete the mirror</button>
+            <div>
+                <h3>Turn off the mirror</h3>
+                <p><code>{{ $mirror->mirror_bucket }}</code> is deleted, with its copy and all its history. {{ $bucket }} is not touched.</p>
+            </div>
+            <button type="submit" class="btn btn-danger">Turn off</button>
         </form>
     </section>
 @endif

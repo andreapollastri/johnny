@@ -1731,3 +1731,95 @@ details.log summary { margin: 0.75rem 0 0.5rem; font-size: 0.875rem; color: var(
 .mirror-rules select, .mirror-rules input[type="time"] { min-width: 8rem; }
 .mirror-rules .input-group { max-width: 9rem; }
 .mirror-facts { grid-template-columns: 9rem minmax(0, 1fr); margin-top: .75rem; }
+
+/* Settings: the sections on the left, the page on the right; on small screens, a row on top. */
+.settings-shell { display: grid; grid-template-columns: 14.5rem minmax(0, 1fr); gap: 2rem; align-items: start; }
+.settings-nav { position: sticky; top: 5rem; display: grid; gap: 0.1rem; }
+.settings-nav-group { margin: 1rem 0 0.35rem; padding: 0 0.6rem; color: var(--muted); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+.settings-nav-group:first-child { margin-top: 0; }
+.settings-nav-link { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.6rem; color: var(--muted); font-size: 0.9rem; text-decoration: none; border-radius: var(--radius-sm); }
+.settings-nav-link svg { width: 16px; height: 16px; flex: none; }
+.settings-nav-link:hover { color: var(--ink); background: var(--surface); }
+.settings-nav-link.is-active { color: var(--ink); font-weight: 600; background: var(--surface); }
+.settings-main > .page-head:first-child { margin-top: 0; }
+@media (max-width: 860px) {
+  .settings-shell { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .settings-nav { position: static; display: flex; gap: 0.25rem; overflow-x: auto; padding-bottom: 0.25rem; border-bottom: 1px solid var(--line); }
+  .settings-nav-group { display: none; }
+  .settings-nav-link { flex: none; white-space: nowrap; }
+}
+
+/* Sub-sections inside a page: a quiet row of tabs. */
+.subtabs { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0 0 1.25rem; border-bottom: 1px solid var(--line); }
+.subtab { margin-bottom: -1px; padding: 0.5rem 0.75rem; color: var(--muted); font-size: 0.9rem; text-decoration: none; border-bottom: 2px solid transparent; }
+.subtab:hover { color: var(--ink); }
+.subtab.is-active { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.subtab .count { margin-left: 0.3rem; }
+
+/* Danger zone: each irreversible action on a row, explained, behind a confirmation. */
+.danger-zone { border-color: color-mix(in srgb, var(--fail) 35%, var(--line)); }
+.danger-zone > h2 { color: var(--fail); }
+.danger-row { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 0.9rem 0; border-top: 1px solid var(--line); }
+.danger-row:first-of-type { border-top: 0; padding-top: 0.25rem; }
+.danger-row h3 { margin: 0 0 0.2rem; font-size: 0.95rem; }
+.danger-row p { margin: 0; color: var(--muted); font-size: 0.875rem; }
+.danger-row form { margin: 0; flex: none; }
+@media (max-width: 640px) { .danger-row { flex-direction: column; align-items: flex-start; } }
+
+/* The confirmation dialog: a longer explanation, and a name to type for what cannot be undone. */
+#confirm-dialog [data-confirm-message] { white-space: pre-line; }
+#confirm-dialog .confirm-type { margin-top: 1rem; }
+#confirm-dialog .confirm-type input { max-width: none; }
+
+/* Expiry: what the rule does now, in words, and how it works, folded. */
+.lifecycle-now { margin: 0 0 0.9rem; padding: 0.7rem 0.9rem; font-size: 0.9rem; background: var(--surface); border-radius: var(--radius-sm); }
+.explain { margin: 0 0 1.1rem; font-size: 0.9rem; }
+.explain > summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+.explain ul { margin: 0.6rem 0 0.6rem 1.1rem; display: grid; gap: 0.4rem; color: var(--muted); }
+.explain ul strong { color: var(--ink); }
+
+/* Mirrors in the list of buckets: under the bucket they copy, smaller, with a brown tag. */
+.badge-mirror { color: #fff; background: #7c3f1d; }
+[data-theme="dark"] .badge-mirror { color: #fde7d6; background: #6b3418; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .badge-mirror { color: #fde7d6; background: #6b3418; } }
+.bucket-row-mirror td { padding-top: 0.35rem; padding-bottom: 0.35rem; font-size: 0.85rem; }
+.bucket-row-mirror td:first-child { padding-left: 1.6rem; }
+.bucket-row-mirror .fm-entry { color: var(--muted); }
+.bucket-row-mirror .fm-entry svg { width: 15px; height: 15px; color: #7c3f1d; }
+.mirror-branch { display: inline-block; width: 0.8rem; height: 0.9rem; margin: 0 0.35rem 0.2rem -1rem; vertical-align: middle; border-left: 1.5px solid var(--line); border-bottom: 1.5px solid var(--line); border-bottom-left-radius: 4px; }
+
+/* Usage charts of a bucket. */
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
+.stat-tile { display: grid; gap: 0.15rem; padding: 0.85rem 1rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+.stat-tile span { color: var(--muted); font-size: 0.8rem; }
+.stat-tile strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.stat-tile small { color: var(--muted); font-size: 0.8rem; }
+.chart { display: block; width: 100%; height: 12rem; margin-top: 0.5rem; overflow: visible; }
+.chart-grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart-axis { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+.chart-line { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.chart-area { fill: color-mix(in srgb, var(--ink) 8%, transparent); }
+.chart-hit { fill: transparent; }
+.chart-hit:hover { fill: color-mix(in srgb, var(--ink) 6%, transparent); }
+.chart-reads { fill: #3b82f6; background: #3b82f6; }
+.chart-lists { fill: #a78bfa; background: #a78bfa; }
+.chart-writes { fill: #16a34a; background: #16a34a; }
+.chart-deletes { fill: #dc2626; background: #dc2626; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; color: var(--muted); font-size: 0.8rem; }
+.chart-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.chart-legend i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 2px; }
+.chart-empty { display: grid; place-items: center; height: 10rem; color: var(--muted); font-size: 0.9rem; background: var(--surface); border-radius: var(--radius-sm); margin-top: 0.5rem; }
+.chart-ticks { display: none; }
+
+/* Public buckets. */
+.badge-public { color: #fff; background: #1d4ed8; }
+.tab-dot { display: inline-block; width: 0.4rem; height: 0.4rem; margin-left: 0.3rem; vertical-align: middle; background: #1d4ed8; border-radius: 50%; }
+.public-facts { grid-template-columns: 9rem minmax(0, 1fr); margin-top: 0.75rem; }
+.public-facts .cell-sub { display: block; margin-top: 0.3rem; }
+
+/* The version, everywhere it shows, leads to johnny.web.ap.it. */
+.version-link { color: inherit; text-decoration: none; }
+.version-link:hover { text-decoration: underline; }
+.app-foot { display: flex; gap: 0.5rem; justify-content: center; margin: 3rem 0 1rem; color: var(--faint); font-size: 0.8rem; }
+.app-foot a { color: inherit; text-decoration: none; }
+.app-foot a:hover { color: var(--muted); text-decoration: underline; }
