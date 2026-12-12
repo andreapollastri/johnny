@@ -46,12 +46,18 @@ return [
         // S3 URL rclone uses for imports and exports run on this server (e.g. http://127.0.0.1:3900,
         // which skips Caddy and TLS). Empty: the public GARAGE_ENDPOINT.
         'internal_endpoint' => env('GARAGE_INTERNAL_ENDPOINT'),
+        // Garage's Prometheus metrics (admin API, metrics_token of /etc/johnny/garage.toml): the
+        // count of delete and write calls, for the alerts on unusual activity. Written by migration 013.
+        'metrics_url' => env('GARAGE_METRICS_URL', 'http://127.0.0.1:3903/metrics'),
+        'metrics_token' => env('GARAGE_METRICS_TOKEN'),
     ],
 
     'johnny' => [
         // The panel shells out to the johnny CLI (Garage passthrough) as the "johnny" system user.
         // Leave JOHNNY_CLI_SUDO_USER empty to call the binary directly (local demo, containers).
         'binary' => env('JOHNNY_CLI_BINARY', '/usr/local/bin/johnny'),
+        // How the last nightly backup went (scripts/johnny-nightly-backup.py): for notifications.
+        'backup_state' => env('JOHNNY_BACKUP_STATE', '/var/lib/johnny-backup/state.json'),
         'sudo_user' => env('JOHNNY_CLI_SUDO_USER', 'johnny'),
 
         // Updates: the root updater (scripts/johnny-update) keeps its state in a JSON file the panel

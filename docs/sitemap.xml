@@ -4,6 +4,7 @@
   <url><loc>https://johnny.web.ap.it/docs/account/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/api/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/audit-log/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
+  <url><loc>https://johnny.web.ap.it/docs/backup-checks/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/backups/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/buckets/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/cli/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
@@ -15,11 +16,14 @@
   <url><loc>https://johnny.web.ap.it/</loc><lastmod>2026-12-12</lastmod><priority>1.0</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/how-it-works/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/local-demo/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
+  <url><loc>https://johnny.web.ap.it/docs/mirrors/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
+  <url><loc>https://johnny.web.ap.it/docs/notifications/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/panel/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/quickstart/</loc><lastmod>2026-12-12</lastmod><priority>0.9</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/security/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/single-sign-on/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/transfers/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/updates/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
+  <url><loc>https://johnny.web.ap.it/docs/users/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
   <url><loc>https://johnny.web.ap.it/docs/whats-new/</loc><lastmod>2026-12-12</lastmod><priority>0.8</priority></url>
 </urlset>

@@ -23,6 +23,8 @@ final class MailSettings
         'password' => 'mail.password',
         'from_address' => 'mail.from_address',
         'from_name' => 'mail.from_name',
+        // The settings of an email API (Resend, SES, Postmark, Mailgun, Cloudflare): encrypted JSON.
+        'api' => 'mail.api',
     ];
 
     /** How the connection is protected, and what Symfony Mailer needs for it. */
@@ -32,8 +34,39 @@ final class MailSettings
         'none' => 'None — a local relay',
     ];
 
-    /** smtp sends; log writes each message to panel/storage/logs/laravel.log instead. */
-    public const array MAILERS = ['smtp', 'log'];
+    /**
+     * How the panel sends: an SMTP server, an email API, sendmail on this server, or the log
+     * (panel/storage/logs/laravel.log) instead of sending. The drivers are installed.
+     */
+    public const array MAILER_LABELS = [
+        'smtp' => 'SMTP server',
+        'resend' => 'Resend',
+        'ses' => 'Amazon SES',
+        'postmark' => 'Postmark',
+        'mailgun' => 'Mailgun',
+        'cloudflare' => 'Cloudflare Email',
+        'sendmail' => 'Sendmail on this server',
+        'log' => 'Do not send: write each message to the log',
+    ];
+
+    public const array MAILERS = ['smtp', 'resend', 'ses', 'postmark', 'mailgun', 'cloudflare', 'sendmail', 'log'];
+
+    /**
+     * The fields of each email API: name => secret? Secret fields are never shown again; an empty
+     * one keeps what is saved.
+     *
+     * @var array<string, array<string, bool>>
+     */
+    public const array API_FIELDS = [
+        'resend' => ['resend_key' => true],
+        'ses' => ['ses_key' => false, 'ses_secret' => true, 'ses_region' => false],
+        'postmark' => ['postmark_token' => true, 'postmark_stream' => false],
+        'mailgun' => ['mailgun_domain' => false, 'mailgun_secret' => true, 'mailgun_region' => false],
+        'cloudflare' => ['cloudflare_account' => false, 'cloudflare_token' => true],
+    ];
+
+    /** Mailgun keeps EU and US accounts apart. */
+    public const array MAILGUN_REGIONS = ['us' => 'United States (api.mailgun.net)', 'eu' => 'Europe (api.eu.mailgun.net)'];
 
     /**
      * What is saved, by field; empty when the panel follows panel/.env. The password is never
@@ -88,16 +121,64 @@ final class MailSettings
             'has_password' => filled($smtp['password'] ?? null),
             'from_address' => (string) config('mail.from.address'),
             'from_name' => (string) config('mail.from.name'),
+            'api' => self::apiForForm(),
         ];
+    }
+
+    /**
+     * The settings of the email APIs as the form shows them: plain values, and for secrets only
+     * whether one is saved.
+     *
+     * @return array<string, string|bool>
+     */
+    private static function apiForForm(): array
+    {
+        $api = self::api();
+        $form = [];
+        foreach (self::API_FIELDS as $fields) {
+            foreach ($fields as $field => $secret) {
+                $form[$field] = $secret ? filled($api[$field] ?? null) : (string) ($api[$field] ?? '');
+            }
+        }
+
+        return $form;
+    }
+
+    /** @return array<string, string> */
+    private static function api(): array
+    {
+        $raw = self::saved()['api'] ?? '';
+        if ($raw === '') {
+            return [];
+        }
+
+        try {
+            $api = json_decode(Crypt::decryptString($raw), true);
+        } catch (Throwable) {
+            return []; // APP_KEY changed: type them again
+        }
+
+        return is_array($api) ? array_map(strval(...), $api) : [];
     }
 
     /**
      * Save the settings; a null password keeps the saved one.
      *
-     * @param  array{mailer: string, host: ?string, port: ?int, encryption: string, username: ?string, password: ?string, from_address: string, from_name: string}  $settings
+     * @param  array{mailer: string, host: ?string, port: ?int, encryption: string, username: ?string, password: ?string, from_address: string, from_name: string, api?: array<string, ?string>}  $settings
      */
     public static function save(array $settings): void
     {
+        // Secrets of the email APIs: an empty field keeps the saved one.
+        $api = self::api();
+        foreach ($settings['api'] ?? [] as $field => $value) {
+            $secret = self::isSecret($field);
+            if ($value !== null && $value !== '') {
+                $api[$field] = (string) $value;
+            } elseif (! $secret) {
+                $api[$field] = '';
+            }
+        }
+
         $password = $settings['password'];
         $values = [
             'mailer' => $settings['mailer'],
@@ -107,6 +188,7 @@ final class MailSettings
             'username' => (string) $settings['username'],
             'from_address' => $settings['from_address'],
             'from_name' => $settings['from_name'],
+            'api' => $api === [] ? '' : Crypt::encryptString(json_encode($api, JSON_THROW_ON_ERROR)),
         ];
 
         if ($password !== null) {
@@ -124,6 +206,17 @@ final class MailSettings
         });
 
         self::apply();
+    }
+
+    public static function isSecret(string $field): bool
+    {
+        foreach (self::API_FIELDS as $fields) {
+            if (array_key_exists($field, $fields)) {
+                return $fields[$field];
+            }
+        }
+
+        return false;
     }
 
     /** Back to panel/.env. */
@@ -175,6 +268,19 @@ final class MailSettings
         }
 
         $encryption = $saved['encryption'] ?? 'starttls';
+        $api = self::api();
+
+        // The email APIs read their own block of mail.mailers.
+        config(match ($saved['mailer']) {
+            'resend' => ['mail.mailers.resend' => ['transport' => 'resend', 'key' => $api['resend_key'] ?? '']],
+            'ses' => ['mail.mailers.ses' => ['transport' => 'ses-v2', 'key' => $api['ses_key'] ?? '', 'secret' => $api['ses_secret'] ?? '', 'region' => ($api['ses_region'] ?? '') ?: 'us-east-1']],
+            'postmark' => ['mail.mailers.postmark' => array_filter(['transport' => 'postmark', 'token' => $api['postmark_token'] ?? '', 'message_stream_id' => ($api['postmark_stream'] ?? '') ?: null])],
+            'mailgun' => ['mail.mailers.mailgun' => ['transport' => 'mailgun', 'domain' => $api['mailgun_domain'] ?? '', 'secret' => $api['mailgun_secret'] ?? '', 'endpoint' => ($api['mailgun_region'] ?? 'us') === 'eu' ? 'api.eu.mailgun.net' : 'default', 'scheme' => 'https']],
+            'cloudflare' => ['mail.mailers.cloudflare' => ['transport' => 'cloudflare', 'account_id' => $api['cloudflare_account'] ?? '', 'token' => $api['cloudflare_token'] ?? '']],
+            // A fixed command: no admin types a command line the PHP user would run.
+            'sendmail' => ['mail.mailers.sendmail' => ['transport' => 'sendmail', 'path' => '/usr/sbin/sendmail -bs -i']],
+            default => [],
+        });
 
         config([
             'mail.default' => $saved['mailer'],

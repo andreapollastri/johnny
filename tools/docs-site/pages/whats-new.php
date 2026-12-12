@@ -10,6 +10,18 @@ return [
     'og' => ['title' => 'What\'s new in 2.0', 'kicker' => 'Docs · Start'],
     'body' => function () { ?>
 
+<h3 id="v2-3">New in 2.3</h3>
+<div class="defs">
+  <dl><dt>Users and roles</dt><dd>Admins and users. A user works in the buckets assigned to them — files, their own keys, their dashboard — and sees nothing else. Admins manage the accounts in <em>Settings → Users</em> or the API, and cannot delete themselves. See <a href="/docs/users/">Users and roles</a>.</dd></dl>
+  <dl><dt>Mirrored buckets</dt><dd>A copy of a bucket no key can change: <code>current/</code> plus the history of what was deleted or overwritten, kept for the days of your rules (every day at 04:00 for 7 days by default). A run that deletes or overwrites more than a quarter of the files freezes the history and alerts the admins. See <a href="/docs/mirrors/">Mirrored buckets</a>.</dd></dl>
+  <dl><dt>Backup checks</dt><dd>Is last night’s folder there, big enough, recent, and does its zip open? Paths with dates (<code>{dd}-{mm}-{yyyy}</code>), on a schedule, with notifications. See <a href="/docs/backup-checks/">Backup checks</a>.</dd></dl>
+  <dl><dt>Notifications</dt><dd>The bell in the panel, email, signed webhooks, Slack, Discord and Telegram, each with its events: failed backups, transfers, syncs, updates, checks and mirrors; full disks and quotas; updates; sign-ins; and unusual activity — buckets emptied in minutes, bursts of delete calls. See <a href="/docs/notifications/">Notifications</a>.</dd></dl>
+  <dl><dt>Decrypt and download</dt><dd>Open an encrypted file — OpenSSL, GPG, age, ZIP or 7z — with its password, typed once and never stored, and download it in clear. See <a href="/docs/buckets/#decrypt">Encrypted files</a>.</dd></dl>
+  <dl><dt>Email providers</dt><dd>Besides SMTP: Resend, Amazon SES, Postmark, Mailgun, Cloudflare and sendmail, with their drivers installed. See <a href="/docs/email/">Email</a>.</dd></dl>
+  <dl><dt>Size limits in GB</dt><dd>In steps of 0.25 GB, set by admins.</dd></dl>
+  <dl><dt>The API, for admins</dt><dd>Only the tokens of admins are accepted. New endpoints for users and the buckets assigned to them, mirrors, and size limits in GB (<code>max_size_gb</code>). See <a href="/docs/api/">the API</a>.</dd></dl>
+</div>
+
 <h3 id="v2-2">New in 2.2</h3>
 <div class="defs">
   <dl><dt>Your account (2.2.2)</dt><dd>Name, the email you sign in with and the password, at the top of <em>Settings</em>. See <a href="/docs/account/#accounts">Accounts</a>.</dd></dl>

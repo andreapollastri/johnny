@@ -23,6 +23,7 @@
     <div class="flash flash-err" role="alert"><span>{{ $error }}</span></div>
 @endif
 
+@if ($isAdmin)
 <section class="card" id="create">
     <h2>Create a bucket</h2>
     <form method="POST" action="{{ route('buckets.store') }}" class="form-row">
@@ -32,6 +33,7 @@
     </form>
     <p class="field-hint">Lowercase letters, digits, dots and dashes. A bucket cannot be renamed later.</p>
 </section>
+@endif
 
 <section class="card card-flush">
     <div class="card-head">
@@ -63,6 +65,11 @@
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
                             {{ $b['name'] }}
                         </a>
+                        @if (isset($mirrorOf[$b['name']]))
+                            <span class="badge badge-muted" title="A read-only copy of {{ $mirrorOf[$b['name']] }}, kept by Johnny">mirror</span>
+                        @elseif (isset($mirrored[$b['name']]))
+                            <span class="badge badge-ok" title="Copied into {{ $mirrored[$b['name']] }}">mirrored</span>
+                        @endif
                         @if (in_array($b['name'], $protectedBuckets, true))
                             <span class="badge badge-muted" title="The default bucket holds application data and cannot be deleted">protected</span>
                         @endif
@@ -71,7 +78,7 @@
                     <td class="col-actions">
                         <div class="actions">
                             <a href="{{ route('buckets.show', ['bucket' => $b['name'], 'tab' => 'settings']) }}" class="btn btn-ghost btn-sm">Settings</a>
-                            @unless (in_array($b['name'], $protectedBuckets, true))
+                            @unless (! $isAdmin || in_array($b['name'], $protectedBuckets, true) || isset($mirrorOf[$b['name']]))
                                 <form method="POST" action="{{ route('buckets.destroy', $b['name']) }}" class="inline-form" data-confirm="Delete bucket &quot;{{ $b['name'] }}&quot;? It must be empty.">
                                     @csrf
                                     @method('DELETE')

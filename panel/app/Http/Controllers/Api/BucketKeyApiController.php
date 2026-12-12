@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\BucketMirror;
 use App\Services\JohnnyCliService;
 use App\Support\KeyScopes;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +33,10 @@ class BucketKeyApiController extends Controller
 
         $scope = $validated['scope'] ?? null;
 
+        if (BucketMirror::isMirrorBucket($bucket) && (($scope !== null && $scope !== 'read') || $request->boolean('write') || $request->boolean('owner'))) {
+            return response()->json(['message' => 'On a mirror, keys can only read: only Johnny writes to it.'], 422);
+        }
+
         if ($scope === null && ! $request->boolean('read') && ! $request->boolean('write') && ! $request->boolean('owner')) {
             return response()->json([
                 'message' => 'Pass a scope, or at least one permission (read, write, owner).',
@@ -39,7 +44,7 @@ class BucketKeyApiController extends Controller
         }
 
         $canonical = $this->johnny->resolveCanonicalKeyId($validated['key_id']);
-        if ($canonical === null) {
+        if ($canonical === null || (! $request->user()->isAdmin() && ! $request->user()->ownsKey($canonical))) {
             return response()->json(['message' => 'Key not found.'], 404);
         }
 
@@ -112,7 +117,7 @@ class BucketKeyApiController extends Controller
         }
 
         $canonical = $this->johnny->resolveCanonicalKeyId($keyId);
-        if ($canonical === null) {
+        if ($canonical === null || (! $request->user()->isAdmin() && ! $request->user()->ownsKey($canonical))) {
             return response()->json(['message' => 'Key not found.'], 404);
         }
 

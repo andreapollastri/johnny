@@ -30,6 +30,12 @@
         "path": "/docs/audit-log/"
     },
     {
+        "slug": "backup-checks",
+        "title": "Is last night’s backup there, and does it open?",
+        "kicker": "Docs · Run it",
+        "path": "/docs/backup-checks/"
+    },
+    {
         "slug": "backups",
         "title": "Every bucket, every night",
         "kicker": "Docs · Run it",
@@ -96,6 +102,18 @@
         "path": "/docs/local-demo/"
     },
     {
+        "slug": "mirrors",
+        "title": "A copy of the bucket no key can touch",
+        "kicker": "Docs · The panel",
+        "path": "/docs/mirrors/"
+    },
+    {
+        "slug": "notifications",
+        "title": "Told when it matters, where you look",
+        "kicker": "Docs · Run it",
+        "path": "/docs/notifications/"
+    },
+    {
         "slug": "panel",
         "title": "A panel you will actually open",
         "kicker": "Docs · The panel",
@@ -130,6 +148,12 @@
         "title": "It updates itself",
         "kicker": "Docs · Run it",
         "path": "/docs/updates/"
+    },
+    {
+        "slug": "users",
+        "title": "Admins, users, and the buckets they get",
+        "kicker": "Docs · The panel",
+        "path": "/docs/users/"
     },
     {
         "slug": "whats-new",

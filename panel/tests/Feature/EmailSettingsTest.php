@@ -165,7 +165,7 @@ class EmailSettingsTest extends TestCase
         $this->put('/settings/email', ['host' => 'smtp.example.org; rm -rf /'] + self::SMTP)->assertSessionHasErrors('host');
         $this->put('/settings/email', ['port' => 70000] + self::SMTP)->assertSessionHasErrors('port');
         $this->put('/settings/email', ['encryption' => 'ssl'] + self::SMTP)->assertSessionHasErrors('encryption');
-        $this->put('/settings/email', ['mailer' => 'sendmail'] + self::SMTP)->assertSessionHasErrors('mailer');
+        $this->put('/settings/email', ['mailer' => 'mandrill'] + self::SMTP)->assertSessionHasErrors('mailer');
         $this->put('/settings/email', ['from_address' => 'not an address'] + self::SMTP)->assertSessionHasErrors('from_address');
 
         $this->assertFalse(MailSettings::overridesEnv());
@@ -260,5 +260,55 @@ class EmailSettingsTest extends TestCase
         $this->assertInstanceOf(SentMessage::class, $sent);
         $this->assertSame('johnny@example.org', $sent->getOriginalMessage()->getFrom()[0]->getAddress());
         $this->assertSame('Johnny', $sent->getOriginalMessage()->getFrom()[0]->getName());
+    }
+
+    public function test_email_apis_are_configured_and_their_secrets_kept(): void
+    {
+        $this->withoutMiddleware(ThrottleRequests::class);
+        $this->signIn();
+        $base = ['encryption' => 'starttls', 'from_address' => 'johnny@example.org', 'from_name' => 'Johnny'];
+
+        $this->put('/settings/email', ['mailer' => 'resend', 'resend_key' => 'nope'] + $base)->assertSessionHasErrors('resend_key');
+        $this->put('/settings/email', ['mailer' => 'resend'] + $base)->assertSessionHasErrors('resend_key');
+        $this->put('/settings/email', ['mailer' => 'resend', 'resend_key' => 're_secret_123'] + $base)->assertSessionHasNoErrors();
+        $this->assertSame('resend', config('mail.default'));
+        $this->assertSame(['transport' => 'resend', 'key' => 're_secret_123'], config('mail.mailers.resend'));
+        $this->assertStringNotContainsString('re_secret', (string) DB::table('settings')->where('key', 'mail.api')->value('value'));
+        $this->get('/settings/email')->assertOk()->assertDontSee('re_secret_123')->assertSee('empty keeps the saved one');
+
+        // Saved again without typing it: kept.
+        $this->put('/settings/email', ['mailer' => 'resend', 'resend_key' => ''] + $base)->assertSessionHasNoErrors();
+        $this->assertSame('re_secret_123', config('mail.mailers.resend.key'));
+
+        $this->put('/settings/email', ['mailer' => 'ses', 'ses_key' => 'AKIAEXAMPLE12345', 'ses_secret' => 'sek', 'ses_region' => 'eu-south-1'] + $base)->assertSessionHasNoErrors();
+        $this->assertSame(['transport' => 'ses-v2', 'key' => 'AKIAEXAMPLE12345', 'secret' => 'sek', 'region' => 'eu-south-1'], config('mail.mailers.ses'));
+
+        $this->put('/settings/email', ['mailer' => 'mailgun', 'mailgun_domain' => 'mg.example.org', 'mailgun_secret' => 'key-1', 'mailgun_region' => 'eu'] + $base)->assertSessionHasNoErrors();
+        $this->assertSame('api.eu.mailgun.net', config('mail.mailers.mailgun.endpoint'));
+
+        $this->put('/settings/email', ['mailer' => 'postmark', 'postmark_token' => 'pm-token'] + $base)->assertSessionHasNoErrors();
+        $this->assertSame('pm-token', config('mail.mailers.postmark.token'));
+
+        $this->put('/settings/email', ['mailer' => 'cloudflare', 'cloudflare_account' => str_repeat('a1', 16), 'cloudflare_token' => 'cf'] + $base)->assertSessionHasNoErrors();
+        $this->assertSame('cf', config('mail.mailers.cloudflare.token'));
+
+        $this->put('/settings/email', ['mailer' => 'sendmail'] + $base)->assertSessionHasNoErrors();
+        $this->assertSame('/usr/sbin/sendmail -bs -i', config('mail.mailers.sendmail.path'));
+    }
+
+    public function test_every_driver_is_installed(): void
+    {
+        foreach (['resend', 'ses', 'postmark', 'mailgun', 'cloudflare', 'sendmail'] as $mailer) {
+            config(['mail.mailers.'.$mailer => match ($mailer) {
+                'resend' => ['transport' => 'resend', 'key' => 're_x'],
+                'ses' => ['transport' => 'ses-v2', 'key' => 'AKIA', 'secret' => 's', 'region' => 'eu-west-1'],
+                'postmark' => ['transport' => 'postmark', 'token' => 't'],
+                'mailgun' => ['transport' => 'mailgun', 'domain' => 'mg.example.org', 'secret' => 's', 'endpoint' => 'default', 'scheme' => 'https'],
+                'cloudflare' => ['transport' => 'cloudflare', 'account_id' => 'a', 'token' => 't'],
+                'sendmail' => ['transport' => 'sendmail', 'path' => '/usr/sbin/sendmail -bs -i'],
+            }]);
+
+            $this->assertNotNull(app('mail.manager')->mailer($mailer)->getSymfonyTransport(), $mailer);
+        }
     }
 }

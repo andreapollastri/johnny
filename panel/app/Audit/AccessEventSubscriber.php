@@ -3,6 +3,8 @@
 namespace App\Audit;
 
 use App\Models\User;
+use App\Notify\Alert;
+use App\Notify\Notifier;
 use App\Sso\SsoSession;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
@@ -33,11 +35,21 @@ class AccessEventSubscriber
 
         if ($provider !== null) {
             Audit::access('auth.sso-login', $event->user, ['provider' => $provider]);
+            $this->adminSignedIn($event->user, (string) $provider);
 
             return;
         }
 
         Audit::access('auth.login', $event->user, ['remember' => $event->remember]);
+        $this->adminSignedIn($event->user, 'password');
+    }
+
+    /** An admin's sign-in, for whoever wants to hear about it (off in the bell by default). */
+    private function adminSignedIn(User $user, string $how): void
+    {
+        if ($user->isAdmin()) {
+            Notifier::send(new Alert('admin.signed-in', "{$user->email} signed in", 'With '.$how.', from '.(request()->ip() ?? 'an unknown address').'.', route('audit.index'), ['email' => $user->email, 'via' => $how]));
+        }
     }
 
     public function onFailed(Failed $event): void
@@ -53,7 +65,9 @@ class AccessEventSubscriber
 
     public function onLockout(Lockout $event): void
     {
-        Audit::access('auth.lockout', null, ['email' => mb_substr((string) $event->request->input('email', ''), 0, 255)]);
+        $email = mb_substr((string) $event->request->input('email', ''), 0, 255);
+        Audit::access('auth.lockout', null, ['email' => $email]);
+        Notifier::once('auth.lockout:'.strtolower($email).'|'.$event->request->ip(), 900, new Alert('auth.lockout', 'Too many failed sign-ins for '.($email ?: 'an unknown account'), 'From '.($event->request->ip() ?? 'an unknown address').': sign-in is paused for a minute.', route('audit.index'), ['email' => $email, 'ip' => $event->request->ip()]));
     }
 
     public function onLogout(Logout $event): void

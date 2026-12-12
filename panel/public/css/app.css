@@ -584,7 +584,7 @@ label, .field-label {
 }
 
 input[type="text"], input[type="email"], input[type="password"], input[type="number"],
-input[type="search"], input[type="url"], select, textarea {
+input[type="search"], input[type="url"], input[type="time"], select, textarea {
   width: 100%;
   max-width: 28rem;
   min-height: 2.25rem;
@@ -667,6 +667,7 @@ input[type="file"]::file-selector-button {
 
 .input-group { display: flex; max-width: 20rem; }
 .input-group input { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.input-suffix { display: inline-flex; align-items: center; padding: 0 .75rem; border: 1px solid var(--line); border-left: 0; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--muted); font-size: .875rem; background: var(--surface); }
 .input-group select {
   width: auto;
   margin-left: -1px;
@@ -1340,6 +1341,27 @@ details.log summary { margin: 0.75rem 0 0.5rem; font-size: 0.875rem; color: var(
 .account-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1.5rem; margin-top: 1rem; }
 .account-forms h3 { margin: 0 0 .75rem; font-size: .9375rem; }
 
+/* --- Notifications --- */
+.event-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .75rem 1.5rem; margin: 1rem 0; }
+.event-group { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .1rem; }
+.event-group legend { font-weight: 600; font-size: .8125rem; margin-bottom: .25rem; }
+.event-group .checkbox-inline { margin-top: .2rem; color: var(--ink); }
+.channel > summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.channel > summary::-webkit-details-marker { display: none; }
+.channel[open] > summary { margin-bottom: 1rem; }
+.channel .cell-sub { display: block; margin-top: .2rem; }
+.text-danger { color: var(--fail); }
+.notice-list { list-style: none; margin: 0; padding: 0; }
+.notice-item { display: flex; align-items: flex-start; gap: .75rem; padding: .85rem 1.25rem; border-top: 1px solid var(--line); }
+.notice-item:first-child { border-top: 0; }
+.notice-item.is-unread { background: color-mix(in srgb, var(--signal-soft) 45%, transparent); }
+.notice-body { flex: 1; display: flex; flex-direction: column; gap: .15rem; color: inherit; text-decoration: none; min-width: 0; }
+.notice-body:hover strong { text-decoration: underline; }
+.notice-dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--muted); margin-top: .45rem; flex: none; }
+.notice-dot.is-warn { background: var(--warn); }
+.notice-dot.is-error { background: var(--fail); }
+.icon-btn .nav-count-badge { position: absolute; top: 2px; right: 0; min-width: 1rem; height: 1rem; padding: 0 .25rem; border-radius: 999px; background: var(--fail); color: #fff; font-size: .625rem; line-height: 1rem; text-align: center; font-weight: 600; }
+
 /* --- Settings: domains --- */
 .domain-form { flex: 1 1 20rem; max-width: 28rem; }
 
@@ -1700,3 +1722,12 @@ details.log summary { margin: 0.75rem 0 0.5rem; font-size: 0.875rem; color: var(
   --door-c: #fed7aa;
 }
 /* door:end */
+
+/* Mirrors: a mirror bucket is read only, and the rules of a mirror are a small table. */
+.fm.is-readonly [data-fm-write],
+.fm.is-readonly .col-check,
+.fm.is-readonly #fm-select-bar { display: none !important; }
+.mirror-rules td { vertical-align: middle; }
+.mirror-rules select, .mirror-rules input[type="time"] { min-width: 8rem; }
+.mirror-rules .input-group { max-width: 9rem; }
+.mirror-facts { grid-template-columns: 9rem minmax(0, 1fr); margin-top: .75rem; }

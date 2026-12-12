@@ -34,6 +34,9 @@ export DEBIAN_FRONTEND=noninteractive
 remove_ondrej_ppa
 apt-get update
 apt-get install -y ca-certificates curl git unzip sqlite3
+# Backup checks test archives; encrypted files are opened for download (zip, 7z, gpg, age, openssl).
+apt-get install -y p7zip-full zstd bzip2 xz-utils gnupg openssl
+apt-get install -y age || echo "age is not in the package lists of this release: .age files cannot be decrypted in the panel."
 # PHP from packages.sury.org/php (the PPA has no packages for Ubuntu 26.04).
 ensure_php_repo || die "the PHP repository (packages.sury.org/php) could not be set up — see the message above."
 apt-get update
@@ -78,7 +81,10 @@ if [[ -f /etc/johnny/credentials/default-s3.env ]]; then
   set -a
   source /etc/johnny/credentials/default-s3.env
   set +a
+  # Garage's metrics token: the panel counts delete and write calls for its alerts on unusual activity.
+  METRICS_TOKEN="$(sed -n 's/^metrics_token[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' /etc/johnny/garage.toml 2>/dev/null | head -n1)"
   run_wwwdata env \
+    METRICS_TOKEN="${METRICS_TOKEN:-}" \
     AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-}" \
     AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-}" \
     AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-johnny}" \
@@ -91,6 +97,7 @@ if [[ -f /etc/johnny/credentials/default-s3.env ]]; then
       echo "GARAGE_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
       echo "GARAGE_DEFAULT_REGION=${AWS_DEFAULT_REGION}"
       echo "GARAGE_ENDPOINT=${AWS_ENDPOINT_URL}"
+      if [[ -n "$METRICS_TOKEN" ]]; then echo "GARAGE_METRICS_TOKEN=${METRICS_TOKEN}"; fi
     } >> "$PANEL_DIR/.env"
   '
 fi

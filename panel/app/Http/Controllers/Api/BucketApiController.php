@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mirror\Mirrors;
 use App\Services\GarageS3;
 use App\Services\JohnnyCliService;
 use App\Support\KeyScopes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class BucketApiController extends Controller
 {
@@ -17,7 +19,7 @@ class BucketApiController extends Controller
         private JohnnyCliService $johnny
     ) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         try {
             $buckets = $this->garage->listBuckets();
@@ -30,6 +32,12 @@ class BucketApiController extends Controller
                 'message' => 'Could not list buckets.',
                 'detail' => $msg,
             ], 503);
+        }
+
+        // A user's token lists the buckets assigned to them.
+        $mine = $request->user()->bucketNames();
+        if ($mine !== null) {
+            $buckets = array_values(array_filter($buckets, fn (array $bucket) => in_array($bucket['name'], $mine, true)));
         }
 
         return response()->json(['data' => $buckets]);
@@ -114,6 +122,9 @@ class BucketApiController extends Controller
                 'detail' => $this->johnny->errorDetail($result, 'Unknown error from johnny bucket delete.'),
             ], 422);
         }
+
+        DB::table('bucket_user')->where('bucket', $bucket)->delete();
+        app(Mirrors::class)->bucketDeleted($bucket);
 
         return response()->noContent();
     }

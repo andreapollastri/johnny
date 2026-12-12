@@ -15,6 +15,9 @@ class BucketSettingsController extends Controller
 {
     public const SIZE_UNITS = ['MB' => 1024 ** 2, 'GB' => 1024 ** 3, 'TB' => 1024 ** 4];
 
+    /** Size limits are set in GB, a quarter at a time: 0.25 GB is the smallest. */
+    public const GB_STEP = 0.25;
+
     public const CORS_METHODS = ['GET', 'HEAD', 'PUT', 'POST', 'DELETE'];
 
     /** An origin is a scheme and a host (wildcards allowed), without a path. */
@@ -31,7 +34,7 @@ class BucketSettingsController extends Controller
     public function quotas(Request $request, string $bucket): RedirectResponse
     {
         $validated = $request->validate([
-            'max_size' => ['nullable', 'numeric', 'gt:0', 'max:1000000'],
+            'max_size' => ['nullable', 'numeric', 'gt:0', 'max:1000000', self::quarterGb($request->input('max_size_unit', 'GB'))],
             'max_size_unit' => ['nullable', Rule::in(array_keys(self::SIZE_UNITS))],
             'max_objects' => ['nullable', 'integer', 'min:1', 'max:1000000000000'],
         ]);
@@ -51,6 +54,23 @@ class BucketSettingsController extends Controller
 
         return $this->backToSettings($bucket)
             ->with('status', $maxSize === null && $maxObjects === null ? 'Quotas removed.' : 'Quotas saved.');
+    }
+
+    /**
+     * In GB, a size limit is a multiple of 0.25 GB (256 MB): 0.25, 0.5, 1.75, 10.
+     */
+    public static function quarterGb(?string $unit): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($unit): void {
+            if (($unit ?? 'GB') === 'GB' && is_numeric($value) && ! self::isQuarter((float) $value)) {
+                $fail('The size limit goes in steps of 0.25 GB: 0.25, 0.5, 0.75, 1, 1.25…');
+            }
+        };
+    }
+
+    public static function isQuarter(float $gb): bool
+    {
+        return $gb >= self::GB_STEP && abs($gb / self::GB_STEP - round($gb / self::GB_STEP)) < 1e-9;
     }
 
     /**

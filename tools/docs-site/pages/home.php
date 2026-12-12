@@ -242,7 +242,7 @@ return [
       <div class="feature-text reveal">
         <span class="eyebrow">05 — The API</span>
         <h2>A bucket and its key, in one call</h2>
-        <p>Everything the panel does, the JSON API does too: 38 endpoints for buckets and their settings, keys and scopes, connections, transfers and syncs. Onboard a tenant, a CI job or an internal tool without opening the panel.</p>
+        <p>The JSON API does what the admins do: 52 endpoints for buckets and their settings, mirrors, users, keys and scopes, connections, transfers and syncs. Onboard a tenant, a CI job or an internal tool without opening the panel.</p>
         <ul class="ticks">
           <li>Laravel Sanctum tokens, created in <em>Settings</em> or with <code>artisan johnny:api-token</code></li>
           <li>An OpenAPI 3 spec at <code>/api/openapi.yaml</code>, Swagger UI at <code>/api/docs</code></li>

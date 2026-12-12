@@ -11,12 +11,12 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Email</h1>
-        <p class="page-sub">The panel sends two kinds of email: password-reset links and codes by email. Set the mail server here, then send a test message.</p>
+        <p class="page-sub">The panel sends password-reset links, codes by email and notifications. Pick how — an SMTP server, Resend, Amazon SES, Postmark, Mailgun, Cloudflare or sendmail — then send a test message.</p>
     </div>
 </div>
 
 <div class="card">
-    <h2>Mail server</h2>
+    <h2>Sending</h2>
     <p class="card-sub">
         @if ($overridesEnv)
             Saved here: these settings win over the <code>MAIL_*</code> lines of <code>panel/.env</code>. The password is kept encrypted.
@@ -32,13 +32,106 @@
         <div class="form-group">
             <label for="mailer">Sending</label>
             <select name="mailer" id="mailer" data-mailer>
-                <option value="smtp" @selected(old('mailer', $mail['mailer']) === 'smtp')>Send through an SMTP server</option>
-                <option value="log" @selected(old('mailer', $mail['mailer']) === 'log')>Do not send: write each message to the log</option>
+                @foreach ($mailers as $value => $label)
+                    <option value="{{ $value }}" @selected(old('mailer', $mail['mailer']) === $value)>{{ $label }}</option>
+                @endforeach
             </select>
             @error('mailer') <p class="field-error">{{ $message }}</p> @enderror
         </div>
 
-        <div data-smtp-fields>
+        @php
+            $api = $mail['api'];
+            $secretHint = fn (string $field) => ($api[$field] ?? false) === true ? 'empty keeps the saved one' : 'not set';
+        @endphp
+        <div data-mailer-fields="resend" hidden>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="resend_key">API key <span class="muted text-sm">— {{ $secretHint('resend_key') }}</span></label>
+                    <input type="password" name="resend_key" id="resend_key" autocomplete="new-password" placeholder="re_…" maxlength="255">
+                    @error('resend_key') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+            </div>
+            <p class="field-hint">From resend.com → API Keys, with “Sending access”. The sender address must be on a domain verified there.</p>
+        </div>
+        <div data-mailer-fields="ses" hidden>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="ses_key">Access key ID</label>
+                    <input type="text" name="ses_key" id="ses_key" value="{{ old('ses_key', $api['ses_key'] ?? '') }}" maxlength="128" autocomplete="off" spellcheck="false">
+                    @error('ses_key') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+                <div class="form-group">
+                    <label for="ses_secret">Secret access key <span class="muted text-sm">— {{ $secretHint('ses_secret') }}</span></label>
+                    <input type="password" name="ses_secret" id="ses_secret" autocomplete="new-password" maxlength="255">
+                    @error('ses_secret') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+            </div>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="ses_region">Region</label>
+                    <input type="text" name="ses_region" id="ses_region" value="{{ old('ses_region', ($api['ses_region'] ?? '') ?: 'eu-west-1') }}" maxlength="32" placeholder="eu-west-1">
+                    @error('ses_region') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+            </div>
+            <p class="field-hint">An IAM user allowed <code>ses:SendEmail</code> and <code>ses:SendRawEmail</code>, in the region where the sender is verified.</p>
+        </div>
+        <div data-mailer-fields="postmark" hidden>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="postmark_token">Server API token <span class="muted text-sm">— {{ $secretHint('postmark_token') }}</span></label>
+                    <input type="password" name="postmark_token" id="postmark_token" autocomplete="new-password" maxlength="255">
+                    @error('postmark_token') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+                <div class="form-group">
+                    <label for="postmark_stream">Message stream <span class="muted text-sm">— empty for the default, outbound</span></label>
+                    <input type="text" name="postmark_stream" id="postmark_stream" value="{{ old('postmark_stream', $api['postmark_stream'] ?? '') }}" maxlength="64" placeholder="outbound">
+                    @error('postmark_stream') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+            </div>
+        </div>
+        <div data-mailer-fields="mailgun" hidden>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="mailgun_domain">Sending domain</label>
+                    <input type="text" name="mailgun_domain" id="mailgun_domain" value="{{ old('mailgun_domain', $api['mailgun_domain'] ?? '') }}" maxlength="255" placeholder="mg.example.com">
+                    @error('mailgun_domain') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+                <div class="form-group">
+                    <label for="mailgun_secret">API key <span class="muted text-sm">— {{ $secretHint('mailgun_secret') }}</span></label>
+                    <input type="password" name="mailgun_secret" id="mailgun_secret" autocomplete="new-password" maxlength="255">
+                    @error('mailgun_secret') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+            </div>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="mailgun_region">Region of the account</label>
+                    <select name="mailgun_region" id="mailgun_region">
+                        @foreach ($mailgunRegions as $value => $label)
+                            <option value="{{ $value }}" @selected(old('mailgun_region', ($api['mailgun_region'] ?? '') ?: 'us') === $value)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div data-mailer-fields="cloudflare" hidden>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="cloudflare_account">Account ID</label>
+                    <input type="text" name="cloudflare_account" id="cloudflare_account" value="{{ old('cloudflare_account', $api['cloudflare_account'] ?? '') }}" maxlength="64" spellcheck="false">
+                    @error('cloudflare_account') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+                <div class="form-group">
+                    <label for="cloudflare_token">API token <span class="muted text-sm">— {{ $secretHint('cloudflare_token') }}</span></label>
+                    <input type="password" name="cloudflare_token" id="cloudflare_token" autocomplete="new-password" maxlength="255">
+                    @error('cloudflare_token') <p class="field-error">{{ $message }}</p> @enderror
+                </div>
+            </div>
+        </div>
+        <div data-mailer-fields="sendmail" hidden>
+            <p class="field-hint">Runs <code>/usr/sbin/sendmail -bs -i</code> on this server: Postfix, Exim or msmtp has to be installed and able to deliver.</p>
+        </div>
+
+        <div data-mailer-fields="smtp">
             <div class="grid-2">
                 <div class="form-group">
                     <label for="host">Host</label>
@@ -124,12 +217,15 @@
 
 @push('scripts')
 <script>
-// The SMTP fields only matter when the panel sends through SMTP.
+// The fields of the way of sending that is picked, and only those.
 (function () {
     var mailer = document.querySelector('[data-mailer]');
-    var fields = document.querySelector('[data-smtp-fields]');
-    if (!mailer || !fields) return;
-    function sync() { fields.hidden = mailer.value !== 'smtp'; }
+    if (!mailer) return;
+    function sync() {
+        document.querySelectorAll('[data-mailer-fields]').forEach(function (group) {
+            group.hidden = group.getAttribute('data-mailer-fields') !== mailer.value;
+        });
+    }
     mailer.addEventListener('change', sync);
     sync();
 })();

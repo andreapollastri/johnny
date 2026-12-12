@@ -6,6 +6,8 @@ use App\Audit\Audit;
 use App\Models\SsoIdentity;
 use App\Models\SsoProvider;
 use App\Models\User;
+use App\Notify\Alert;
+use App\Notify\Notifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -80,6 +82,7 @@ final class SsoProvisioner
         ], $role);
 
         Audit::action('users.created-by-sso', $user, ['provider' => $provider->slug, 'role' => $role], $user);
+        Notifier::send(new Alert('user.created', "{$user->email} joined through {$provider->name} as ".($user->isAdmin() ? 'an admin' : 'a user'), $user->isAdmin() ? '' : 'Assign buckets in Settings → Users.', route('users.edit', $user), ['email' => $user->email, 'role' => $user->role, 'provider' => $provider->slug]));
 
         return $user;
     }

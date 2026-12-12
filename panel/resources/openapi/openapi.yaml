@@ -12,6 +12,13 @@ info:
 
     Send `Authorization: Bearer <token>` and `Accept: application/json` on every request.
 
+    **Admins only.** The API is for the tokens of admins: a token acts as its account, and the token
+    of a user — who works in the panel only — answers `403` everywhere. Users cannot create tokens, and
+    an admin made a user loses theirs.
+
+    **Mirrors.** A mirror bucket (`<bucket>-mirror`) is read only: deleting it, its quotas, CORS and
+    expiry rules answer `409`, and a key with more than `read` on it `422`.
+
     **Conventions**
 
     - Reads answer `{"data": …}`; errors answer `{"message": "…", "detail": "…"}`.
@@ -46,6 +53,10 @@ tags:
     description: One-off imports and exports, run by rclone in the background
   - name: Syncs
     description: Transfers that repeat on an interval, from every minute up
+  - name: Users
+    description: Accounts of the panel — admins, and users with the buckets assigned to them
+  - name: Mirrors
+    description: A copy of a bucket in <bucket>-mirror, current/ plus history/, that no key can change
 
 components:
   securitySchemes:
@@ -78,6 +89,12 @@ components:
         type: integer
     Transfer:
       name: transfer
+      in: path
+      required: true
+      schema:
+        type: integer
+    User:
+      name: user
       in: path
       required: true
       schema:
@@ -233,16 +250,134 @@ components:
           nullable: true
           description: Raw `garage bucket info` output
 
+    Account:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [admin, user]
+        buckets:
+          type: array
+          nullable: true
+          items:
+            type: string
+          description: The buckets of a user; null for an admin, who reaches all
+        keys:
+          type: integer
+          description: Access keys this account made
+        created_at:
+          type: string
+          format: date-time
+
+    AccountRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [admin, user]
+        password:
+          type: string
+          description: Required to create, unless send_link is true
+        send_link:
+          type: boolean
+          description: On creation, email a link to set the password
+        buckets:
+          type: array
+          items:
+            type: string
+          description: For a user. Not the default bucket, not a mirror.
+
+    MirrorRule:
+      type: object
+      required: [every, at, keep_days]
+      properties:
+        every:
+          type: string
+          enum: [hourly, 6h, 12h, daily, weekly]
+        at:
+          type: string
+          example: '04:00'
+          description: HH:MM in the panel's time zone (APP_TIMEZONE); for hourly, only the minute counts
+        day:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: Day of the week for weekly rules, 1 = Monday
+        keep_days:
+          type: integer
+          minimum: 1
+          maximum: 3650
+          description: How long the history of a run called by this rule is kept
+
+    Mirror:
+      type: object
+      properties:
+        bucket:
+          type: string
+        mirror_bucket:
+          type: string
+          example: media-mirror
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/MirrorRule'
+        status:
+          type: string
+          enum: [idle, running, ok, failed, removing]
+        message:
+          type: string
+          nullable: true
+        stats:
+          type: object
+          nullable: true
+          description: files, bytes, added, changed, deleted, pruned, history, keep_days of the last run
+        last_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        next_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        frozen:
+          type: boolean
+          description: A run deleted or overwrote more than 25% of the copy; nothing in the history expires until unlocked
+        frozen_at:
+          type: string
+          format: date-time
+          nullable: true
+        frozen_reason:
+          type: string
+          nullable: true
+
     Quotas:
       type: object
-      required: [max_size, max_objects]
+      required: [max_objects]
+      description: Send `max_size` (bytes) or `max_size_gb` (GB, in steps of 0.25).
       properties:
         max_size:
           type: integer
           nullable: true
           minimum: 1
-          description: Bytes; null means no limit
+          description: Bytes; null means no limit. Required unless max_size_gb is sent.
           example: 10737418240
+        max_size_gb:
+          type: number
+          nullable: true
+          multipleOf: 0.25
+          description: GB in steps of 0.25 (0.25 is 256 MB); null means no limit
+          example: 10.5
         max_objects:
           type: integer
           nullable: true
@@ -1864,3 +1999,299 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+
+  /api/users:
+    get:
+      tags: [Users]
+      summary: List accounts
+      responses:
+        '200':
+          description: Accounts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Users]
+      summary: Create an account
+      description: An admin, or a user with the buckets assigned to them. Give a password, or `send_link` to email a link to set one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/AccountRequest'
+              required: [name, email, role]
+            example:
+              name: Ada
+              email: ada@example.org
+              role: user
+              send_link: true
+              buckets: [site-backups]
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Account'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/users/{user}:
+    parameters:
+      - $ref: '#/components/parameters/User'
+    get:
+      tags: [Users]
+      summary: Show an account
+      responses:
+        '200':
+          description: The account
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Account'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Users]
+      summary: Change an account
+      description: Only the fields sent change. `buckets` replaces the buckets of a user; the keys the user made lose access to the buckets taken away. You cannot change your own role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountRequest'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Account'
+                  warning:
+                    type: string
+                  keys:
+                    type: array
+                    items:
+                      type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Users]
+      summary: Delete an account
+      description: Its API tokens go too. `?delete_keys=1` also deletes the access keys it made. You cannot delete your own account (422).
+      parameters:
+        - name: delete_keys
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '204':
+          description: Deleted
+        '207':
+          description: Deleted, but some keys could not be
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/users/{user}/buckets:
+    parameters:
+      - $ref: '#/components/parameters/User'
+    put:
+      tags: [Users]
+      summary: Assign buckets to a user
+      description: Exactly these buckets. The keys the user made lose access to the buckets taken away. 422 for an admin, or for an unknown bucket, the default bucket or a mirror.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [buckets]
+              properties:
+                buckets:
+                  type: array
+                  items:
+                    type: string
+            example:
+              buckets: [media, site-backups]
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Account'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/users/{user}/reset-link:
+    parameters:
+      - $ref: '#/components/parameters/User'
+    post:
+      tags: [Users]
+      summary: Email a link to set a new password
+      responses:
+        '200':
+          description: Sent
+        '502':
+          description: The mail settings of the panel could not send it
+
+  /api/mirrors:
+    get:
+      tags: [Mirrors]
+      summary: List mirrors
+      responses:
+        '200':
+          description: Mirrors
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Mirror'
+
+  /api/buckets/{bucket}/mirror:
+    parameters:
+      - $ref: '#/components/parameters/Bucket'
+    get:
+      tags: [Mirrors]
+      summary: The mirror of a bucket
+      responses:
+        '200':
+          description: The mirror
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Mirror'
+        '404':
+          description: The bucket is not mirrored
+    post:
+      tags: [Mirrors]
+      summary: Turn the mirror on
+      description: Creates `<bucket>-mirror` and starts the first copy. Without `rules`, every day at 04:00 with 7 days of history.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                rules:
+                  type: array
+                  minItems: 1
+                  maxItems: 6
+                  items:
+                    $ref: '#/components/schemas/MirrorRule'
+            example:
+              rules:
+                - {every: daily, at: '04:00', keep_days: 7}
+                - {every: weekly, at: '05:00', day: 7, keep_days: 60}
+      responses:
+        '201':
+          description: On
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Mirror'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    put:
+      tags: [Mirrors]
+      summary: Change the rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rules]
+              properties:
+                rules:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/MirrorRule'
+      responses:
+        '200':
+          description: Saved
+        '404':
+          description: The bucket is not mirrored
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Mirrors]
+      summary: Turn the mirror off
+      description: Deletes `<bucket>-mirror` with its copy and all its history, in the background.
+      responses:
+        '202':
+          description: Being deleted
+        '404':
+          description: The bucket is not mirrored
+
+  /api/buckets/{bucket}/mirror/run:
+    parameters:
+      - $ref: '#/components/parameters/Bucket'
+    post:
+      tags: [Mirrors]
+      summary: Run the mirror now
+      responses:
+        '202':
+          description: Started
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /api/buckets/{bucket}/mirror/unlock:
+    parameters:
+      - $ref: '#/components/parameters/Bucket'
+    post:
+      tags: [Mirrors]
+      summary: Unlock a frozen history
+      description: The history expires again as the rules say, from the next run.
+      responses:
+        '200':
+          description: Unlocked

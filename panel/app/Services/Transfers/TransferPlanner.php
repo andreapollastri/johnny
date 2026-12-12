@@ -2,6 +2,7 @@
 
 namespace App\Services\Transfers;
 
+use App\Models\BucketMirror;
 use App\Models\RemoteConnection;
 use App\Models\Sync;
 use App\Models\Transfer;
@@ -90,6 +91,10 @@ class TransferPlanner
      */
     public function prepareLocalBucket(string $direction, string $bucket): void
     {
+        if ($direction === Transfer::IMPORT && BucketMirror::isMirrorBucket($bucket)) {
+            throw ValidationException::withMessages(['local_bucket' => 'This bucket is a mirror: only Johnny writes to it. Import into another bucket.']);
+        }
+
         if ($direction === Transfer::IMPORT) {
             if ($error = $this->johnny->ensureBucket($bucket)) {
                 throw ValidationException::withMessages(['local_bucket' => $error]);

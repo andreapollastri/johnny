@@ -15,7 +15,7 @@ return [
 <?= code(<<<'TXT'
 sudo -u www-data php /opt/johnny/panel/artisan johnny:admin you@example.com 'a-strong-password'
 TXT, 'bash') ?>
-<p>Every account can do everything in the panel: there are no roles. See <a href="/docs/panel/#who">Who can sign in</a>.</p>
+<p>That command makes an <strong>admin</strong>. Admins add the other accounts — admins, or users of some buckets — in <em>Settings → Users</em>. See <a href="/docs/users/">Users and roles</a>.</p>
 <p><strong>Your own account</strong> is at the top of <em>Settings</em>: the name, the email you sign in with, and the password. Changing the email or the password asks for the current password. Forgot it? <em>Forgot your password?</em> on the sign-in page, once <a href="/docs/email/">email</a> is set up, or the command above.</p>
 
 <h2 id="sign-in">Sign in</h2>
@@ -36,7 +36,7 @@ TXT, 'bash') ?>
 <?= callout('<p>Give every account a second factor: anyone signed in to the panel can read every bucket, create keys, and start an update.</p>', 'warn') ?>
 
 <h2 id="api-tokens">API tokens</h2>
-<p>The <a href="/docs/api/">API</a> uses Laravel Sanctum personal access tokens. In <em>Settings → Panel API tokens</em>, type a label — <em>CI</em>, <em>backup script</em>, <em>Terraform</em> — and <em>Create token</em>. Copy it: it is shown once. The list shows when each token was last used; <em>Revoke</em> stops it at once.</p>
+<p>The <a href="/docs/api/">API</a> is for admins, with Laravel Sanctum personal access tokens; users do not see this section. In <em>Settings → Panel API tokens</em>, type a label — <em>CI</em>, <em>backup script</em>, <em>Terraform</em> — and <em>Create token</em>. Copy it: it is shown once. The list shows when each token was last used; <em>Revoke</em> stops it at once.</p>
 <p>From the server, for a script that sets things up:</p>
 <?= code(<<<'TXT'
 sudo -u www-data php /opt/johnny/panel/artisan johnny:api-token you@example.com --name=provisioning

@@ -1,4 +1,4 @@
-# Johnny 2.2.2 — the documentation
+# Johnny 2.3.0 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -75,7 +75,7 @@ There is no sign-up page. Create an account — or set a new password for an exi
 Terminal
 sudo -u www-data php /opt/johnny/panel/artisan johnny:admin you@example.com 'a-strong-password'
 
-Every account can do everything in the panel: there are no roles. See Who can sign in.
+That command makes an admin. Admins add the other accounts — admins, or users of some buckets — in Settings → Users. See Users and roles.
 
 Your own account is at the top of Settings: the name, the email you sign in with, and the password. Changing the email or the password asks for the current password. Forgot it? Forgot your password? on the sign-in page, once email is set up, or the command above.
 
@@ -100,7 +100,7 @@ Every sign-in, failure and change lands in the audit log. A passkey belongs to t
 
 API tokens
 
-The API uses Laravel Sanctum personal access tokens. In Settings → Panel API tokens, type a label — CI, backup script, Terraform — and Create token. Copy it: it is shown once. The list shows when each token was last used; Revoke stops it at once.
+The API is for admins, with Laravel Sanctum personal access tokens; users do not see this section. In Settings → Panel API tokens, type a label — CI, backup script, Terraform — and Create token. Copy it: it is shown once. The list shows when each token was last used; Revoke stops it at once.
 
 From the server, for a script that sets things up:
 
@@ -115,7 +115,7 @@ The command prints the token. A token acts as the account it belongs to.
 
 URL: https://johnny.web.ap.it/docs/api/
 
-The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 38 endpoints for buckets and their settings, keys and scopes, connections, transfers and syncs.
+The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 52 endpoints for buckets and their settings, mirrors, users, keys and scopes, connections, transfers and syncs — for the tokens of admins.
 
 Authentication
 
@@ -126,6 +126,8 @@ Authorization: Bearer <your-token>
 Accept: application/json
 
 The base URL is the panel’s: https://panel.example.com/api.
+
+The API is for admins. A token acts as its account, and only the tokens of admins are accepted: users work in the panel, cannot create tokens, and any token of theirs answers 403. An admin who is made a user loses their tokens.
 
 The spec and Swagger UI
 
@@ -176,11 +178,35 @@ MethodPathWhat it does
 GET/api/bucketsList buckets.
 POST/api/bucketsCreate one: {"name":"my-bucket"}. System keys and keys for all buckets are granted on it.
 GET/api/buckets/{bucket}Size, object count, quotas, and the keys that can use it, each with its scope.
-DELETE/api/buckets/{bucket}Delete an empty bucket; default is protected.
+DELETE/api/buckets/{bucket}Delete an empty bucket, and its mirror; default is protected.
 GET/api/buckets/{bucket}/settingsUsage, quotas, the CORS rule and the expiry rules, in one call.
-PUT/api/buckets/{bucket}/quotas{"max_size": 10737418240, "max_objects": null} — bytes and a count; null removes a limit.
+PUT/api/buckets/{bucket}/quotasAdmins. {"max_size_gb": 10.5, "max_objects": null} in steps of 0.25 GB, or max_size in bytes; null removes a limit.
 PUT/api/buckets/{bucket}/cors{"origins":["https://app.example.com"],"methods":["GET","PUT"]}; empty origins removes the rule.
 PUT/api/buckets/{bucket}/lifecycle{"expire_days": 30, "expire_prefix": "tmp/", "abort_days": 7}; null turns a rule off.
+
+A mirror bucket answers 409 to deletion, quotas, CORS and expiry rules, and 422 to a key with more than read on it.
+
+Mirrors
+
+MethodPathWhat it does
+GET/api/mirrorsEvery mirror, with its rules, last run, next run and whether it is frozen.
+GET/api/buckets/{bucket}/mirrorThe mirror of a bucket; 404 when it has none.
+POST/api/buckets/{bucket}/mirrorTurn it on: {"rules":[{"every":"daily","at":"04:00","keep_days":7},{"every":"weekly","at":"05:00","day":7,"keep_days":60}]}; without rules, every day at 04:00 for 7 days. The first copy starts at once.
+PUT/api/buckets/{bucket}/mirrorReplace the rules. every is hourly, 6h, 12h, daily or weekly; day 1–7 from Monday.
+POST/api/buckets/{bucket}/mirror/runRun it now (202); 409 when it is running.
+POST/api/buckets/{bucket}/mirror/unlockUnlock a frozen history.
+DELETE/api/buckets/{bucket}/mirrorTurn it off: <bucket>-mirror, its copy and its history are deleted in the background (202).
+
+Users
+
+MethodPathWhat it does
+GET/api/usersEvery account: role, buckets (null for admins) and how many keys it made.
+POST/api/users{"name":"Ada","email":"ada@example.org","role":"user","buckets":["site-backups"],"send_link":true} — a password, or send_link to email a link to set one.
+GET/api/users/{user}One account.
+PATCH/api/users/{user}Change the fields sent: name, email, role, password, buckets. Not your own role.
+PUT/api/users/{user}/buckets{"buckets":["media","site-backups"]} — exactly these. The keys the user made lose access to the buckets taken away. Not the default bucket, not a mirror.
+POST/api/users/{user}/reset-linkEmail a link to set a new password.
+DELETE/api/users/{user}Delete the account and its tokens; ?delete_keys=1 its keys too. Not your own.
 
 Keys and scopes
 
@@ -259,6 +285,57 @@ SecretsPasswords, tokens, client secrets, recovery codes and codes by email neve
 ErasureDeleting an account replaces its name and email with a pseudonym (Deleted account #…) and drops address and browser, in every entry about it and in the failed attempts typed with its address: what happened stays, who it was does not.
 
 Turn the log off with AUDIT_ENABLED=false — not recommended: it is how you answer “who did this?” and how you notice someone guessing passwords.
+
+---
+
+# Backup checks
+
+URL: https://johnny.web.ap.it/docs/backup-checks/
+
+Check on a schedule that the backups other servers send to Johnny are there: a folder named after the date, enough files, big enough, recent, and archives that open. Notified when not.
+
+Add a check
+
+Settings → Backup checks, then Add a check (admins). A check is a bucket, a path, conditions and a schedule:
+
+FieldWhat it does
+PathOne file (db/dump.sql.gz), a folder ending in / (all the files inside count), or names with * and ? (the newest match is checked; ** crosses folders).
+The date in the pathThe day of the check, the day before (a backup made before midnight), or a week before.
+At least this sizeOf the file, or of all the files of the folder or match.
+At least this many filesIn the folder or match.
+The newest file at most this oldIn hours.
+The newest archive opensDownload it to a temporary file, read it to the end, delete it.
+How often, atEvery hour, 6 hours, 12 hours, day or week, at a time.
+
+A path alone checks that it exists. Run now runs a check at once.
+
+Dates in the path
+
+VariableBecomesExample for 7 March 2026
+{yyyy}year2026
+{yy}year, two digits26
+{mm}month03
+{dd}day07
+{hh}hour02
+{date}year-month-day2026-03-07
+{ymd}yearmonthday20260307
+
+<dd>-<mm>-<yyyy> works as well as {dd}-{mm}-{yyyy}, and the Italian aaaa, aa and gg too. Examples:
+
+Text
+sites/{dd}-{mm}-{yyyy}/ a folder for each night, with at least 2 files and 100 MB
+db/{date}*.sql.gz today's dump, whatever the time in its name
+weekly/site-{ymd}.zip this file, and it opens
+
+Archives that open
+
+zip (every entry read and its checksum compared), tar, tar.gz / tgz, tar.bz2, tar.xz, tar.zst, gz, bz2, xz, zst and 7z. A zip with encrypted entries passes when its structure is sound — the password is not asked. The archive is downloaded to the panel’s disk and deleted right after; archives above 50 GB, or larger than the free space, are not tested and the check says so.
+
+Results and notifications
+
+The list shows each check, its last result in words (sites/11-12-2026/: 2 files, 480 MB, or 1 file, at least 2 expected) and the next run. A failing check sends A backup check did not pass through the notifications — once a day while it keeps failing — and says so again when it passes.
+
+ Pair a check with a mirror on the same bucket: the check tells you the backups stopped, the mirror keeps the ones that were there.
 
 ---
 
@@ -368,13 +445,32 @@ Click a file to open it beside the list: images, video, audio, PDF and text are 
 
  Rename or move — to another name or folder in the same bucket.
 
- Delete — there is no versioning in Garage: a deleted file is gone, except in last night’s backup.
+ Delete — there is no versioning in Garage: a deleted file is gone, except in last night’s backup or the bucket’s mirror.
+
+ Decrypt and download — for encrypted files (.enc, .gpg, .age, .zip, .7z…), see below.
+
+Encrypted files
+
+Backups are often encrypted before they leave the server. Decrypt and download opens one in the panel: type the password once, Johnny downloads the file to the server, opens it, and gives you the result to download.
+
+Encrypted withFilesNotes
+OpenSSL.enc (starts with Salted__), in binary or base64openssl enc -aes-256-cbc -pbkdf2 and the older kinds without -pbkdf2 (SHA-256, or MD5 before OpenSSL 1.1): Try them all finds which. Another cipher, or -iter, can be picked.
+GPG.gpg, .pgp, .ascWith a passphrase (gpg --symmetric). A file encrypted for a key needs that private key: not here.
+age.age, armored or notWith a passphrase (age -p).
+ZIP.zipZipCrypto or AES. One file comes out as itself; several come out in a new ZIP without a password.
+7z.7zWith or without encrypted names (-mhe).
+
+ The password is never stored. It is used in memory by a run that starts after the page answers, handed to openssl, gpg and 7z on their standard input — never on a command line, where other processes could read it — and forgotten when the run ends. It is not queued, logged or written to the audit log (which records that a file was decrypted, by whom).
+
+ The decrypted copy waits an hour on the server, for the person who asked only, then it is deleted; Delete the copy now does it at once. A wrong password keeps nothing.
+
+ Users can decrypt the files of their buckets, admins any file, mirrors included. Files up to 20 GB, when the disk has room for twice the file.
 
 Settings: quotas, expiry, CORS
 
 Quotas
 
-A ceiling for the bucket: a largest size (in MB, GB or TB) and a largest number of objects. Garage refuses the uploads that would go over it. Leave a field empty for no limit. The bars show how much of each is used.
+A ceiling for the bucket, set by admins: a largest size in GB, in steps of 0.25 GB (0.25 is 256 MB, 0.5 is 512 MB), and a largest number of objects. Garage refuses the uploads that would go over it. Leave a field empty for no limit. The bars show how much of each is used, and a notification goes out at 90%.
 
 Expiry rules
 
@@ -392,11 +488,12 @@ Needed only when a web page talks to the bucket straight from the browser — fo
 
 Delete a bucket
 
-A bucket can be deleted once it is empty. Its keys keep existing; they only lose this bucket.
+Admins can delete a bucket once it is empty. Its keys keep existing; they only lose this bucket. Its mirror, if it has one, is deleted with it.
 
 The other tabs
 
  Access keysA new key that works on this bucket alone, or a scope here for a key you already have.
+ MirrorFor admins: a copy of the bucket with the history of what was deleted or overwritten, that no key can change.
  ConnectThe endpoint, the region and ready-to-paste configuration for Laravel, the AWS CLI, rclone, Python and Node.js.
 
 The same, without the panel
@@ -500,6 +597,9 @@ GARAGE_ENDPOINT · GARAGE_DEFAULT_REGIONfrom default-s3.env · johnnyThe public 
 GARAGE_KEY_NAMEjohnny-defaultThe key granted on every bucket created from the panel or the API
 GARAGE_DATA_DIR/var/lib/johnny/dataThe filesystem of the dashboard’s disk gauge
 GARAGE_INTERNAL_ENDPOINTemptyThe endpoint rclone uses for Johnny’s side of a transfer, e.g. http://127.0.0.1:3900 to skip the reverse proxy; empty uses GARAGE_ENDPOINT
+GARAGE_METRICS_TOKENset by the 2.3 updateThe metrics_token of /etc/johnny/garage.toml: the panel counts delete and write calls for the alerts on unusual activity
+GARAGE_METRICS_URLhttp://127.0.0.1:3903/metricsGarage’s Prometheus metrics
+APP_TIMEZONEUTCThe time zone of the schedules of mirrors and backup checks
 JOHNNY_CLI_BINARY/usr/local/bin/johnnyThe CLI used for buckets, keys and permissions
 JOHNNY_CLI_SUDO_USERjohnnyRun the CLI as this user through sudo -n; empty to call it directly
 JOHNNY_RCLONE_BINARYrcloneThe rclone that runs transfers and syncs
@@ -674,7 +774,7 @@ QuickstartA DNS record, one clone, one script: what the autoinstaller asks, what
  Buckets and filesThe file browser, uploads, previews and share links; quotas, expiry rules and CORS.
  Access keysFour scopes, keys for chosen buckets or for all of them, and the two keys Johnny keeps for itself.
  Transfers and syncsImport, export and keep buckets in sync with other S3 providers and SFTP servers.
- The API38 JSON endpoints with an OpenAPI spec, and one call to provision a bucket with its key.
+ The API52 JSON endpoints for admins with an OpenAPI spec, and one call to provision a bucket with its key.
 
 Johnny in one minute
 
@@ -723,7 +823,7 @@ Open Settings from the account menu, then Domains, and confirm it is you. The pa
 
 The page then follows the change: the step it is at, its log, and the result. When it is the panel that moves, the address you are on stops answering at the end: the page takes you to the same page on the new domain, where you sign in again.
 
- Every account can move a domain, like everything else in the panel: there are no roles. The change is written to the audit log with who asked for it, from which domain and to which.
+ Only admins move a domain; users do not see the page. The change is written to the audit log with who asked for it, from which domain and to which.
 
 What one change does
 
@@ -798,17 +898,29 @@ reason is custom for a Caddy file changed by hand, missing where there is none, 
 
 URL: https://johnny.web.ap.it/docs/email/
 
-Set the mail server of the Johnny panel from Settings → Email, with a test message, or in panel/.env: password-reset links and codes by email, common providers, and the encryption to choose.
+How the Johnny panel sends email — SMTP, Resend, Amazon SES, Postmark, Mailgun, Cloudflare or sendmail — set in Settings → Email with a test message, or in panel/.env: password resets, codes by email and notifications.
 
 From the panel
 
-Open Settings, then Email, and confirm it is you. Choose Send through an SMTP server, fill in the host, the port, the encryption, the user name and the password of your provider, and the sender address and name; then Save.
+Open Settings, then Email, and confirm it is you (admins only). Pick how the panel sends in Sending, fill in what that way needs and the sender address and name; then Save.
+
+SendingWhat it needs
+SMTP serverHost, port, encryption, user name and password.
+ResendAn API key (re_…) with sending access.
+Amazon SESAn access key ID and secret of an IAM user allowed ses:SendEmail and ses:SendRawEmail, and the region (SES API v2).
+PostmarkA server API token and, if not the default, the message stream.
+MailgunThe sending domain, an API key, and the region of the account (US or EU).
+Cloudflare EmailThe account ID and an API token.
+Sendmail on this serverNothing: /usr/sbin/sendmail -bs -i, so Postfix, Exim or msmtp must be installed and able to deliver.
+Do not sendNothing: each message goes to the log.
+
+The drivers of every provider are installed with the panel: nothing to add with Composer.
 
 Send test sends a message with the saved settings, to your email or another address. When it fails, the page shows the mail server’s own answer — a wrong password, a refused sender, a port that does not answer — so there is nothing to look for in the logs.
 
  What is saved wins over panel/.env. The page says which the panel uses now. Use panel/.env forgets what is saved and goes back to the MAIL_* lines.
 
- The password is stored encrypted with APP_KEY, never shown again, and never written to the audit log; an empty field keeps the saved one. If APP_KEY changes, type it again.
+ The password, API keys and tokens are stored encrypted with APP_KEY, never shown again, and never written to the audit log; an empty field keeps the saved one. If APP_KEY changes, type them again.
 
  Do not send: write each message to the log is the setting for a server without email.
 
@@ -819,7 +931,9 @@ STARTTLS587Plain connection, then TLS before anything is sent. Required: if the 
 TLS465TLS from the first byte.
 None25 or otherFor a relay on this server or the local network only: the password and the messages travel in clear.
 
-Common providers
+SMTP hosts of common providers
+
+Most providers also take SMTP, if you prefer it to their API:
 
 ProviderHostPortEncryption
 Mailgunsmtp.mailgun.org587STARTTLS
@@ -860,7 +974,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own VPS: Garage underneath, HTTPS, nightly backups and self-updates on top, a clean web panel and a JSON API to run it. One command to install, nothing to rent.
 
-v2.2.2A new panel, keys with scopes, transfers and syncs
+v2.3.0A new panel, keys with scopes, transfers and syncs
  Your own S3on one server.
 
  Johnny turns a VPS into S3-compatible object storage: Garage underneath, HTTPS, nightly backups and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — the tools you use keep working, and nothing is billed per gigabyte.
@@ -1036,7 +1150,7 @@ Region johnny, a path-style endpoint, and the S3 client you already have.
  05 — The API
  A bucket and its key, in one call
 
- Everything the panel does, the JSON API does too: 38 endpoints for buckets and their settings, keys and scopes, connections, transfers and syncs. Onboard a tenant, a CI job or an internal tool without opening the panel.
+ The JSON API does what the admins do: 52 endpoints for buckets and their settings, mirrors, users, keys and scopes, connections, transfers and syncs. Onboard a tenant, a CI job or an internal tool without opening the panel.
 
  Laravel Sanctum tokens, created in Settings or with artisan johnny:api-token
 
@@ -1268,6 +1382,136 @@ johnny.web.ap.it is built from tools/docs-site into docs/, which Netlify publish
 
 ---
 
+# Mirrored buckets
+
+URL: https://johnny.web.ap.it/docs/mirrors/
+
+A copy of a bucket that no access key can change: the current files plus the history of what was deleted or overwritten, kept for the days you choose, frozen when a run looks like an attack.
+
+How it works
+
+An admin turns the mirror on in the Mirror tab of a bucket. Johnny creates <bucket>-mirror and, on the schedule of its rules, runs
+
+Terminal
+rclone sync <bucket> <bucket>-mirror/current --backup-dir <bucket>-mirror/history/<time>-keep<N>d
+
+ current/ is the latest copy of the bucket: new and changed files are copied, and only those.
+
+ Whatever the run would delete or overwrite in current/ is moved to history/<time>/ first. A file deleted from the bucket, or overwritten with garbage, is still in the history of the run that saw it.
+
+ History folders older than the days of their rule are deleted at each run.
+
+Nobody else writes to it
+
+ The mirror is written by its own key, johnny-mirror, made by the panel, kept encrypted in its database and never shown. It reads the mirrored bucket and writes the mirror, and nothing else.
+
+ Every other key at most reads. Admins can attach read-only keys to a mirror; a key for all buckets gets read only there, the panel’s own key too. Write permissions are refused by the panel, the API and the CLI wrapper the panel uses.
+
+ In the panel a mirror is read only: no upload, rename, delete, size limit, expiry rule, CORS or deletion of the bucket, and transfers cannot import into it. Users never see mirrors, even if one was assigned to them.
+
+ The mirror is deleted only when an admin turns it off (behind confirm it is you) or the mirrored bucket is deleted.
+
+Rules
+
+A rule says how often the mirror runs and how long the history of that run is kept. The default is every day at 04:00, history kept 7 days.
+
+How oftenAtKeep history
+Every hourminute :152 days
+Every 6 hours · 12 hoursfrom a timedays
+Every day04:007 days
+Every weekSunday, 05:0060 days
+
+Up to six rules. A run called by several rules keeps its history for the longest of them: with a daily rule for 7 days and a weekly one for 60, Sunday’s run is kept two months. Times are in the panel’s time zone (APP_TIMEZONE, UTC by default). Leave the backups the time to finish: a backup at 02:00 is mirrored at 04:00.
+
+Run now starts a run at once; turning the mirror on makes the first copy straight away. All of it is in the API too: /api/buckets/{bucket}/mirror.
+
+Frozen history
+
+A run that would delete or overwrite more than a quarter of the files of the copy (with at least 4 files), or that finds the bucket emptied, freezes the mirror: the run still moves the old files into the history, but nothing in the history expires any more, and the admins are notified (A mirror froze its history after mass changes). It stays frozen until an admin checks the bucket and presses Unlock; then the history expires again as the rules say.
+
+Smaller waves — 10% by default — send Many files deleted or overwritten without freezing. See Unusual activity.
+
+Getting files back
+
+The mirror is a bucket: browse it in the panel, download from current/ or history/<time>/, or attach a read-only key and copy with any S3 client:
+
+Terminal
+rclone copy johnny:site-backups-mirror/history/20261212T040000Z-keep7d/ johnny:site-backups/
+
+A file in history/<time>/ is the version that run removed from current/: the newest copy before a deletion is in the first history folder after it.
+
+Space
+
+A mirror has no size limit and takes the size of the bucket, plus the changes kept in history. A mirror does not replace an off-site copy — it lives on the same disk: keep the nightly backup for that.
+
+---
+
+# Notifications
+
+URL: https://johnny.web.ap.it/docs/notifications/
+
+What Johnny tells you and where: the bell of the panel, email, webhooks signed with HMAC, Slack, Discord and Telegram; failed backups and checks, full disks, quotas, updates, sign-ins and unusual activity.
+
+Events
+
+GroupEventIn the bell by default
+ErrorsThe nightly backup failedYes
+A transfer failed · a scheduled sync failed (once an hour at most)Yes
+An update failedYes
+A backup check did not passYes
+A mirror run failedYes
+Space and quotasThe disk is almost full (90%)Yes
+A bucket is near its size limit (90%)Yes
+UpdatesA new version is available · Johnny was updatedYes
+Sign-ins and securityA user was addedYes
+An access key was created · an admin signed inNo
+Too many failed sign-insYes
+Many files deleted or overwritten (unusual activity)Yes
+A mirror froze its history after mass changesYes
+
+A condition that stays true — a full disk, a bucket at its limit, a check that keeps failing — is said once, and again only after it was over or a day later. The checks run every ten minutes (disk, size limits, updates, the nightly backup), every five (unusual activity) and on their own schedules (backup checks, mirrors).
+
+The bell
+
+The bell in the bar counts what you have not read; the list opens at Notifications, with each entry linking to what it is about. Admins get the events picked in Settings → Notifications → In the panel; users get the size-limit warnings of their own buckets.
+
+Channels
+
+Settings → Notifications, Add a channel: give it a name, the type, where it goes and the events it wants. Send a test checks it at once; a channel whose last message failed says why.
+
+TypeWhat it needsWhat it sends
+EmailOne or more addressesA plain message, through the mail settings of the panel.
+WebhookAn https:// (or http://) URL and, if you want, a secretA JSON POST: event, level, title, body, url, bucket, context, app, panel, sent_at.
+SlackAn incoming-webhook URLThe title and the text.
+DiscordA channel webhook URLThe title and the text, without mentions.
+TelegramA bot token and a chat idThe title and the text, by the bot.
+
+The secrets of the channels (URLs with tokens, bot tokens, webhook secrets) are stored encrypted with APP_KEY.
+
+Checking a webhook
+
+Each request carries X-Johnny-Event, X-Johnny-Timestamp and, with a secret, X-Johnny-Signature: sha256=…: the HMAC-SHA256, with the secret, of the timestamp, a dot and the body. Refuse a request whose signature does not match, or whose timestamp is old.
+
+PHP
+$expected = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$body, $secret);
+if (! hash_equals($expected, $signature) || abs(time() - (int) $timestamp) > 300) {
+ abort(401);
+}
+
+Unusual activity
+
+What a stolen key or a script gone wrong looks like. Every five minutes Johnny counts the files and the size of each bucket and, from Garage’s metrics, the delete and write calls on the S3 API; it sends Many files deleted or overwritten when, over the last hour:
+
+ a bucket loses 20% of its files (and at least 50), or 20% of its size (and at least 100 MB);
+
+ there are 1,000 delete calls, or 10,000 uploads and copies, across all buckets;
+
+ a mirror run finds 10% of its copy deleted or overwritten since the last one (from 25% the mirror also freezes its history).
+
+Each number is in Settings → Notifications → Unusual activity. The calls need Garage’s metrics token in panel/.env (GARAGE_METRICS_TOKEN), which the 2.3 update writes from /etc/johnny/garage.toml; without it, the drops in the buckets are still watched.
+
+---
+
 # A panel you will actually open
 
 URL: https://johnny.web.ap.it/docs/panel/
@@ -1303,7 +1547,7 @@ The panel follows the appearance of the system; the toggle in the bar overrides 
 
 Who can sign in
 
-The panel has no roles: every account is an administrator and can do everything, including starting an update. Accounts are created on the server with artisan johnny:admin — there is no sign-up page. Keep the list short, and turn on two-factor authentication for each.
+Two roles. An admin does everything, including starting an update and managing the other accounts. A user works in the buckets assigned to them — their files, their access keys — and sees nothing else. Admins add accounts in Settings → Users; the first one is created on the server with artisan johnny:admin. There is no sign-up page. Turn on two-factor authentication for each.
 
  To give someone access to data without access to the panel, give them an access key with the scope they need, on the buckets they need.
 
@@ -1447,7 +1691,7 @@ Credentials on the server
 
 Panel accounts
 
-Every account can do everything: read every bucket, create keys, start an update, move a domain. Create accounts only for the people who run the storage, give each a second factor (or sign them in through single sign-on), keep an eye on the audit log, and give everyone else an access key instead. Sign-in attempts are rate-limited; revoke an API token as soon as it may have leaked.
+An admin can do everything: read every bucket, create keys, start an update, move a domain, manage the accounts. Make admins only of the people who run the storage; give the others a user account with their buckets, or just an access key. Give each a second factor (or sign them in through single sign-on), keep an eye on the audit log, and give everyone else an access key instead. Sign-in attempts are rate-limited; revoke an API token as soon as it may have leaked.
 
 What the panel may run
 
@@ -1469,7 +1713,11 @@ Protecting the data
 
  Keys that cannot delete: Garage has no permission to write without overwriting or deleting. Give read-only keys to whatever only reads.
 
- No versioning: a deleted object is gone. The nightly backup and the syncs are your history.
+ No versioning: a deleted object is gone. The nightly backup, the syncs and the mirrors are your history.
+
+ Mirrors keep a bucket’s files, and what was deleted or overwritten, where no key can write: a server that backs up here and is broken into cannot take its backups with it. See Mirrored buckets.
+
+ Backup checks and alerts: a backup that stops arriving, a bucket emptied in minutes, a burst of delete calls — Johnny tells you. See Backup checks.
 
  Share links cannot be revoked before they expire: pick the shortest lifetime that works.
 
@@ -1503,7 +1751,9 @@ Sign-in uses the Authorization Code flow with PKCE, a state and a nonce; ID toke
 
 Roles
 
-Johnny has no roles: whoever can sign in administers it. Who may sign in is decided by the provider — with Checkin, by assigning the people to the application — and, here, by Create accounts at first sign-in and the allowed email domains. A claim that carries roles is not needed.
+Accounts are admins or users. Who may sign in is decided by the provider — with Checkin, by assigning the people to the application — and, here, by Create accounts at first sign-in and the allowed email domains. An account created at its first sign-in gets the default role of the provider (user, unless you change it), with no bucket yet: an admin assigns them.
+
+To take the role from the provider, name the claim that carries roles (roles, groups…) and the values that mean admin and user. With Update the role at every sign-in a change at the provider follows at the next sign-in; the last admin is never turned into a user.
 
 The second factor
 
@@ -1707,11 +1957,88 @@ johnny version
 
 ---
 
+# Users and roles
+
+URL: https://johnny.web.ap.it/docs/users/
+
+Admins and users in the Johnny panel: assign buckets to a user, who sees what, the keys they make, accounts from the API and from single sign-on.
+
+What each role can do
+
+AdminUser
+BucketsAll of them; create, delete, size limitsThe ones assigned; no create, delete or size limit
+FilesEverything in every bucketUpload, browse, share, rename, delete, decrypt — in their buckets
+Access keysAll the keys; keys for all bucketsThe keys they made, on their buckets only
+DashboardDisk, all buckets, transfersTheir buckets and their keys
+Transfers, syncs, connectionsYesNo
+Mirrors, backup checksYesNo
+SettingsUsers, sign-on, notifications, email, domains, audit log, updatesTheir account, second factor and API tokens
+APIEvery endpoint, users includedNo: the API is for admins
+
+Accounts that existed before 2.3 are admins. The first account of a new server is made on the server, and is an admin:
+
+Terminal
+sudo -u www-data php /opt/johnny/panel/artisan johnny:admin you@example.com 'a-strong-password'
+
+Add a user
+
+Settings → Users, then Add a user (behind confirm it is you). Give the name, the email they sign in with and the role. For a user, tick the buckets they get — none at first is fine. Then either type a password, or let Johnny send them a link to choose their own (it needs email).
+
+A user who is given a bucket sees it at once. Taking a bucket away also revokes, on that bucket, every key the user made: nothing they created keeps reaching it.
+
+What admins cannot do to themselves
+
+ Delete their own account — another admin does it.
+
+ Change their own role — so a server is never left without an admin by mistake.
+
+Deleting an account can delete the keys it made too, or leave them to the admins. Every change — account, role, buckets added and removed, keys deleted — is in the audit log.
+
+The keys of a user
+
+A user creates keys on their buckets, with any scope, and sees and deletes only those. Keys that reach all buckets, and the keys of other people, are for admins. On a mirror keys only read, and mirrors are never given to users.
+
+The API
+
+The API is for admins. Users work in the panel: they cannot create API tokens, a token of theirs answers 403, and an admin who is made a user loses their tokens. Admins create and change accounts, and assign buckets, through the API too: /api/users and PUT /api/users/{id}/buckets — see the API.
+
+Accounts from single sign-on
+
+An account created at its first sign-in through a provider gets the provider’s default role, user unless you change it, and no bucket until an admin assigns one. The role can also come from a claim of the provider. See Single sign-on.
+
+---
+
 # What's new in 2.0
 
 URL: https://johnny.web.ap.it/docs/whats-new/
 
 What Johnny 2 brought: a new panel, access keys with scopes, imports, exports and scheduled syncs with other providers and SFTP servers, an API from 11 to 38 endpoints, and PHP 8.6.
+
+New in 2.3
+
+ Users and roles
+Admins and users. A user works in the buckets assigned to them — files, their own keys, their dashboard — and sees nothing else. Admins manage the accounts in Settings → Users or the API, and cannot delete themselves. See Users and roles.
+
+ Mirrored buckets
+A copy of a bucket no key can change: current/ plus the history of what was deleted or overwritten, kept for the days of your rules (every day at 04:00 for 7 days by default). A run that deletes or overwrites more than a quarter of the files freezes the history and alerts the admins. See Mirrored buckets.
+
+ Backup checks
+Is last night’s folder there, big enough, recent, and does its zip open? Paths with dates ({dd}-{mm}-{yyyy}), on a schedule, with notifications. See Backup checks.
+
+ Notifications
+The bell in the panel, email, signed webhooks, Slack, Discord and Telegram, each with its events: failed backups, transfers, syncs, updates, checks and mirrors; full disks and quotas; updates; sign-ins; and unusual activity — buckets emptied in minutes, bursts of delete calls. See Notifications.
+
+ Decrypt and download
+Open an encrypted file — OpenSSL, GPG, age, ZIP or 7z — with its password, typed once and never stored, and download it in clear. See Encrypted files.
+
+ Email providers
+Besides SMTP: Resend, Amazon SES, Postmark, Mailgun, Cloudflare and sendmail, with their drivers installed. See Email.
+
+ Size limits in GB
+In steps of 0.25 GB, set by admins.
+
+ The API, for admins
+Only the tokens of admins are accepted. New endpoints for users and the buckets assigned to them, mirrors, and size limits in GB (max_size_gb). See the API.
 
 New in 2.2
 

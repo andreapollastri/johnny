@@ -362,6 +362,9 @@
         drawerScrim.hidden = false;
         field('name').textContent = key.split('/').pop();
         field('preview').hidden = true;
+        // Encrypted files can be opened for download with their password.
+        var decryptButton = drawer.querySelector('[data-fm-decrypt]');
+        if (decryptButton) decryptButton.hidden = !/\.(enc|gpg|pgp|asc|age|zip|7z|aes|crypt)$/i.test(key);
         ['key', 'size', 'modified', 'type', 'etag', 'uri'].forEach(function (name) { field(name).textContent = '…'; });
         drawer.querySelector('[data-drawer-close]').focus();
 
@@ -428,6 +431,29 @@
                 Johnny.toast(error.message, true);
             }).then(function () { shareCreate.disabled = false; });
         });
+    }
+
+    // ===== Decrypt and download =================================================
+    var decryptDialog = doc.getElementById('fm-decrypt');
+    if (decryptDialog && decryptDialog.showModal) {
+        doc.addEventListener('click', function (event) {
+            if (!event.target.closest('[data-fm-decrypt]') || !openKey) return;
+            decryptDialog.querySelector('input[name="key"]').value = openKey;
+            decryptDialog.querySelector('[data-decrypt-name]').textContent = openKey.split('/').pop();
+            var format = decryptDialog.querySelector('select[name="format"]');
+            var lower = openKey.toLowerCase();
+            format.value = /\.age$/.test(lower) ? 'age' : /\.(gpg|pgp|asc)$/.test(lower) ? 'gpg' : /\.zip$/.test(lower) ? 'zip' : /\.7z$/.test(lower) ? '7z' : 'auto';
+            format.dispatchEvent(new Event('change'));
+            var password = decryptDialog.querySelector('input[name="password"]');
+            password.value = '';
+            decryptDialog.showModal();
+            password.focus();
+        });
+        var formatSelect = decryptDialog.querySelector('select[name="format"]');
+        var opensslFields = decryptDialog.querySelector('[data-openssl-fields]');
+        var syncFormat = function () { opensslFields.hidden = ['auto', 'openssl'].indexOf(formatSelect.value) === -1; };
+        formatSelect.addEventListener('change', syncFormat);
+        syncFormat();
     }
 
     // ===== Rename or move ======================================================
