@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
 class AuditActions
 {
     /** Routes recorded elsewhere (access events, model changes) or that change nothing worth keeping. */
-    private const array SKIP = ['login*', 'logout', 'two-factor*', 'password.*', 'passkey*', 'email-code*', 'user-password.*', 'user-profile-information.*', 'sso.*', 'domains.*', 'email-settings.*', 'users.*', 'notifications.*', 'notification-channels.*', 'audit.*', 'mirrors.*', 'backup-checks.*', 'settings.email-codes.*', 'settings.identities.*', 'objects.chunk'];
+    private const array SKIP = ['login*', 'logout', 'two-factor*', 'password.*', 'passkey*', 'email-code*', 'user-password.*', 'user-profile-information.*', 'sso.*', 'domains.*', 'email-settings.*', 'users.*', 'notifications.*', 'notification-channels.*', 'audit.*', 'mirrors.*', 'backup-checks.*', 'settings.email-codes.*', 'settings.identities.*', 'objects.chunk', 'objects.decrypt', 'decrypted.*'];
 
     public function handle(Request $request, Closure $next): Response
     {

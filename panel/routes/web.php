@@ -14,6 +14,7 @@ use App\Http\Controllers\BucketController;
 use App\Http\Controllers\BucketSettingsController;
 use App\Http\Controllers\ConnectionController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DecryptController;
 use App\Http\Controllers\KeyController;
 use App\Http\Controllers\MirrorController;
 use App\Http\Controllers\NotificationController;
@@ -165,6 +166,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/buckets/{bucket}/objects/chunks', [ObjectController::class, 'chunk'])->middleware('not-mirror')->name('objects.chunk');
         Route::post('/buckets/{bucket}/folders', [ObjectController::class, 'storeFolder'])->middleware('not-mirror')->name('objects.folder');
         Route::get('/buckets/{bucket}/objects/download', [ObjectController::class, 'download'])->name('objects.download');
+        Route::post('/buckets/{bucket}/objects/decrypt', [DecryptController::class, 'store'])->middleware('throttle:20,1')->name('objects.decrypt');
         Route::get('/buckets/{bucket}/objects/info', [ObjectController::class, 'info'])->name('objects.info');
         Route::get('/buckets/{bucket}/objects/preview', [ObjectController::class, 'preview'])->name('objects.preview');
         Route::post('/buckets/{bucket}/objects/share', [ObjectController::class, 'share'])->name('objects.share');
@@ -172,6 +174,11 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/buckets/{bucket}/objects/delete', [ObjectController::class, 'destroyMany'])->middleware('not-mirror')->name('objects.destroy-many');
         Route::delete('/buckets/{bucket}/objects', [ObjectController::class, 'destroy'])->middleware('not-mirror')->name('objects.destroy');
     });
+
+    // Encrypted files opened for download, for whoever asked.
+    Route::get('/decrypted/{file}', [DecryptController::class, 'show'])->whereUuid('file')->name('decrypted.show');
+    Route::get('/decrypted/{file}/download', [DecryptController::class, 'download'])->whereUuid('file')->name('decrypted.download');
+    Route::delete('/decrypted/{file}', [DecryptController::class, 'destroy'])->whereUuid('file')->name('decrypted.destroy');
 
     Route::get('/keys', [KeyController::class, 'index'])->name('keys.index');
     Route::post('/keys', [KeyController::class, 'store'])->name('keys.store');

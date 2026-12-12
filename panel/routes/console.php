@@ -25,3 +25,6 @@ Schedule::command('johnny:backup-checks')->everyMinute()->runInBackground()->wit
 
 // Unusual activity: buckets losing many files, bursts of delete or write calls.
 Schedule::command('johnny:activity:check')->everyFiveMinutes()->withoutOverlapping(10);
+
+// Decrypted copies wait an hour to be downloaded.
+Schedule::command('johnny:decrypted:prune')->everyTenMinutes();

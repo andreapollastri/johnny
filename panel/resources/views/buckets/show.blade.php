@@ -239,6 +239,7 @@
             </div>
             <div class="drawer-foot">
                 <a href="#" class="btn btn-primary" data-d="download">Download</a>
+                <button type="button" class="btn" data-fm-decrypt hidden>Decrypt and download</button>
                 <button type="button" class="btn" data-fm-share>Share link</button>
                 <button type="button" class="btn" data-fm-move data-fm-write>Rename or move</button>
                 <form method="POST" action="{{ route('objects.destroy', $bucket) }}" data-fm-write class="inline-form" data-confirm="Delete this file? This cannot be undone." data-confirm-title="Delete">
@@ -274,6 +275,57 @@
                 <button type="button" class="btn" data-copy-from="#fm-share-url">Copy link</button>
                 <button type="button" class="btn btn-primary" data-share-create>Create link</button>
             </div>
+        </dialog>
+
+        <dialog id="fm-decrypt" aria-labelledby="fm-decrypt-title">
+            <form method="POST" action="{{ route('objects.decrypt', $bucket) }}" autocomplete="off">
+                @csrf
+                <input type="hidden" name="key">
+                <div class="dialog-body">
+                    <h2 class="dialog-title" id="fm-decrypt-title">Decrypt <span data-decrypt-name></span></h2>
+                    <p class="text-sm">Johnny opens a copy on the server and gives it to you to download, for an hour. The password is used once and never stored.</p>
+                    <div class="field mt-3">
+                        <label for="fm-decrypt-format">Encrypted with</label>
+                        <select id="fm-decrypt-format" name="format">
+                            @foreach (\App\Decrypt\Decryptor::FORMATS as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="fm-decrypt-password">Password or passphrase</label>
+                        <input type="password" id="fm-decrypt-password" name="password" required maxlength="4096" autocomplete="off">
+                    </div>
+                    <div data-openssl-fields>
+                        <div class="form-grid">
+                            <div class="field">
+                                <label for="fm-decrypt-cipher">Cipher <span class="muted text-xs">(OpenSSL)</span></label>
+                                <select id="fm-decrypt-cipher" name="cipher">
+                                    @foreach (\App\Decrypt\Decryptor::CIPHERS as $cipher)
+                                        <option value="{{ $cipher }}">{{ $cipher }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="fm-decrypt-derivation">Key from the password</label>
+                                <select id="fm-decrypt-derivation" name="derivation">
+                                    @foreach (\App\Decrypt\Decryptor::DERIVATIONS as $value => $label)
+                                        <option value="{{ $value }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label for="fm-decrypt-iter">PBKDF2 iterations <span class="muted text-xs">(only if -iter was given)</span></label>
+                            <input type="number" id="fm-decrypt-iter" name="iterations" min="1" placeholder="10000">
+                        </div>
+                    </div>
+                </div>
+                <div class="dialog-actions">
+                    <button type="button" class="btn" data-dialog-close>Cancel</button>
+                    <button type="submit" class="btn btn-primary">Decrypt</button>
+                </div>
+            </form>
         </dialog>
 
         <dialog id="fm-move" aria-labelledby="fm-move-title">

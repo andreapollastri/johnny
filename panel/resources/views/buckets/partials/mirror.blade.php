@@ -8,10 +8,6 @@
     $removing = $mirror?->status === BucketMirror::REMOVING;
 @endphp
 
-@error('mirror')
-    <div class="flash flash-err" role="alert"><span>{{ $message }}</span></div>
-@enderror
-
 @if ($mirror && $mirror->isFrozen())
     <div class="flash flash-err" role="alert">
         <span>
