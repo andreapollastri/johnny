@@ -2,6 +2,7 @@
 
 namespace App\Actions\Fortify;
 
+use App\Audit\Audit;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -31,5 +32,8 @@ class UpdateUserPassword implements UpdatesUserPasswords
         $user->forceFill([
             'password' => Hash::make($input['password']),
         ])->save();
+
+        // The password is hidden from the record of the change: say that it changed.
+        Audit::action('account.password-changed', $user);
     }
 }

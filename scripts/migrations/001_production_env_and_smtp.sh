@@ -34,7 +34,7 @@ for var in MAIL_HOST MAIL_PORT MAIL_USERNAME MAIL_PASSWORD MAIL_SCHEME MAIL_FROM
       MAIL_PORT)         echo "MAIL_PORT=587"                     >> "$tmp" ;;
       MAIL_USERNAME)     echo "MAIL_USERNAME="                    >> "$tmp" ;;
       MAIL_PASSWORD)     echo "MAIL_PASSWORD="                    >> "$tmp" ;;
-      MAIL_SCHEME)       echo "MAIL_SCHEME=tls"                  >> "$tmp" ;;
+      MAIL_SCHEME)       echo "MAIL_SCHEME=smtp"                 >> "$tmp" ;;
       MAIL_FROM_ADDRESS) echo 'MAIL_FROM_ADDRESS=noreply@example.com' >> "$tmp" ;;
       MAIL_FROM_NAME)    echo 'MAIL_FROM_NAME="${APP_NAME}"'      >> "$tmp" ;;
     esac

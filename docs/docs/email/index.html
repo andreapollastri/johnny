@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Email for password resets — Johnny</title>
-<meta name="description" content="Configure SMTP in the Johnny panel so that “Forgot your password?” sends a reset link: the .env lines, common providers, and the config cache.">
+<title>Email for password resets and codes — Johnny</title>
+<meta name="description" content="Set the mail server of the Johnny panel from Settings → Email, with a test message, or in panel/.env: password-reset links and codes by email, common providers, and the encryption to choose.">
 <link rel="canonical" href="https://johnny.web.ap.it/docs/email/">
 <meta name="author" content="Andrea Pollastri">
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
@@ -12,19 +12,19 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Johnny">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Email, for password resets">
-<meta property="og:description" content="Configure SMTP in the Johnny panel so that “Forgot your password?” sends a reset link: the .env lines, common providers, and the config cache.">
+<meta property="og:title" content="Email, for password resets and codes">
+<meta property="og:description" content="Set the mail server of the Johnny panel from Settings → Email, with a test message, or in panel/.env: password-reset links and codes by email, common providers, and the encryption to choose.">
 <meta property="og:url" content="https://johnny.web.ap.it/docs/email/">
 <meta property="og:image" content="https://johnny.web.ap.it/og/email.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Email, for password resets — Johnny, your own S3 on one server">
+<meta property="og:image:alt" content="Email, for password resets and codes — Johnny, your own S3 on one server">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Email, for password resets">
-<meta name="twitter:description" content="Configure SMTP in the Johnny panel so that “Forgot your password?” sends a reset link: the .env lines, common providers, and the config cache.">
+<meta name="twitter:title" content="Email, for password resets and codes">
+<meta name="twitter:description" content="Set the mail server of the Johnny panel from Settings → Email, with a test message, or in panel/.env: password-reset links and codes by email, common providers, and the encryption to choose.">
 <meta name="twitter:image" content="https://johnny.web.ap.it/og/email.png">
-<meta name="twitter:image:alt" content="Email, for password resets — Johnny, your own S3 on one server">
+<meta name="twitter:image:alt" content="Email, for password resets and codes — Johnny, your own S3 on one server">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -34,12 +34,12 @@
 <link rel="preload" href="/assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site.css?v=5534cb641d">
 <script>(function(){try{var t=localStorage.getItem('johnny-theme');}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');})();</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"Email, for password resets","description":"Configure SMTP in the Johnny panel so that “Forgot your password?” sends a reset link: the .env lines, common providers, and the config cache.","url":"https://johnny.web.ap.it/docs/email/","image":"https://johnny.web.ap.it/og/email.png","inLanguage":"en","dateModified":"2026-12-12","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"Email","item":"https://johnny.web.ap.it/docs/email/"}]}]}</script></head>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://johnny.web.ap.it/#website","url":"https://johnny.web.ap.it/","name":"Johnny","description":"Your own S3 on one server: one command to install, a clean panel to run it, nothing to rent.","inLanguage":"en","publisher":{"@id":"https://web.ap.it/#andrea"}},{"@type":"Person","@id":"https://web.ap.it/#andrea","name":"Andrea Pollastri","url":"https://web.ap.it","sameAs":["https://github.com/andreapollastri"]},{"@type":"TechArticle","headline":"Email, for password resets and codes","description":"Set the mail server of the Johnny panel from Settings → Email, with a test message, or in panel/.env: password-reset links and codes by email, common providers, and the encryption to choose.","url":"https://johnny.web.ap.it/docs/email/","image":"https://johnny.web.ap.it/og/email.png","inLanguage":"en","dateModified":"2026-12-12","author":{"@id":"https://web.ap.it/#andrea"},"isPartOf":{"@id":"https://johnny.web.ap.it/#website"},"about":{"@type":"SoftwareApplication","name":"Johnny"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Johnny","item":"https://johnny.web.ap.it/"},{"@type":"ListItem","position":2,"name":"Docs","item":"https://johnny.web.ap.it/docs/"},{"@type":"ListItem","position":3,"name":"Email","item":"https://johnny.web.ap.it/docs/email/"}]}]}</script></head>
 <body class="layout-docs">
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="header-in">
-    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.2.1</span></a>
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.2.2</span></a>
     <nav class="main-nav" aria-label="Main">
       <a href="/docs/" aria-current="page">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/">What’s new</a>    </nav>
     <div class="header-actions">
@@ -66,21 +66,31 @@
   <main id="main" class="docs-main">
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/docs/">Docs</a><span aria-hidden="true">/</span><span>Run it</span></nav>
     <header class="docs-head">
-      <h1>Email, for password resets</h1>
-      <p class="lead">The panel sends one kind of email: the password-reset link. Out of the box it uses <code>MAIL_MAILER=log</code>, so the link is only written to the Laravel log. Give it an SMTP server and the link arrives by email.</p>    </header>
+      <h1>Email, for password resets and codes</h1>
+      <p class="lead">The panel sends two kinds of email: password-reset links and codes by email. Out of the box it uses <code>MAIL_MAILER=log</code>, so messages are only written to the Laravel log. Give it an SMTP server — in <em>Settings → Email</em> or in <code>panel/.env</code> — and they arrive.</p>    </header>
     <article class="prose">
-<h2 id="smtp">SMTP in panel/.env<a class="anchor" href="#smtp" aria-label="Link to this section">#</a></h2>
+<h2 id="panel">From the panel<a class="anchor" href="#panel" aria-label="Link to this section">#</a></h2>
+<p>Open <em>Settings</em>, then <em>Email</em>, and confirm it is you. Choose <em>Send through an SMTP server</em>, fill in the host, the port, the encryption, the user name and the password of your provider, and the sender address and name; then <em>Save</em>.</p>
+<p><em>Send test</em> sends a message with the saved settings, to your email or another address. When it fails, the page shows the mail server’s own answer — a wrong password, a refused sender, a port that does not answer — so there is nothing to look for in the logs.</p>
+<ul>
+  <li><strong>What is saved wins over <code>panel/.env</code>.</strong> The page says which the panel uses now. <em>Use panel/.env</em> forgets what is saved and goes back to the <code>MAIL_*</code> lines.</li>
+  <li><strong>The password</strong> is stored encrypted with <code>APP_KEY</code>, never shown again, and never written to the <a href="/docs/audit-log/">audit log</a>; an empty field keeps the saved one. If <code>APP_KEY</code> changes, type it again.</li>
+  <li><em>Do not send: write each message to the log</em> is the setting for a server without email.</li>
+</ul>
+<h2 id="encryption">Encryption<a class="anchor" href="#encryption" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Choice</th><th>Port</th><th>What it does</th></tr></thead><tbody><tr><td>STARTTLS</td><td>587</td><td>Plain connection, then TLS before anything is sent. Required: if the server does not offer it, nothing is sent.</td></tr><tr><td>TLS</td><td>465</td><td>TLS from the first byte.</td></tr><tr><td>None</td><td>25 or other</td><td>For a relay on this server or the local network only: the password and the messages travel in clear.</td></tr></tbody></table></div>
+<h2 id="providers">Common providers<a class="anchor" href="#providers" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap"><table><thead><tr><th>Provider</th><th>Host</th><th>Port</th><th>Encryption</th></tr></thead><tbody><tr><td>Mailgun</td><td><code>smtp.mailgun.org</code></td><td>587</td><td>STARTTLS</td></tr><tr><td>Amazon SES</td><td><code>email-smtp.&lt;region&gt;.amazonaws.com</code></td><td>587</td><td>STARTTLS</td></tr><tr><td>Brevo</td><td><code>smtp-relay.brevo.com</code></td><td>587</td><td>STARTTLS</td></tr><tr><td>Postmark</td><td><code>smtp.postmarkapp.com</code></td><td>587</td><td>STARTTLS</td></tr><tr><td>Gmail</td><td><code>smtp.gmail.com</code></td><td>587</td><td>STARTTLS (with an app password)</td></tr><tr><td>Any SMTP server</td><td>its host</td><td>587 / 465</td><td>STARTTLS / TLS</td></tr></tbody></table></div><p>Many providers send only from an address of a domain you verified with them: if the test is refused, look at the sender address first.</p>
+<h2 id="env">In panel/.env<a class="anchor" href="#env" aria-label="Link to this section">#</a></h2>
 <div class="code"><div class="code-bar"><span>/opt/johnny/panel/.env</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">MAIL_MAILER</span>=smtp
 <span class="k">MAIL_HOST</span>=smtp.example.com
 <span class="k">MAIL_PORT</span>=587
 <span class="k">MAIL_USERNAME</span>=your-smtp-user@example.com
 <span class="k">MAIL_PASSWORD</span>=your-smtp-password
-<span class="k">MAIL_SCHEME</span>=tls
+<span class="k">MAIL_SCHEME</span>=smtp
 <span class="k">MAIL_FROM_ADDRESS</span>=noreply@yourdomain.com
-<span class="k">MAIL_FROM_NAME</span>=&quot;Johnny Panel&quot;</code></pre></div><p>Then rebuild the configuration cache:</p>
-<div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">sudo</span> <span class="f">-u</span> www-data <span class="k">php</span> /opt/johnny/panel/artisan config:cache</code></pre></div><p>From then on, <em>Forgot your password?</em> on the sign-in page sends a reset link.</p>
-<h2 id="providers">Common providers<a class="anchor" href="#providers" aria-label="Link to this section">#</a></h2>
-<div class="table-wrap"><table><thead><tr><th>Provider</th><th>Host</th><th>Port</th><th>Scheme</th></tr></thead><tbody><tr><td>Mailgun</td><td><code>smtp.mailgun.org</code></td><td>587</td><td>tls</td></tr><tr><td>Amazon SES</td><td><code>email-smtp.&lt;region&gt;.amazonaws.com</code></td><td>587</td><td>tls</td></tr><tr><td>Brevo</td><td><code>smtp-relay.brevo.com</code></td><td>587</td><td>tls</td></tr><tr><td>Postmark</td><td><code>smtp.postmarkapp.com</code></td><td>587</td><td>tls</td></tr><tr><td>Gmail</td><td><code>smtp.gmail.com</code></td><td>587</td><td>tls</td></tr><tr><td>Any SMTP server</td><td>its host</td><td>465 / 587</td><td>ssl / tls</td></tr></tbody></table></div>
+<span class="k">MAIL_FROM_NAME</span>=&quot;Johnny Panel&quot;</code></pre></div><p><code>MAIL_SCHEME</code> is <code>smtp</code> (STARTTLS, port 587) or <code>smtps</code> (TLS from the start, port 465); <code>tls</code> and <code>ssl</code>, which earlier versions wrote, are read as those two. Then rebuild the configuration cache:</p>
+<div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">sudo</span> <span class="f">-u</span> www-data <span class="k">php</span> /opt/johnny/panel/artisan config:cache</code></pre></div>
 <h2 id="without">Without email<a class="anchor" href="#without" aria-label="Link to this section">#</a></h2>
 <p>Reset links stay in <code>panel/storage/logs/laravel.log</code>, readable on the server. Or skip the link altogether and set a new password from the server with <code>artisan johnny:admin</code> — see <a href="/docs/account/#accounts">Accounts</a>.</p>
     </article>
@@ -89,7 +99,7 @@
   </main>
   <aside class="toc" aria-label="On this page">
           <h5>On this page</h5>
-      <ul><li class=""><a href="#smtp">SMTP in panel/.env</a></li><li class=""><a href="#providers">Common providers</a></li><li class=""><a href="#without">Without email</a></li></ul>
+      <ul><li class=""><a href="#panel">From the panel</a></li><li class=""><a href="#encryption">Encryption</a></li><li class=""><a href="#providers">Common providers</a></li><li class=""><a href="#env">In panel/.env</a></li><li class=""><a href="#without">Without email</a></li></ul>
         <a class="edit" href="https://github.com/andreapollastri/johnny/edit/main/tools/docs-site/pages/email.php"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit this page</a>
   </aside>
 </div>

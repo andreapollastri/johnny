@@ -1332,6 +1332,14 @@ dl.run-facts { margin-bottom: 0; }
 .run-head .muted { margin-left: auto; }
 details.log summary { margin: 0.75rem 0 0.5rem; font-size: 0.875rem; color: var(--muted); cursor: pointer; }
 
+/* --- Settings: account and email --- */
+.field-error { margin: .35rem 0 0; font-size: .8125rem; color: var(--fail); }
+.checkbox-inline { display: inline-flex; align-items: center; gap: .4rem; margin-top: .45rem; color: var(--ink-soft); font-weight: 400; }
+.checkbox-inline input { width: auto; margin: 0; }
+.mail-port-encryption { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0 .75rem; max-width: 28rem; }
+.account-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1.5rem; margin-top: 1rem; }
+.account-forms h3 { margin: 0 0 .75rem; font-size: .9375rem; }
+
 /* --- Settings: domains --- */
 .domain-form { flex: 1 1 20rem; max-width: 28rem; }
 

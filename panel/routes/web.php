@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\DomainController;
+use App\Http\Controllers\Admin\EmailSettingsController;
 use App\Http\Controllers\Admin\SsoProviderController;
 use App\Http\Controllers\Auth\EmailCodeController;
 use App\Http\Controllers\Auth\PasskeyChallengeController;
@@ -74,6 +75,14 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/settings/sso/{provider}', [SsoProviderController::class, 'destroy'])->name('sso.providers.destroy');
     });
     Route::post('/settings/sso/{slug}/test', [SsoProviderController::class, 'test'])->middleware('throttle:12,1')->name('sso.providers.test');
+
+    // How the panel sends email (password resets, codes by email), over panel/.env.
+    Route::middleware('password.confirm')->group(function (): void {
+        Route::get('/settings/email', [EmailSettingsController::class, 'show'])->name('email-settings.show');
+        Route::put('/settings/email', [EmailSettingsController::class, 'update'])->name('email-settings.update');
+        Route::post('/settings/email/test', [EmailSettingsController::class, 'test'])->middleware('throttle:6,1')->name('email-settings.test');
+        Route::delete('/settings/email', [EmailSettingsController::class, 'destroy'])->name('email-settings.destroy');
+    });
 
     // The domains of the S3 API and of the panel: moved by the root tool, `johnny domains`.
     Route::middleware('password.confirm')->group(function (): void {

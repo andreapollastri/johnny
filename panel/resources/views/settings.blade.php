@@ -16,6 +16,8 @@
             'two-factor-authentication-confirmed' => 'Two-factor authentication is now enabled.',
             'passkey-registered' => 'Passkey added.',
             'passkey-deleted' => 'Passkey removed.',
+            'profile-information-updated' => 'Account saved.',
+            'password-updated' => 'Password changed.',
             default => $flashStatus,
         } }}</span></div>
     @endif
@@ -30,7 +32,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Settings</h1>
-        <p class="page-sub">How you sign in — two-factor authentication, passkeys, codes by email, single sign-on — and tokens for the panel's own API. The <a target="_blank" rel="noopener" href="{{ route('api.docs') }}">API docs</a> list what a token can do.</p>
+        <p class="page-sub">Your account and how you sign in — password, two-factor authentication, passkeys, codes by email, single sign-on — and tokens for the panel's own API. The <a target="_blank" rel="noopener" href="{{ route('api.docs') }}">API docs</a> list what a token can do.</p>
     </div>
 </div>
 
@@ -47,6 +49,58 @@
     </div>
 </div>
 @endif
+
+@php($profileErrors = $errors->getBag('updateProfileInformation'))
+@php($passwordErrors = $errors->getBag('updatePassword'))
+<div class="card" id="account">
+    <h2>Account</h2>
+    <p class="card-sub">You sign in with your email and password. Forgot the password and cannot get in? From the server: <code class="text-xs">sudo -u www-data php /opt/johnny/panel/artisan johnny:admin EMAIL PASSWORD</code>.</p>
+    <div class="account-forms">
+        <form method="POST" action="{{ route('user-profile-information.update') }}">
+            @csrf
+            @method('PUT')
+            <h3>Name and email</h3>
+            <div class="form-group">
+                <label for="account-name">Name</label>
+                <input type="text" name="name" id="account-name" value="{{ $profileErrors->any() ? old('name') : $user->name }}" maxlength="255" required autocomplete="name">
+                @if ($profileErrors->has('name')) <p class="field-error">{{ $profileErrors->first('name') }}</p> @endif
+            </div>
+            <div class="form-group">
+                <label for="account-email">Email <span class="muted text-sm">— you sign in with it</span></label>
+                <input type="email" name="email" id="account-email" value="{{ $profileErrors->any() ? old('email') : $user->email }}" maxlength="255" required autocomplete="username" data-account-email data-current="{{ $user->email }}">
+                @if ($profileErrors->has('email')) <p class="field-error">{{ $profileErrors->first('email') }}</p> @endif
+            </div>
+            <div class="form-group" data-account-email-password @unless ($profileErrors->has('current_password')) hidden @endunless>
+                <label for="account-email-password">Current password <span class="muted text-sm">— to change the email</span></label>
+                <input type="password" name="current_password" id="account-email-password" autocomplete="current-password">
+                @if ($profileErrors->has('current_password')) <p class="field-error">{{ $profileErrors->first('current_password') }}</p> @endif
+            </div>
+            <button type="submit" class="btn btn-primary">Save</button>
+        </form>
+
+        <form method="POST" action="{{ route('user-password.update') }}">
+            @csrf
+            @method('PUT')
+            <h3>Password</h3>
+            <input type="email" name="email" value="{{ $user->email }}" autocomplete="username" hidden>
+            <div class="form-group">
+                <label for="password-current">Current password</label>
+                <input type="password" name="current_password" id="password-current" required autocomplete="current-password">
+                @if ($passwordErrors->has('current_password')) <p class="field-error">{{ $passwordErrors->first('current_password') }}</p> @endif
+            </div>
+            <div class="form-group">
+                <label for="password-new">New password</label>
+                <input type="password" name="password" id="password-new" required autocomplete="new-password">
+                @if ($passwordErrors->has('password')) <p class="field-error">{{ $passwordErrors->first('password') }}</p> @endif
+            </div>
+            <div class="form-group">
+                <label for="password-confirm">New password, again</label>
+                <input type="password" name="password_confirmation" id="password-confirm" required autocomplete="new-password">
+            </div>
+            <button type="submit" class="btn btn-primary">Change password</button>
+        </form>
+    </div>
+</div>
 
 <div class="card">
     <h2>Two-factor authentication</h2>
@@ -216,9 +270,10 @@
 
 <div class="card">
     <h2>Administration</h2>
-    <p class="card-sub">Who may sign in through your organisation, the domains the S3 API and this panel answer on, and the record of who signed in and what changed.</p>
+    <p class="card-sub">Who may sign in through your organisation, how the panel sends email, the domains the S3 API and this panel answer on, and the record of who signed in and what changed.</p>
     <div class="form-row">
         <a class="btn" href="{{ route('sso.providers.index') }}">Single sign-on</a>
+        <a class="btn" href="{{ route('email-settings.show') }}">Email</a>
         <a class="btn" href="{{ route('domains.show') }}">Domains</a>
         <a class="btn" href="{{ route('audit.index') }}">Audit log</a>
     </div>
@@ -275,3 +330,17 @@
 </div>
 @endif
 @endsection
+
+@push('scripts')
+<script>
+// Changing the email you sign in with asks for the password: show that field only then.
+(function () {
+    var email = document.querySelector('[data-account-email]');
+    var box = document.querySelector('[data-account-email-password]');
+    if (!email || !box) return;
+    email.addEventListener('input', function () {
+        if (email.value.trim().toLowerCase() !== email.getAttribute('data-current').toLowerCase()) box.hidden = false;
+    });
+})();
+</script>
+@endpush

@@ -39,7 +39,14 @@ return [
 
         'smtp' => [
             'transport' => 'smtp',
-            'scheme' => env('MAIL_SCHEME'),
+            // smtp (STARTTLS when the server offers it) or smtps (TLS from the start). "tls" and "ssl",
+            // which older guides and Johnny's own .env.example said, are read as those two.
+            'scheme' => match (strtolower((string) env('MAIL_SCHEME'))) {
+                '' => null,
+                'tls', 'starttls' => 'smtp',
+                'ssl' => 'smtps',
+                default => env('MAIL_SCHEME'),
+            },
             'url' => env('MAIL_URL'),
             'host' => env('MAIL_HOST', '127.0.0.1'),
             'port' => env('MAIL_PORT', 2525),
