@@ -179,6 +179,7 @@ What the panel does, page by page:
 - **Access keys** — keys for chosen buckets or for all buckets, each with one scope — see [Access keys and scopes](#access-keys-and-scopes).
 - **Transfers** — import and export buckets from and to other S3 providers and SFTP servers, once or on a schedule — see [Transfers and scheduled syncs](#transfers-and-scheduled-syncs).
 - **Jump to…** (`Ctrl`/`⌘` + `K`, or `/`) — go to any page or bucket by typing its name.
+- **Settings → Domains** — move the S3 API or the panel to another domain: the certificate first, then the switch — see [Changing the domains](#changing-the-domains).
 
 The **Updates** page (arrow icon in the bar) shows the installed version and lets you check, start and configure updates of Johnny and of the server's packages — see [Updating](#updating). The panel has no roles: every signed-in user is an administrator and can use it.
 
@@ -214,6 +215,8 @@ Besides the Laravel defaults, `panel/.env` supports:
 | `JOHNNY_UPDATE_SUDO` | `true` | Run `johnny update …` through `sudo -n` (as root); `false` calls it directly |
 | `JOHNNY_VERSION_FILE` | `../VERSION` | Version shown as *Installed* on the **Updates** page |
 | `JOHNNY_REPOSITORY_URL` | `https://github.com/andreapollastri/johnny` | Release and commit links when the updater has not recorded its repository yet |
+| `JOHNNY_DOMAINS_STATE` | `/var/lib/johnny-domains/state.json` | State of `johnny domains`, which **Settings → Domains** follows a change in |
+| `JOHNNY_DOMAINS_SUDO` | `true` | Run `johnny domains …` through `sudo -n` (as root); `false` calls it directly |
 | `APP_TIMEZONE` | `UTC` | Timezone for dates shown in the panel |
 
 Dashboard statistics require listing every object, so they are cached for 60 seconds; use **Refresh** on the dashboard to recompute them.
@@ -274,8 +277,9 @@ The Keys page calls `sudo -u johnny johnny key list` under the hood. `/etc/sudoe
 
 - the Garage CLI as `johnny` (buckets, keys, permissions)
 - as root, only these exact command lines, for the **Updates** page (no wildcards: sudo matches the arguments as written): `johnny update status`, `check`, `start`, `start --force`, `channel stable`, `channel beta`, `auto on`, `auto off`, `system-start`, `system-auto on`, `system-auto off`
+- as root, two more for **Settings → Domains**: `johnny domains status` and `johnny domains start` — a new domain is never an argument: the panel writes it on standard input, and the command accepts nothing but a hostname
 
-`scripts/install-panel.sh` (run by autoinstall) installs it; on a 1.1.x server, migration `008` adds the update lines to the existing file. For manual installs, copy the example (change `www-data` if PHP-FPM runs as another user):
+`scripts/install-panel.sh` (run by autoinstall) installs it; on a 1.1.x server, migration `008` adds the update lines to the existing file, and migration `012` the two domain lines. For manual installs, copy the example (change `www-data` if PHP-FPM runs as another user):
 
 ```bash
 sudo visudo -cf config/johnny-panel.sudoers.example
@@ -573,6 +577,31 @@ johnny version
 
 ---
 
+## Changing the domains
+
+The S3 API and the panel each answer on the domain chosen at install. Either can move to another one — from **Settings → Domains** in the panel, or from a shell — with `scripts/johnny-domains` as root:
+
+```bash
+sudo johnny domains status                                   # where each answers now (JSON)
+sudo johnny domains set --s3 storage.example.com             # move the S3 API
+sudo johnny domains set --panel panel.example.com            # move the panel (both options together move both)
+```
+
+Point the DNS of the new domain (`A`/`AAAA`) at the server first. One change, in order:
+
+1. **Check** — the new domain is a hostname, is not the other site's, and resolves; nothing is touched before this passes
+2. **Both domains** — Caddy answers on the new domain *and* the old one, and gets the new certificate; Johnny waits for it up to two minutes (`JOHNNY_DOMAINS_WAIT` seconds)
+3. **Switch** — the old domain leaves Caddy's site, and what names it follows: `AWS_ENDPOINT_URL` in `/etc/johnny/credentials/default-s3.env` and `GARAGE_ENDPOINT` in `panel/.env` for the S3 API, `APP_URL` in `panel/.env` for the panel
+4. **Reload and check** — the panel's configuration cache, PHP-FPM, Caddy; the new domain must answer (the panel on `/up`)
+
+**If it does not work** — no certificate in time (Let's Encrypt only gives one to a domain whose DNS points here), a configuration Caddy refuses, a panel that does not answer — every file goes back as it was. Until the switch the old domain never left Caddy, so nothing was down. A change and an [update](#updating) never run together; the log is `/var/log/johnny-domains.log`.
+
+After the **S3 API** moved: apps need the new endpoint (the old domain no longer answers; keys, region and buckets are the same), and share links made before the move stop working. After the **panel** moved: everyone signs in again on the new domain; **passkeys are removed** — a passkey only works on the domain it was added on — and added again in Settings; single sign-on providers need the new callback address (`https://<new domain>/auth/sso/<name>/callback`).
+
+Johnny changes the address of its two Caddy sites (`/etc/caddy/johnny.caddy`, `/etc/caddy/johnny-panel.caddy`) and nothing else inside them. A file with more than one site or address, or a server where nginx is in front, is left alone: `johnny domains status` says which and why, and the domain is changed there by hand.
+
+---
+
 ## `johnny` CLI Reference
 
 ### General
@@ -595,6 +624,14 @@ sudo johnny status           # Garage cluster status
 | `sudo johnny update system-auto on\|off` | The nightly server update (02:00) |
 | `sudo johnny update ensure` | Re-run the install steps of the checked-out build (also: `sudo johnny update`) |
 | `sudo johnny update start [--force]` / `system-start` | `apply` / `system` detached through `systemd-run` (what the panel runs) |
+
+### Domains
+
+| Command | Description |
+|---|---|
+| `sudo johnny domains status` | Where the S3 API and the panel answer, whether Johnny manages each, and the last change, as JSON (also records it for the panel) |
+| `sudo johnny domains set [--s3 DOMAIN] [--panel DOMAIN]` | Move one or both to another domain: the certificate first, then the switch; everything back as it was if it fails |
+| `sudo johnny domains start` | `set` detached through `systemd-run`, with the domains as JSON on standard input (what the panel runs) |
 
 ### Buckets & Keys (Garage passthrough)
 
@@ -664,7 +701,7 @@ sudo bash scripts/replicate-run.sh config/replication/media-to-eu.env
 - Prefer **SSH keys** on backup servers for production use; Johnny documents password auth for simplicity
 - Firewall: expose **443** (and **80** for ACME) only; restrict **22** to trusted IPs where possible
 - `rclone sync` can delete extra files on the destination under each dated prefix — see the [rclone sync docs](https://rclone.org/commands/rclone_sync/)
-- Every panel user is an administrator and can start updates from the **Updates** page; the PHP-FPM user may run as root only the exact `johnny update …` lines in `/etc/sudoers.d/johnny-panel`
+- Every panel user is an administrator and can start updates from the **Updates** page and move a domain from **Settings → Domains**; the PHP-FPM user may run as root only the exact `johnny update …` and `johnny domains …` lines in `/etc/sudoers.d/johnny-panel`
 
 ---
 
@@ -682,9 +719,12 @@ sudo bash scripts/replicate-run.sh config/replication/media-to-eu.env
 | `/var/lib/johnny-update/state.json` | Last check and last run of the updater (read by the panel) |
 | `/var/backups/johnny/` | Panel database backups taken before each update (newest 5) |
 | `/var/log/johnny-update.log` | Update log (Johnny and server updates) |
+| `/var/lib/johnny-domains/state.json` | Where the S3 API and the panel answer, and the last change of domain (read by the panel) |
+| `/var/log/johnny-domains.log` | Log of the changes of domain |
 | `/etc/cron.d/johnny-nightly` | Cron schedule (server update 02:00, Johnny update 02:30, backup 03:00) |
 | `/etc/cron.d/johnny-panel` | The panel's scheduler, every minute: scheduled syncs and keys for all buckets |
-| `/etc/sudoers.d/johnny-panel` | What the panel may run: the Garage CLI as `johnny`, the update commands as root |
+| `/etc/sudoers.d/johnny-panel` | What the panel may run: the Garage CLI as `johnny`, the update and domain commands as root |
+| `/etc/caddy/johnny.caddy` · `johnny-panel.caddy` | The Caddy sites of the S3 API and of the panel; their address is the domain (see [Changing the domains](#changing-the-domains)) |
 | `panel/.env` | Laravel panel environment (see [Panel Environment](#panel-environment)) |
 
 Example configs are in the `config/` directory of this repository.

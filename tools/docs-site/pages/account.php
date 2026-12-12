@@ -31,7 +31,7 @@ TXT, 'bash') ?>
     ['Codes by email', 'A 6-digit code sent after the password, switched on with a first code that proves the mailbox; ten minutes, five attempts, this browser only. Needs <a href="/docs/email/">email</a>.'],
 ]) ?>
 <?= shot('two-factor-challenge', 'After the password: a passkey of this account, or a code by email') ?>
-<p>Every sign-in, failure and change lands in the <a href="/docs/audit-log/">audit log</a>.</p>
+<p>Every sign-in, failure and change lands in the <a href="/docs/audit-log/">audit log</a>. A passkey belongs to the domain it was added on: when the panel <a href="/docs/domains/#after-panel">moves to another domain</a>, passkeys are removed and added again there.</p>
 <?= callout('<p>Give every account a second factor: anyone signed in to the panel can read every bucket, create keys, and start an update.</p>', 'warn') ?>
 
 <h2 id="api-tokens">API tokens</h2>

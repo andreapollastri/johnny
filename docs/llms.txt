@@ -25,12 +25,13 @@ Install: `sudo git clone https://github.com/andreapollastri/johnny /opt/johnny &
 
 - [Connect your apps to Johnny](https://johnny.web.ap.it/docs/connect/): Use Johnny from Laravel’s s3 disk, the AWS CLI, rclone, Python (boto3) and Node.js: the endpoint, region johnny and path-style addressing.
 - [The Johnny API](https://johnny.web.ap.it/docs/api/): The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 38 endpoints for buckets and their settings, keys and scopes, connections, transfers and syncs.
-- [The johnny CLI](https://johnny.web.ap.it/docs/cli/): Reference of the johnny command on the server: version and status, Garage buckets and keys, SFTP backup targets and retention, and the updater.
+- [The johnny CLI](https://johnny.web.ap.it/docs/cli/): Reference of the johnny command on the server: version and status, Garage buckets and keys, SFTP backup targets and retention, the updater, and the domains.
 
 ## Run it
 
 - [Backups](https://johnny.web.ap.it/docs/backups/): Nightly backups in Johnny: every bucket copied to one or more SFTP servers at 03:00, in a folder per day, with date-based retention; plus syncs to other providers and Garage-to-Garage replication.
 - [Updates](https://johnny.web.ap.it/docs/updates/): How Johnny updates: stable and beta channels, what one update does, the automatic rollback, forced updates, the nightly schedule of Johnny and of the server’s packages, and update.env.
+- [Domains](https://johnny.web.ap.it/docs/domains/): How to change the domain of Johnny’s S3 API or of its panel, from Settings → Domains or with johnny domains set: the certificate first, the switch after, and everything back as it was if the new domain does not answer.
 - [Email for password resets](https://johnny.web.ap.it/docs/email/): Configure SMTP in the Johnny panel so that “Forgot your password?” sends a reset link: the .env lines, common providers, and the config cache.
 - [Security](https://johnny.web.ap.it/docs/security/): Securing a Johnny server: the firewall, the credential files, panel accounts, second factors, single sign-on and the audit log, what the panel may run as root, secrets of connections and backups, and keys that cannot delete.
 
