@@ -40,6 +40,7 @@
         ['label' => 'Import or export a bucket', 'kind' => 'Action', 'url' => route('transfers.create'), 'admin' => true],
         ['label' => 'Switch between light and dark', 'kind' => 'Action', 'action' => 'theme'],
         ['label' => 'Users', 'kind' => 'Page', 'url' => route('users.index'), 'admin' => true],
+        ['label' => 'Backup checks', 'kind' => 'Page', 'url' => route('backup-checks.index'), 'admin' => true],
         ['label' => 'Notifications', 'kind' => 'Page', 'url' => route('notifications.index')],
     ];
     $paletteItems = array_values(array_filter($paletteItems, fn ($item) => $isAdmin || ! ($item['admin'] ?? false)));

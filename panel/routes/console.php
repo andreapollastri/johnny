@@ -19,3 +19,6 @@ Schedule::command('johnny:notifications:check')->everyTenMinutes()->withoutOverl
 
 // Mirrored buckets: each one runs when one of its rules is due (every day at 04:00 by default).
 Schedule::command('johnny:mirrors')->everyMinute()->runInBackground()->withoutOverlapping(1440);
+
+// Backup checks: is last night's backup there, big enough, and does it open?
+Schedule::command('johnny:backup-checks')->everyMinute()->runInBackground()->withoutOverlapping(720);

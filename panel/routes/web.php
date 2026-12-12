@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\BackupCheckController;
 use App\Http\Controllers\Admin\DomainController;
 use App\Http\Controllers\Admin\EmailSettingsController;
 use App\Http\Controllers\Admin\NotificationChannelController;
@@ -120,6 +121,15 @@ Route::middleware(['auth'])->group(function () {
             Route::put('/settings/domains', [DomainController::class, 'update'])->middleware('throttle:12,1')->name('domains.update');
         });
         Route::get('/settings/domains/status', [DomainController::class, 'status'])->name('domains.status');
+
+        // Backup checks: what should be in the buckets, and when to look.
+        Route::get('/settings/backup-checks', [BackupCheckController::class, 'index'])->name('backup-checks.index');
+        Route::get('/settings/backup-checks/new', [BackupCheckController::class, 'create'])->name('backup-checks.create');
+        Route::post('/settings/backup-checks', [BackupCheckController::class, 'store'])->name('backup-checks.store');
+        Route::get('/settings/backup-checks/{check}', [BackupCheckController::class, 'edit'])->whereNumber('check')->name('backup-checks.edit');
+        Route::put('/settings/backup-checks/{check}', [BackupCheckController::class, 'update'])->whereNumber('check')->name('backup-checks.update');
+        Route::post('/settings/backup-checks/{check}/run', [BackupCheckController::class, 'run'])->whereNumber('check')->name('backup-checks.run');
+        Route::delete('/settings/backup-checks/{check}', [BackupCheckController::class, 'destroy'])->whereNumber('check')->name('backup-checks.destroy');
 
         // Who signed in, who tried, and who changed what.
         Route::get('/audit-log', [AuditLogController::class, 'index'])->name('audit.index');

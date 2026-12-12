@@ -5,6 +5,7 @@ namespace App\Mirror;
 use App\Audit\Audit;
 use App\Models\BucketMirror;
 use App\Services\JohnnyCliService;
+use App\Support\RuleSchedule;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Process\PhpExecutableFinder;
@@ -104,9 +105,7 @@ class Mirrors
     {
         return [
             'rules' => ['required', 'array', 'min:1', 'max:'.BucketMirror::MAX_RULES],
-            'rules.*.every' => ['required', 'in:'.implode(',', array_keys(BucketMirror::EVERY))],
-            'rules.*.at' => ['required', 'date_format:H:i'],
-            'rules.*.day' => ['nullable', 'integer', 'between:1,7'],
+            ...RuleSchedule::validation('rules.*.'),
             'rules.*.keep_days' => ['required', 'integer', 'between:1,'.BucketMirror::MAX_KEEP_DAYS],
         ];
     }

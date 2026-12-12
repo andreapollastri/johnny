@@ -193,6 +193,48 @@ class GarageS3
     }
 
     /**
+     * Every object under a prefix, in all its subfolders, up to $limit.
+     *
+     * @return array{files: list<array{key: string, size: int, last_modified: ?string}>, truncated: bool}
+     */
+    public function listAll(string $bucket, string $prefix = '', int $limit = 10000): array
+    {
+        $files = [];
+        $token = null;
+
+        do {
+            $params = ['Bucket' => $bucket, 'Prefix' => $prefix, 'MaxKeys' => min(1000, $limit - count($files))];
+            if ($token !== null) {
+                $params['ContinuationToken'] = $token;
+            }
+
+            $res = $this->client()->listObjectsV2($params);
+            foreach ($res['Contents'] ?? [] as $obj) {
+                // Folder markers (keys ending in /) are not files.
+                if (str_ends_with((string) $obj['Key'], '/')) {
+                    continue;
+                }
+                $files[] = [
+                    'key' => (string) $obj['Key'],
+                    'size' => (int) ($obj['Size'] ?? 0),
+                    'last_modified' => isset($obj['LastModified']) ? $obj['LastModified']->format('c') : null,
+                ];
+            }
+            $token = ! empty($res['IsTruncated']) ? ($res['NextContinuationToken'] ?? null) : null;
+        } while ($token !== null && count($files) < $limit);
+
+        return ['files' => $files, 'truncated' => $token !== null];
+    }
+
+    /**
+     * Save an object to a file on disk, streamed.
+     */
+    public function downloadTo(string $bucket, string $key, string $path): void
+    {
+        $this->client()->getObject(['Bucket' => $bucket, 'Key' => $key, 'SaveAs' => $path]);
+    }
+
+    /**
      * GetObject result: Body (stream), ContentType, ContentLength, ContentRange, …
      * $range is an HTTP Range value ("bytes=0-1023") for a partial read.
      */

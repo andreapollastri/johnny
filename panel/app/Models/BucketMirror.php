@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use Cron\CronExpression;
+use App\Support\RuleSchedule;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -46,15 +46,9 @@ class BucketMirror extends Model
     public const REMOVING = 'removing';
 
     /** How often a rule runs => its label. */
-    public const EVERY = [
-        'hourly' => 'Every hour',
-        '6h' => 'Every 6 hours',
-        '12h' => 'Every 12 hours',
-        'daily' => 'Every day',
-        'weekly' => 'Every week',
-    ];
+    public const EVERY = RuleSchedule::EVERY;
 
-    public const DAYS = [1 => 'Monday', 2 => 'Tuesday', 3 => 'Wednesday', 4 => 'Thursday', 5 => 'Friday', 6 => 'Saturday', 7 => 'Sunday'];
+    public const DAYS = RuleSchedule::DAYS;
 
     /** Every 24 hours at 04:00, history kept 7 days. */
     public const DEFAULT_RULES = [['every' => 'daily', 'at' => '04:00', 'day' => 1, 'keep_days' => 7]];
@@ -141,15 +135,7 @@ class BucketMirror extends Model
 
     public static function cronOf(array $rule): string
     {
-        [$hour, $minute] = array_map('intval', explode(':', $rule['at'] ?? '04:00') + [1 => 0]);
-
-        return match ($rule['every']) {
-            'hourly' => "{$minute} * * * *",
-            '6h' => sprintf('%d %d,%d,%d,%d * * *', $minute, $hour % 6, $hour % 6 + 6, $hour % 6 + 12, $hour % 6 + 18),
-            '12h' => sprintf('%d %d,%d * * *', $minute, $hour % 12, $hour % 12 + 12),
-            'weekly' => sprintf('%d %d * * %d', $minute, $hour, ((int) ($rule['day'] ?? 1)) % 7),
-            default => "{$minute} {$hour} * * *",
-        };
+        return RuleSchedule::cron($rule);
     }
 
     /**
@@ -161,13 +147,8 @@ class BucketMirror extends Model
     {
         $now ??= now();
         $since = $this->last_due_at ?? $this->created_at ?? $now;
-        $tz = (string) config('app.timezone', 'UTC');
 
-        return array_values(array_filter($this->rules ?? [], function (array $rule) use ($now, $since, $tz) {
-            $previous = (new CronExpression(self::cronOf($rule)))->getPreviousRunDate($now->copy()->setTimezone($tz), 0, true);
-
-            return Carbon::instance($previous)->gt($since);
-        }));
+        return array_values(array_filter($this->rules ?? [], fn (array $rule) => RuleSchedule::dueSince($rule, $since, $now)));
     }
 
     /** When the next run happens. */
@@ -176,7 +157,7 @@ class BucketMirror extends Model
         $now ??= now();
         $next = null;
         foreach ($this->rules ?? [] as $rule) {
-            $at = Carbon::instance((new CronExpression(self::cronOf($rule)))->getNextRunDate($now->copy()->setTimezone((string) config('app.timezone', 'UTC'))));
+            $at = RuleSchedule::next($rule, $now);
             $next = $next === null || $at->lt($next) ? $at : $next;
         }
 
@@ -185,14 +166,6 @@ class BucketMirror extends Model
 
     public static function describeRule(array $rule): string
     {
-        $when = match ($rule['every']) {
-            'hourly' => 'every hour at :'.substr($rule['at'], 3, 2),
-            '6h' => 'every 6 hours from '.$rule['at'],
-            '12h' => 'every 12 hours from '.$rule['at'],
-            'weekly' => 'every '.(self::DAYS[(int) $rule['day']] ?? 'Monday').' at '.$rule['at'],
-            default => 'every day at '.$rule['at'],
-        };
-
-        return $when.', history kept '.$rule['keep_days'].' '.($rule['keep_days'] === 1 ? 'day' : 'days');
+        return RuleSchedule::describe($rule).', history kept '.$rule['keep_days'].' '.($rule['keep_days'] === 1 ? 'day' : 'days');
     }
 }
