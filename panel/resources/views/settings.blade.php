@@ -1,9 +1,11 @@
-@extends('layouts.app')
+@extends('layouts.settings')
 
-@section('title', 'Settings — '.config('app.name'))
+@section('title', match ($section) { 'security' => 'Sign-in and security', 'tokens' => 'API tokens', default => 'Profile and password' }.' — '.config('app.name'))
 
 @section('crumbs')
-    <span>Settings</span>
+    <a href="{{ route('settings.show') }}">Settings</a>
+    <span class="sep">/</span>
+    <span>{{ match ($section) { 'security' => 'Sign-in and security', 'tokens' => 'API tokens', default => 'Profile and password' } }}</span>
 @endsection
 
 {{-- Fortify reports two-factor changes as codes: say them in words. --}}
@@ -26,34 +28,21 @@
     @endif
 @endsection
 
-@section('content')
+@section('settings')
 @php($user = auth()->user())
 
+@if ($section === 'account')
 <div class="page-head">
     <div>
-        <h1 class="page-title">Settings</h1>
-        <p class="page-sub">Your account and how you sign in — password, two-factor authentication, passkeys, codes by email, single sign-on — and tokens for the panel's own API. The <a target="_blank" rel="noopener" href="{{ route('api.docs') }}">API docs</a> list what a token can do.</p>
+        <h1 class="page-title">Profile and password</h1>
+        <p class="page-sub">Your name, the email you sign in with, and your password.</p>
     </div>
 </div>
-
-@if (session('sanctum_token_plain'))
-<div class="card card-highlight">
-    <h2>New API token</h2>
-    <p class="card-sub">Copy this token now — it will not be shown again. Use it as <code class="text-xs">Authorization: Bearer …</code></p>
-    <div class="copy-fields">
-        <div class="copy-field">
-            <span class="copy-label">Token</span>
-            <code id="new-api-token">{{ session('sanctum_token_plain') }}</code>
-            <button type="button" class="btn btn-sm" data-copy-from="#new-api-token">Copy</button>
-        </div>
-    </div>
-</div>
-@endif
 
 @php($profileErrors = $errors->getBag('updateProfileInformation'))
 @php($passwordErrors = $errors->getBag('updatePassword'))
 <div class="card" id="account">
-    <h2>Account</h2>
+    <h2>Profile and password</h2>
     <p class="card-sub">You sign in with your email and password. Forgot the password and cannot get in? From the server: <code class="text-xs">sudo -u www-data php /opt/johnny/panel/artisan johnny:admin EMAIL PASSWORD</code>.</p>
     <div class="account-forms">
         <form method="POST" action="{{ route('user-profile-information.update') }}">
@@ -102,12 +91,20 @@
     </div>
 </div>
 
+@elseif ($section === 'security')
+<div class="page-head">
+    <div>
+        <h1 class="page-title">Sign-in and security</h1>
+        <p class="page-sub">The second factor after the password — an authenticator app, a passkey or a code by email — and the accounts of your organisation that sign you in.</p>
+    </div>
+</div>
+
 <div class="card">
     <h2>Two-factor authentication</h2>
 
     @if ($user->hasEnabledTwoFactorAuthentication())
         <p class="tfa-state"><span class="badge badge-success">Enabled</span> <span class="muted">Sign-ins require a code from your authenticator app.</span></p>
-        <form method="POST" action="{{ url('/user/two-factor-authentication') }}" class="mt-2">
+        <form method="POST" action="{{ url('/user/two-factor-authentication') }}" class="mt-2" data-confirm="Sign-ins will no longer ask for a code from your authenticator app, and your recovery codes stop working." data-confirm-title="Disable two-factor authentication?" data-confirm-label="Disable 2FA">
             @csrf
             @method('DELETE')
             <button type="submit" class="btn btn-danger">Disable 2FA</button>
@@ -268,23 +265,28 @@
 </div>
 @endif
 
-@if ($user->isAdmin())
-<div class="card">
-    <h2>Administration</h2>
-    <p class="card-sub">Who can sign in and with which role, sign-in through your organisation, how the panel sends email and notifications, the checks on the backups kept here, the domains the S3 API and this panel answer on, and the record of who signed in and what changed.</p>
-    <div class="form-row">
-        <a class="btn" href="{{ route('users.index') }}">Users</a>
-        <a class="btn" href="{{ route('sso.providers.index') }}">Single sign-on</a>
-        <a class="btn" href="{{ route('notification-channels.index') }}">Notifications</a>
-        <a class="btn" href="{{ route('backup-checks.index') }}">Backup checks</a>
-        <a class="btn" href="{{ route('email-settings.show') }}">Email</a>
-        <a class="btn" href="{{ route('domains.show') }}">Domains</a>
-        <a class="btn" href="{{ route('audit.index') }}">Audit log</a>
+@else
+<div class="page-head">
+    <div>
+        <h1 class="page-title">API tokens</h1>
+        <p class="page-sub">Tokens for the panel's own API, which is for admins: a token acts as you, on everything. The <a target="_blank" rel="noopener" href="{{ route('api.docs') }}">API docs</a> list what it can do. Revoke a token as soon as it may have leaked.</p>
+    </div>
+</div>
+
+@if (session('sanctum_token_plain'))
+<div class="card card-highlight">
+    <h2>New API token</h2>
+    <p class="card-sub">Copy this token now — it will not be shown again. Use it as <code class="text-xs">Authorization: Bearer …</code></p>
+    <div class="copy-fields">
+        <div class="copy-field">
+            <span class="copy-label">Token</span>
+            <code id="new-api-token">{{ session('sanctum_token_plain') }}</code>
+            <button type="button" class="btn btn-sm" data-copy-from="#new-api-token">Copy</button>
+        </div>
     </div>
 </div>
 @endif
 
-@if ($user->isAdmin())
 <div class="card">
     <h2>Panel API tokens</h2>
     <p class="muted text-sm" style="margin-bottom:0.75rem;">Tokens authenticate HTTP requests to the panel API (Sanctum). The API is for admins: a token acts as you, on everything. Revoke a token if it may be compromised.</p>
@@ -331,7 +333,7 @@
 @else
 <div class="card">
     <div class="empty">
-        <p>No API tokens yet. Create one above to call the panel's API from scripts or CI.</p>
+        <p>No API tokens yet. Create one to call the panel's API from scripts or CI.</p>
     </div>
 </div>
 @endif

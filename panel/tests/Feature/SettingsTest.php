@@ -23,7 +23,7 @@ class SettingsTest extends TestCase
 
         $token = $user->tokens()->sole();
 
-        $this->delete("/settings/tokens/{$token->id}")->assertRedirect('/settings');
+        $this->delete("/settings/tokens/{$token->id}")->assertRedirect('/settings?section=tokens');
         $this->assertSame(0, $user->tokens()->count());
     }
 

@@ -1,14 +1,16 @@
-@extends('layouts.app')
+@extends('layouts.settings')
 
 @use('Illuminate\Support\Carbon')
 
 @section('title', 'Updates — '.config('app.name'))
 
 @section('crumbs')
+    <a href="{{ route('settings.show') }}">Settings</a>
+    <span class="sep">/</span>
     <span>Updates</span>
 @endsection
 
-@section('content')
+@section('settings')
 @php
     $busy = $running || $serverRunning;
     $newest = $channel === 'beta' ? ($state['main'] ?? null) : ($state['latest'] ?? null);
@@ -49,14 +51,14 @@
         <div class="info-grid">
             <div>
                 <div class="info-label">Installed</div>
-                <div class="info-value"><span class="version">{{ $version }}</span></div>
+                <div class="info-value"><a href="https://johnny.web.ap.it" target="_blank" rel="noopener" class="version version-link">{{ $version }}</a></div>
             </div>
         </div>
-        <p class="notice">
+        <p class="notice"><span>
             Updates are managed by the installer on the server. This panel cannot reach the updater here
             (there is no <code>/var/lib/johnny-update/state.json</code>, and no sudo rule for <code>johnny update</code>):
             on a server set up by <code>scripts/autoinstall.sh</code>, update with <code>sudo johnny update apply</code>.
-        </p>
+        </span></p>
     </div>
 @else
     {{-- Johnny itself --}}
@@ -86,7 +88,7 @@
         <div class="info-grid">
             <div>
                 <div class="info-label">Installed</div>
-                <div class="info-value"><span class="version">{{ $version }}</span></div>
+                <div class="info-value"><a href="https://johnny.web.ap.it" target="_blank" rel="noopener" class="version version-link">{{ $version }}</a></div>
                 <div class="info-sub">
                     @if (! empty($state['current']))
                         build <a href="{{ $releaseUrl($state['current']) }}" target="_blank" rel="noopener">{{ $state['current'] }}</a>
@@ -124,7 +126,7 @@
         </div>
 
         @if ($waiting && ! $running)
-            <p class="notice">{{ $waiting }}</p>
+            <p class="notice"><span>{{ $waiting }}</span></p>
         @endif
 
         {{-- An update under way, followed by the script below (also through the panel's maintenance) --}}

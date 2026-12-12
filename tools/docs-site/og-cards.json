@@ -120,6 +120,12 @@
         "path": "/docs/panel/"
     },
     {
+        "slug": "public-buckets",
+        "title": "A bucket on its own domain, cached",
+        "kicker": "Docs · The panel",
+        "path": "/docs/public-buckets/"
+    },
+    {
         "slug": "quickstart",
         "title": "One clone, one script",
         "kicker": "Docs · Start",

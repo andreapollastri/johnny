@@ -2,6 +2,47 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.4.0 — 2026-12-12
+
+Buckets on the web, and a panel easier to find your way in: public buckets with their own domain and cache, usage charts for every bucket, Settings in sections, and confirmations that never come from the browser. Two new database migrations for the panel, and shell migration `014`, run by the updater.
+
+### Public buckets
+
+- **Buckets → Public** (admins): anyone reads the bucket over HTTPS, without a key, at `https://<S3 domain>/_public/<bucket>/` — or on a domain or subdomain of its own, with its Let's Encrypt certificate (its state is on the page). Reading only, file by file: the list of files is never shown. An index document and an error document make it a static website.
+- **A cache on the server**: nginx, on `127.0.0.1:3920` only, in front of Garage's website endpoint; how long on the server, how long in browsers (`Cache-Control`), its largest size, and up to 20 rules per folder or extension. **Purge** the whole cache or some paths.
+- Not the default bucket, not mirrors. A bucket nginx does not know answers 404. Deleting a bucket makes it private.
+- `johnny public status | apply | purge`, as root for the panel (three exact sudoers lines, JSON on standard input, every value checked again; a configuration nginx or Caddy refuses is put back).
+- API: `GET /api/public-buckets`, `GET|PUT|DELETE /api/buckets/{bucket}/public`, `POST /api/buckets/{bucket}/public/purge`.
+
+### Usage charts
+
+- **Buckets → Usage**, for everyone with the bucket: the size and objects (every five minutes) and the calls on the S3 API — reads, listings, writes, deletions, errors, traffic — over 24 hours, 3, 7 or 30 days, drawn on the server as SVG. Five-minute points are kept 3 days, hourly ones 30 days.
+- The calls come from Caddy's JSON access log of the S3 site, `/var/log/caddy/johnny-s3-access.log`, which migration `014` turns on (created `0640`, group `www-data`, so the panel reads it).
+- API: `GET /api/buckets/{bucket}/usage?range=24h|3d|7d|30d`.
+
+### Settings and the panel
+
+- **Settings** has a side menu in groups — Your account; People and sign-in; Alerts and backups; Server — and every admin page sits in it. Long pages have tabs: Profile / Sign-in and security / API tokens; Notifications → Channels, In the panel, Unusual activity; the Settings of a bucket → Usage and limits, Expiry, CORS, Danger zone.
+- **Danger zones** for what cannot be undone, and **the panel's own confirmation dialog everywhere**: no `confirm()` or `alert()` of the browser left. Deleting a bucket, turning a mirror off or making a bucket private asks to type its name. Disabling two-factor authentication now asks first too.
+- **Settings → Buckets**: the `default` bucket is hidden from the list, the dashboard and *Jump to…* unless shown; it stays protected and counts in the totals.
+- **Mirrors under their bucket** in the list, smaller, with a brown *mirror* tag; public buckets have a blue *public* tag.
+- **Size limits**: a free field — `0,75`, `150`, `250 GB` — in steps of 0.25 GB, with suggestions up to 5 TB.
+- **Expiry** says in words what the rule does now, with *How expiry works* and an example.
+- **The version** at the bottom of every page, and on the sign-in page and Updates, links to johnny.web.ap.it.
+
+### Notifications
+
+- Admins hear about one-off **transfers**: started, finished (with the number of errors), cancelled — besides failed. The bell of servers already installed gets the new events.
+
+### Fixes
+
+- The Settings tab of a mirror no longer shows `CORS rules could not be read: … AccessDenied`: the panel's key only reads a mirror, and a mirror has no CORS or expiry rules to read.
+- The API tokens section and *API docs* in *Jump to…* are for admins only, as the API is.
+
+### Server
+
+- Migration `014`: nginx (without its default site, on the loopback only), the access log and the `/_public/` route of the S3 site (checked with `caddy validate`, put back when refused), and the sudoers lines of `johnny public`.
+
 ## 2.3.0 — 2026-12-12
 
 Johnny for teams, and for backups you can trust: users who see only their buckets, mirrors that no stolen key can empty, checks that last night's backup is there and opens, and notifications when something is wrong. Seven new database migrations and shell migration `013`, run by the updater.

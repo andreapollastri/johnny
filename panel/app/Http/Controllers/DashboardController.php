@@ -6,6 +6,7 @@ use App\Access\KeyAccess;
 use App\Models\Transfer;
 use App\Services\GarageS3;
 use App\Services\JohnnyCliService;
+use App\Support\PanelSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -49,8 +50,10 @@ class DashboardController extends Controller
             $stats['keys'] = count($this->keyAccess->visible($user, $this->johnny->listAllKeys()));
         }
 
+        // The totals count everything stored; the lists leave out the default bucket when it is hidden.
         $totalSize = array_sum(array_column($buckets, 'size'));
         $totalObjects = array_sum(array_column($buckets, 'count'));
+        $buckets = PanelSettings::withoutHidden($buckets);
 
         $bySize = $buckets;
         usort($bySize, fn ($a, $b) => $b['size'] <=> $a['size']);

@@ -282,6 +282,12 @@ class MirrorRunner
             $prefix.'ENDPOINT' => (string) (config('services.garage.internal_endpoint') ?: config('services.garage.endpoint')),
             $prefix.'REGION' => (string) config('services.garage.region', 'johnny'),
             $prefix.'FORCE_PATH_STYLE' => 'true',
+            // Nothing of the environment's own AWS settings: a CA bundle there breaks rclone's S3.
+            'AWS_CA_BUNDLE' => false,
+            'AWS_PROFILE' => false,
+            'AWS_ACCESS_KEY_ID' => false,
+            'AWS_SECRET_ACCESS_KEY' => false,
+            'AWS_SESSION_TOKEN' => false,
         ])->run([(string) config('services.johnny.transfers.rclone', 'rclone'), ...$args]);
     }
 

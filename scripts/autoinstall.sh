@@ -82,8 +82,32 @@ if [[ -f /etc/caddy/Caddyfile ]]; then
   cp -a /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.bak.$(date +%s)"
 fi
 
+# The access log exists before Caddy opens it: 0640, group www-data (the panel reads it), kept when rolled.
+install -d -m 0755 /var/log/caddy
+[[ -f /var/log/caddy/johnny-s3-access.log ]] || install -m 0640 -o caddy -g www-data /dev/null /var/log/caddy/johnny-s3-access.log 2>/dev/null || true
+
 cat > /etc/caddy/johnny.caddy <<EOF
 ${DOMAIN} {
+    # Signed calls on each bucket, for the usage charts of the panel (read by group www-data).
+    log {
+        output file /var/log/caddy/johnny-s3-access.log {
+            roll_size 50MiB
+            roll_keep 5
+        }
+        format json
+    }
+
+    # Public buckets: /_public/<bucket>/… through the local cache to Garage's website endpoint.
+    @public_root path_regexp public_root ^/_public/([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])$
+    redir @public_root {path}/ 308
+    @public_site path_regexp public_site ^/_public/([a-z0-9][a-z0-9.-]{1,61}[a-z0-9])(/.*)$
+    handle @public_site {
+        rewrite * {re.public_site.2}?{query}
+        reverse_proxy 127.0.0.1:3920 {
+            header_up Host {re.public_site.1}.web.localhost
+        }
+    }
+
     root * /var/www/johnny-static
 
     @friendly_anon {

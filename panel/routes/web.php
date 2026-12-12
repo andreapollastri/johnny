@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\BackupCheckController;
+use App\Http\Controllers\Admin\BucketPreferencesController;
 use App\Http\Controllers\Admin\DomainController;
 use App\Http\Controllers\Admin\EmailSettingsController;
 use App\Http\Controllers\Admin\NotificationChannelController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\KeyController;
 use App\Http\Controllers\MirrorController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ObjectController;
+use App\Http\Controllers\PublicBucketController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SyncController;
 use App\Http\Controllers\TransferController;
@@ -52,8 +54,8 @@ Route::middleware('guest')->group(function (): void {
 
 // Where password managers find how to add and manage the passkeys of Johnny.
 Route::get('/.well-known/passkey-endpoints', fn () => response()->json([
-    'enroll' => route('settings.show'),
-    'manage' => route('settings.show'),
+    'enroll' => route('settings.show', ['section' => 'security']),
+    'manage' => route('settings.show', ['section' => 'security']),
 ]))->name('well-known.passkeys');
 
 Route::middleware(['auth'])->group(function () {
@@ -124,6 +126,10 @@ Route::middleware(['auth'])->group(function () {
         });
         Route::get('/settings/domains/status', [DomainController::class, 'status'])->name('domains.status');
 
+        // How the buckets are listed: the default bucket shown or not.
+        Route::get('/settings/buckets', [BucketPreferencesController::class, 'show'])->name('bucket-preferences.show');
+        Route::put('/settings/buckets', [BucketPreferencesController::class, 'update'])->name('bucket-preferences.update');
+
         // Backup checks: what should be in the buckets, and when to look.
         Route::get('/settings/backup-checks', [BackupCheckController::class, 'index'])->name('backup-checks.index');
         Route::get('/settings/backup-checks/new', [BackupCheckController::class, 'create'])->name('backup-checks.create');
@@ -143,6 +149,13 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/buckets', [BucketController::class, 'store'])->middleware('admin')->name('buckets.store');
     Route::delete('/buckets/{bucket}', [BucketController::class, 'destroy'])->middleware(['admin', 'not-mirror'])->name('buckets.destroy');
     Route::post('/buckets/{bucket}/settings/quotas', [BucketSettingsController::class, 'quotas'])->middleware(['admin', 'not-mirror'])->name('buckets.quotas');
+
+    // Public buckets: anyone reads them over HTTPS, on Johnny's address or a domain of their own. For admins.
+    Route::middleware(['admin', 'not-mirror'])->group(function (): void {
+        Route::put('/buckets/{bucket}/public', [PublicBucketController::class, 'update'])->name('public.update');
+        Route::post('/buckets/{bucket}/public/purge', [PublicBucketController::class, 'purge'])->middleware('throttle:30,1')->name('public.purge');
+        Route::delete('/buckets/{bucket}/public', [PublicBucketController::class, 'destroy'])->middleware('password.confirm')->name('public.destroy');
+    });
 
     // Mirrors: a copy of the bucket with its history, that no key can change. For admins.
     Route::middleware(['admin', 'not-mirror'])->group(function (): void {

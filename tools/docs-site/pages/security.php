@@ -47,6 +47,7 @@ TXT, 'bash') ?>
 <ul>
   <li><strong>Keys that cannot delete</strong>: Garage has no permission to write without overwriting or deleting. Give <a href="/docs/access-keys/#scopes">read-only</a> keys to whatever only reads.</li>
   <li><strong>No versioning</strong>: a deleted object is gone. The <a href="/docs/backups/">nightly backup</a>, the syncs and the <a href="/docs/mirrors/">mirrors</a> are your history.</li>
+  <li><strong>Public buckets</strong> are read by anyone: only admins make them, the default bucket and mirrors never can be, and a bucket the cache does not know answers 404. See <a href="/docs/public-buckets/">Public buckets</a>.</li>
   <li><strong>Mirrors</strong> keep a bucket’s files, and what was deleted or overwritten, where no key can write: a server that backs up here and is broken into cannot take its backups with it. See <a href="/docs/mirrors/">Mirrored buckets</a>.</li>
   <li><strong>Backup checks and alerts</strong>: a backup that stops arriving, a bucket emptied in minutes, a burst of delete calls — Johnny <a href="/docs/notifications/">tells you</a>. See <a href="/docs/backup-checks/">Backup checks</a>.</li>
   <li><strong>Share links</strong> cannot be revoked before they expire: pick the shortest lifetime that works.</li>

@@ -14,6 +14,7 @@ return [
 <?= table(['Group', 'Event', 'In the bell by default'], [
     ['Errors', 'The nightly backup failed', 'Yes'],
     ['', 'A transfer failed · a scheduled sync failed (once an hour at most)', 'Yes'],
+    ['Transfers', 'A transfer started · finished (with the number of errors, if any) · was cancelled — one-off transfers; syncs only say when they fail', 'Yes'],
     ['', 'An update failed', 'Yes'],
     ['', 'A <a href="/docs/backup-checks/">backup check</a> did not pass', 'Yes'],
     ['', 'A <a href="/docs/mirrors/">mirror</a> run failed', 'Yes'],
@@ -27,6 +28,8 @@ return [
     ['', 'A mirror froze its history after mass changes', 'Yes'],
 ]) ?>
 <p>A condition that stays true — a full disk, a bucket at its limit, a check that keeps failing — is said once, and again only after it was over or a day later. The checks run every ten minutes (disk, size limits, updates, the nightly backup), every five (unusual activity) and on their own schedules (backup checks, mirrors).</p>
+
+<p><em>Settings → Notifications</em> has three tabs: <em>Channels</em>, <em>In the panel</em> (the events of the bell) and <em>Unusual activity</em> (its thresholds).</p>
 
 <h2 id="bell">The bell</h2>
 <p>The bell in the bar counts what you have not read; the list opens at <em>Notifications</em>, with each entry linking to what it is about. Admins get the events picked in <em>Settings → Notifications → In the panel</em>; users get the size-limit warnings of their own buckets.</p>

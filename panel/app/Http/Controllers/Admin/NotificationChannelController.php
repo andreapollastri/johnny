@@ -20,9 +20,12 @@ use Illuminate\View\View;
  */
 class NotificationChannelController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $tab = in_array($request->query('tab'), ['panel', 'activity'], true) ? $request->query('tab') : 'channels';
+
         return view('admin.notifications', [
+            'tab' => $tab,
             'bell' => NotificationChannel::bell(),
             'channels' => NotificationChannel::query()->where('type', '!=', NotificationChannel::PANEL)->orderBy('name')->get(),
             'types' => NotificationChannel::TYPES,
@@ -49,7 +52,7 @@ class NotificationChannelController extends Controller
         ActivitySettings::save(['enabled' => $request->boolean('enabled')] + array_map('intval', $validated));
         Audit::action('notifications.activity-thresholds', null, ['attributes' => ActivitySettings::get()]);
 
-        return redirect()->route('notification-channels.index')->with('status', 'Unusual activity: thresholds saved.');
+        return redirect()->route('notification-channels.index', ['tab' => 'activity'])->with('status', 'Unusual activity: thresholds saved.');
     }
 
     public function store(Request $request): RedirectResponse
@@ -69,7 +72,7 @@ class NotificationChannelController extends Controller
             $channel->forceFill(['events' => array_values($events)])->save();
             Audit::action('notifications.bell-updated', $channel, ['events' => $channel->events]);
 
-            return redirect()->route('notification-channels.index')->with('status', 'The bell keeps these events.');
+            return redirect()->route('notification-channels.index', ['tab' => 'panel'])->with('status', 'The bell keeps these events.');
         }
 
         $channel->fill($this->validated($request, $channel))->save();

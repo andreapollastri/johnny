@@ -20,5 +20,10 @@ Cmnd_Alias JOHNNY_UPDATE = /usr/local/bin/johnny update status, \
 Cmnd_Alias JOHNNY_DOMAINS = /usr/local/bin/johnny domains status, \
                             /usr/local/bin/johnny domains start
 
+# Public buckets: the configuration and the paths to purge come on standard input. See scripts/johnny_public.py.
+Cmnd_Alias JOHNNY_PUBLIC = /usr/local/bin/johnny public status, \
+                           /usr/local/bin/johnny public apply, \
+                           /usr/local/bin/johnny public purge
+
 www-data ALL=(johnny) NOPASSWD: /usr/local/bin/johnny
-www-data ALL=(root) NOPASSWD: JOHNNY_UPDATE, JOHNNY_DOMAINS
+www-data ALL=(root) NOPASSWD: JOHNNY_UPDATE, JOHNNY_DOMAINS, JOHNNY_PUBLIC

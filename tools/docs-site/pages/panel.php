@@ -29,9 +29,14 @@ return [
     ['/docs/access-keys/', 'Access keys', 'Keys for chosen buckets or for all of them, each with one scope.', 'key'],
     ['/docs/transfers/', 'Transfers', 'Connections, imports, exports and scheduled syncs.', 'swap'],
     ['/docs/updates/', 'Updates', 'The installed build, the channel, the nightly switches and the server’s packages.', 'refresh'],
-    ['/docs/account/', 'Settings', 'Two-factor authentication, the tokens of the API, and the domains of the server.', 'lock'],
+    ['/docs/account/', 'Settings', 'Your account, sign-in and API tokens; for admins, users, sign-on, notifications, backup checks, buckets, email, domains and updates.', 'lock'],
     ['/docs/api/', 'API docs', 'Swagger UI at <code>/api/docs</code>, linked from Settings.', 'code'],
 ]) ?>
+
+<h2 id="settings">Settings</h2>
+<p>Settings has its sections on the left, grouped: <em>Your account</em> (profile and password, sign-in and security, API tokens), and for admins <em>People and sign-in</em> (users, single sign-on, audit log), <em>Alerts and backups</em> (notifications, backup checks) and <em>Server</em> (buckets, email, domains, updates). Long pages have tabs of their own.</p>
+<p>What cannot be undone sits in a <em>Danger zone</em> at the bottom of its page, and always asks first, in the panel’s own dialog — never the browser’s. Deleting a bucket, turning a mirror off or making a bucket private asks to type its name.</p>
+<p>The version at the bottom of every page links to this site.</p>
 
 <h2 id="theme">Light and dark</h2>
 <?= shots(

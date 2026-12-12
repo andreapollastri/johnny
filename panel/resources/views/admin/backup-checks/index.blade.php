@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.settings')
 
 @use('App\Support\Format')
 @use('App\Support\RuleSchedule')
@@ -7,10 +7,11 @@
 
 @section('crumbs')
     <a href="{{ route('settings.show') }}">Settings</a>
+    <span class="sep">/</span>
     <span>Backup checks</span>
 @endsection
 
-@section('content')
+@section('settings')
 <div class="page-head">
     <div>
         <h1 class="page-title">Backup checks</h1>
@@ -38,7 +39,6 @@
             <tr>
                 <th>Check</th>
                 <th>Last result</th>
-                <th class="hide-sm">When</th>
                 <th class="col-actions"><span class="sr-only">Actions</span></th>
             </tr>
         </thead>
@@ -48,6 +48,13 @@
                 <td>
                     <a href="{{ route('backup-checks.edit', $check) }}" class="cell-main">{{ $check->name }}</a>
                     <span class="cell-sub mono">{{ $check->bucket }}/{{ $check->path }}</span>
+                    <span class="cell-sub">
+                        @if ($check->enabled)
+                            {{ ucfirst(RuleSchedule::describe($check->rule())) }} · next {{ $check->nextRunAt()?->format('M j, H:i') }}
+                        @else
+                            <span class="badge badge-warn">Off</span>
+                        @endif
+                    </span>
                 </td>
                 <td>
                     @php
@@ -66,20 +73,14 @@
                         <span class="cell-sub">{{ $check->last_run_at->diffForHumans() }}@if ($check->failing_since) · failing since {{ $check->failing_since->format('Y-m-d H:i') }}@endif</span>
                     @endif
                 </td>
-                <td class="text-sm hide-sm">
-                    @if ($check->enabled)
-                        {{ ucfirst(RuleSchedule::describe($check->rule())) }}
-                        <span class="cell-sub">next {{ $check->nextRunAt()?->format('Y-m-d H:i') }}</span>
-                    @else
-                        <span class="badge badge-warn">Off</span>
-                    @endif
-                </td>
                 <td class="col-actions">
-                    <form method="POST" action="{{ route('backup-checks.run', $check) }}" class="inline-form">
-                        @csrf
-                        <button type="submit" class="btn btn-sm" @disabled($check->status === 'running')>Run now</button>
-                    </form>
-                    <a href="{{ route('backup-checks.edit', $check) }}" class="btn btn-sm">Edit</a>
+                    <div class="actions">
+                        <form method="POST" action="{{ route('backup-checks.run', $check) }}" class="inline-form">
+                            @csrf
+                            <button type="submit" class="btn btn-sm" @disabled($check->status === 'running')>Run now</button>
+                        </form>
+                        <a href="{{ route('backup-checks.edit', $check) }}" class="btn btn-sm">Edit</a>
+                    </div>
                 </td>
             </tr>
         @endforeach

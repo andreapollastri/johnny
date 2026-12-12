@@ -1,13 +1,13 @@
 # Johnny
 
-> Johnny is open-source (MIT), self-hosted, S3-compatible object storage for a single Ubuntu VPS (andreapollastri/johnny). Garage stores the objects; Caddy serves the S3 API over HTTPS with Let’s Encrypt; a Laravel panel and a JSON API (Sanctum tokens, OpenAPI spec) manage buckets, objects, access keys with one scope per bucket, quotas, expiry rules and CORS; transfers import, export and keep buckets in sync with other S3 providers and SFTP servers on a schedule; nightly SFTP backups with retention; nightly updates of Johnny and of the server, with a rollback. A `johnny` CLI runs on the server. Version 2.3.0.
+> Johnny is open-source (MIT), self-hosted, S3-compatible object storage for a single Ubuntu VPS (andreapollastri/johnny). Garage stores the objects; Caddy serves the S3 API over HTTPS with Let’s Encrypt; a Laravel panel and a JSON API (admin Sanctum tokens, OpenAPI spec) manage buckets, objects, users and roles, access keys with one scope per bucket, quotas, expiry rules, CORS, public buckets with their own domains and cache, usage charts, mirrors no key can write to, backup checks and alerts, with an audit log; transfers import, export and keep buckets in sync with other S3 providers and SFTP servers on a schedule; nightly SFTP backups with retention; nightly updates of Johnny and of the server, with a rollback. A `johnny` CLI runs on the server. Version 2.4.0.
 
-Install: `sudo git clone https://github.com/andreapollastri/johnny /opt/johnny && sudo bash /opt/johnny/scripts/autoinstall.sh` on a fresh Ubuntu 24.04 LTS VPS, with DNS pointing at it. The whole documentation as one text file: https://johnny.web.ap.it/llms-full.txt
+Install: `sudo git clone https://github.com/andreapollastri/johnny /opt/johnny && sudo bash /opt/johnny/scripts/autoinstall.sh` on a fresh Ubuntu VPS, with DNS pointing at it. The whole documentation as one text file: https://johnny.web.ap.it/llms-full.txt
 
 ## Start
 
 - [Documentation](https://johnny.web.ap.it/docs/): The Johnny documentation: install S3-compatible storage on one VPS, run it from the panel, hand out scoped keys, move buckets in and out, and automate it with the API and the CLI.
-- [Quickstart: install Johnny on a VPS](https://johnny.web.ap.it/docs/quickstart/): Install Johnny on a fresh Ubuntu 24.04 VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.
+- [Quickstart: install Johnny on a VPS](https://johnny.web.ap.it/docs/quickstart/): Install Johnny on a fresh Ubuntu VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.
 - [How Johnny works](https://johnny.web.ap.it/docs/how-it-works/): The architecture of Johnny: Garage stores the objects, Caddy serves S3 over HTTPS, a Laravel panel and API manage it, cron backs it up and updates it — and what Garage does not do.
 - [What’s new in Johnny 2](https://johnny.web.ap.it/docs/whats-new/): What Johnny 2 brought: a new panel, access keys with scopes, imports, exports and scheduled syncs with other providers and SFTP servers, an API from 11 to 38 endpoints, and PHP 8.6.
 
@@ -17,6 +17,7 @@ Install: `sudo git clone https://github.com/andreapollastri/johnny /opt/johnny &
 - [Buckets and files](https://johnny.web.ap.it/docs/buckets/): Create and delete buckets in the Johnny panel; browse, upload, preview, share, rename and delete files; set quotas, expiry rules and CORS.
 - [Access keys and scopes](https://johnny.web.ap.it/docs/access-keys/): S3 access keys in Johnny: four scopes (read only, read and write, write only, full control), keys for chosen buckets or for all buckets, the secret shown once, and the two keys Johnny keeps for itself.
 - [Mirrored buckets](https://johnny.web.ap.it/docs/mirrors/): A copy of a bucket that no access key can change: the current files plus the history of what was deleted or overwritten, kept for the days you choose, frozen when a run looks like an attack.
+- [Public buckets: a domain and a cache](https://johnny.web.ap.it/docs/public-buckets/): Serve a Johnny bucket to anyone over HTTPS — at /_public/<bucket>/ of the S3 domain or on a domain of its own with its certificate — through a cache on the server with rules per folder and extension, and a purge.
 - [Transfers and scheduled syncs](https://johnny.web.ap.it/docs/transfers/): Import buckets into Johnny from AWS S3, R2, Spaces, B2 and any S3 provider or SFTP server, export them, or keep them in sync on a schedule as often as every minute. Run by rclone on the server.
 - [Sign-in, two-factor and API tokens](https://johnny.web.ap.it/docs/account/): Panel accounts in Johnny: create them on the server, change your name, email and password in Settings, sign in with a passkey, single sign-on or a password and a second factor (authenticator app, passkey, code by email), reset a password by email, and create tokens for the API.
 - [Users and roles](https://johnny.web.ap.it/docs/users/): Admins and users in the Johnny panel: assign buckets to a user, who sees what, the keys they make, accounts from the API and from single sign-on.
@@ -26,7 +27,7 @@ Install: `sudo git clone https://github.com/andreapollastri/johnny /opt/johnny &
 ## Use it
 
 - [Connect your apps to Johnny](https://johnny.web.ap.it/docs/connect/): Use Johnny from Laravel’s s3 disk, the AWS CLI, rclone, Python (boto3) and Node.js: the endpoint, region johnny and path-style addressing.
-- [The Johnny API](https://johnny.web.ap.it/docs/api/): The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 52 endpoints for buckets and their settings, mirrors, users, keys and scopes, connections, transfers and syncs — for the tokens of admins.
+- [The Johnny API](https://johnny.web.ap.it/docs/api/): The JSON API of the Johnny panel: Sanctum tokens, an OpenAPI 3 spec and Swagger UI, one-call bucket provisioning, and 58 endpoints for buckets and their settings, mirrors, users, keys and scopes, connections, transfers and syncs — for the tokens of admins.
 - [The johnny CLI](https://johnny.web.ap.it/docs/cli/): Reference of the johnny command on the server: version and status, Garage buckets and keys, SFTP backup targets and retention, the updater, and the domains.
 
 ## Run it

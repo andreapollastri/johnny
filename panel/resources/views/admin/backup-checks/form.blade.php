@@ -1,14 +1,16 @@
-@extends('layouts.app')
+@extends('layouts.settings')
 
 @section('title', ($check->exists ? $check->name : 'Add a check').' — '.config('app.name'))
 
 @section('crumbs')
     <a href="{{ route('settings.show') }}">Settings</a>
+    <span class="sep">/</span>
     <a href="{{ route('backup-checks.index') }}">Backup checks</a>
+    <span class="sep">/</span>
     <span>{{ $check->exists ? $check->name : 'Add a check' }}</span>
 @endsection
 
-@section('content')
+@section('settings')
 @php
     // The minimum size, in the largest unit it reaches.
     $bytes = $check->min_bytes;
@@ -141,12 +143,16 @@
 </form>
 
 @if ($check->exists)
-    <section class="card">
-        <h2>Delete this check</h2>
-        <form method="POST" action="{{ route('backup-checks.destroy', $check) }}" class="inline-form" data-confirm="Delete the check &quot;{{ $check->name }}&quot;? The backups are not touched." data-confirm-title="Delete" data-confirm-danger>
+    <section class="card danger-zone">
+        <h2>Danger zone</h2>
+        <form method="POST" action="{{ route('backup-checks.destroy', $check) }}" class="danger-row" data-confirm="The check stops and its results are deleted. The backups in {{ $check->bucket }} are not touched." data-confirm-title="Delete “{{ $check->name }}”?" data-confirm-label="Delete the check" data-confirm-danger>
             @csrf
             @method('DELETE')
-            <button type="submit" class="btn btn-danger">Delete check</button>
+            <div>
+                <h3>Delete this check</h3>
+                <p>Johnny stops looking; the backups are not touched.</p>
+            </div>
+            <button type="submit" class="btn btn-danger">Delete the check</button>
         </form>
     </section>
 @endif

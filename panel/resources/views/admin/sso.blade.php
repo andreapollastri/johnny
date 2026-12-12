@@ -1,13 +1,14 @@
-@extends('layouts.app')
+@extends('layouts.settings')
 
 @section('title', 'Single sign-on — '.config('app.name'))
 
 @section('crumbs')
     <a href="{{ route('settings.show') }}">Settings</a>
+    <span class="sep">/</span>
     <span>Single sign-on</span>
 @endsection
 
-@section('content')
+@section('settings')
 <div class="page-head">
     <div>
         <h1 class="page-title">Single sign-on</h1>

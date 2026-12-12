@@ -148,9 +148,41 @@
 
     // --- Confirmation: <form data-confirm="message"> ---------------------------
     // The message is read from the DOM, never interpolated into JavaScript.
+    // Never the browser's own confirm(): a page without the dialog gets one made here.
     var confirmDialog = doc.getElementById('confirm-dialog');
+    if (!confirmDialog && doc.body) {
+        confirmDialog = doc.createElement('dialog');
+        confirmDialog.id = 'confirm-dialog';
+        confirmDialog.setAttribute('aria-labelledby', 'confirm-title');
+        confirmDialog.innerHTML = '<div class="dialog-body"><h2 class="dialog-title" id="confirm-title" data-confirm-title>Confirm</h2><p data-confirm-message></p></div>'
+            + '<div class="dialog-actions"><button type="button" class="btn" data-dialog-close>Cancel</button><button type="button" class="btn btn-primary" data-confirm-ok>Confirm</button></div>';
+        doc.body.appendChild(confirmDialog);
+    }
     var pendingForm = null;
     var pendingSubmitter = null;
+
+    // For what cannot be undone: <form data-confirm-type="name"> asks to type the name first.
+    function typeField(form) {
+        var box = confirmDialog.querySelector('.confirm-type');
+        var expected = form.getAttribute('data-confirm-type');
+        if (!expected) {
+            if (box) box.hidden = true;
+            return null;
+        }
+        if (!box) {
+            box = doc.createElement('div');
+            box.className = 'field confirm-type';
+            box.innerHTML = '<label for="confirm-type-input"></label><input type="text" id="confirm-type-input" autocomplete="off" spellcheck="false" class="input-mono">';
+            confirmDialog.querySelector('.dialog-body').appendChild(box);
+        }
+        box.hidden = false;
+        box.querySelector('label').textContent = 'Type ' + expected + ' to confirm';
+        var input = box.querySelector('input');
+        input.value = '';
+        input.setAttribute('data-expected', expected);
+
+        return input;
+    }
 
     doc.addEventListener('submit', function (event) {
         var form = event.target;
@@ -161,13 +193,9 @@
 
             return;
         }
-        if (!confirmDialog || !confirmDialog.showModal) {
-            if (!window.confirm(message)) event.preventDefault();
-
-            return;
-        }
-
         event.preventDefault();
+        if (!confirmDialog || !confirmDialog.showModal) return;
+
         pendingForm = form;
         pendingSubmitter = event.submitter || null;
         var label = form.getAttribute('data-confirm-label') || (pendingSubmitter && pendingSubmitter.textContent.trim()) || 'Confirm';
@@ -177,12 +205,19 @@
         confirmDialog.querySelector('[data-confirm-message]').textContent = message;
         ok.textContent = label;
         ok.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+        var typed = typeField(form);
+        ok.disabled = !!typed;
+        if (typed) {
+            typed.oninput = function () { ok.disabled = typed.value.trim() !== typed.getAttribute('data-expected'); };
+            typed.onkeydown = function (keyEvent) { if (keyEvent.key === 'Enter' && !ok.disabled) { keyEvent.preventDefault(); ok.click(); } };
+        }
         confirmDialog.showModal();
-        confirmDialog.querySelector('[data-dialog-close]').focus();
+        (typed || confirmDialog.querySelector('[data-dialog-close]')).focus();
     }, true);
 
     if (confirmDialog) {
         confirmDialog.querySelector('[data-confirm-ok]').addEventListener('click', function () {
+            if (this.disabled) return;
             var form = pendingForm;
             var submitter = pendingSubmitter;
             pendingForm = pendingSubmitter = null;

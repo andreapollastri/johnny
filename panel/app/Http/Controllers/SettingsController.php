@@ -20,9 +20,19 @@ class SettingsController extends Controller
      * Two-factor setup: Fortify exposes POST /user/two-factor-authentication (after password confirm).
      * The QR is rendered in the view via User::twoFactorQrCodeSvg() (Fortify’s QR URL returns JSON, not an image).
      */
+    /** The sections of the Settings page of your own account. */
+    public const SECTIONS = ['account', 'security', 'tokens'];
+
+    /** Fortify and the passkeys report these: their page is Sign-in and security. */
+    private const SECURITY_STATUSES = [
+        'recovery-codes-generated', 'two-factor-authentication-disabled', 'two-factor-authentication-enabled',
+        'two-factor-authentication-confirmed', 'passkey-registered', 'passkey-deleted',
+    ];
+
     public function show(Request $request): View
     {
         $user = $request->user();
+        $section = $this->section($request);
 
         $tokens = $user
             ->tokens()
@@ -52,7 +62,21 @@ class SettingsController extends Controller
             'pending' => app(EmailCodes::class)->isPending($request->session(), 'setup'),
         ];
 
-        return view('settings', compact('tokens', 'twoFactorManualSecret', 'recoveryCodes', 'recoveryCodesExhausted', 'passkeys', 'identities', 'emailCodes'));
+        return view('settings', compact('section', 'tokens', 'twoFactorManualSecret', 'recoveryCodes', 'recoveryCodesExhausted', 'passkeys', 'identities', 'emailCodes') + ['settingsSection' => $section]);
+    }
+
+    private function section(Request $request): string
+    {
+        $section = $request->query('section');
+        if (! in_array($section, self::SECTIONS, true)) {
+            $section = match (true) {
+                $request->session()->has('sanctum_token_plain') => 'tokens',
+                in_array($request->session()->get('status'), self::SECURITY_STATUSES, true) => 'security',
+                default => 'account',
+            };
+        }
+
+        return $section === 'tokens' && ! $request->user()->isAdmin() ? 'account' : $section;
     }
 
     public function storeToken(Request $request): RedirectResponse
@@ -67,7 +91,7 @@ class SettingsController extends Controller
         $plainTextToken = $request->user()->createToken($validated['name'])->plainTextToken;
 
         return redirect()
-            ->route('settings.show')
+            ->route('settings.show', ['section' => 'tokens'])
             ->with('status', 'API token created.')
             ->with('sanctum_token_plain', $plainTextToken);
     }
@@ -78,12 +102,12 @@ class SettingsController extends Controller
 
         if ($deleted === 0) {
             return redirect()
-                ->route('settings.show')
+                ->route('settings.show', ['section' => 'tokens'])
                 ->withErrors(['token' => 'Token not found.']);
         }
 
         return redirect()
-            ->route('settings.show')
+            ->route('settings.show', ['section' => 'tokens'])
             ->with('status', 'API token revoked.');
     }
 

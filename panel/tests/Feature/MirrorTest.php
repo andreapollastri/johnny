@@ -97,8 +97,8 @@ class MirrorTest extends TestCase
         Process::assertRan(fn (PendingProcess $p) => str_contains(implode(' ', (array) $p->command), "johnny:mirrors '--bucket=media' '--now'"));
         $this->assertDatabaseHas('audit_logs', ['event' => 'mirrors.enabled']);
 
-        $this->get('/buckets')->assertSee('mirrored');
-        $this->get('/buckets/media?tab=mirror')->assertSee('waiting for the first run')->assertSee('Turn off and delete the mirror');
+        $this->get('/buckets')->assertSee('bucket-row-mirror')->assertSee('badge-mirror');
+        $this->get('/buckets/media?tab=mirror')->assertSee('waiting for the first run')->assertSee('Turn off the mirror')->assertSee('data-confirm-type="media-mirror"', false);
     }
 
     public function test_rules_are_checked_and_the_name_must_be_free(): void
@@ -122,7 +122,7 @@ class MirrorTest extends TestCase
         $user = User::factory()->asUser(['media', 'media-mirror'])->create();
         $this->actingAs($user);
 
-        $this->get('/buckets/media?tab=mirror')->assertOk()->assertDontSee('Turn off and delete the mirror');
+        $this->get('/buckets/media?tab=mirror')->assertOk()->assertDontSee('Turn off the mirror');
         $this->post('/buckets/media/mirror/run')->assertForbidden();
         $this->delete('/buckets/media/mirror')->assertForbidden();
         // Even assigned by mistake, a mirror is not theirs.

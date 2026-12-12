@@ -1,13 +1,14 @@
-@extends('layouts.app')
+@extends('layouts.settings')
 
 @section('title', 'Notifications — '.config('app.name'))
 
 @section('crumbs')
     <a href="{{ route('settings.show') }}">Settings</a>
+    <span class="sep">/</span>
     <span>Notifications</span>
 @endsection
 
-@section('content')
+@section('settings')
 <div class="page-head">
     <div>
         <h1 class="page-title">Notifications</h1>
@@ -15,6 +16,13 @@
     </div>
 </div>
 
+<nav class="subtabs" aria-label="Notifications">
+    <a href="{{ route('notification-channels.index') }}" @class(['subtab', 'is-active' => $tab === 'channels'])>Channels <span class="count">{{ $channels->count() }}</span></a>
+    <a href="{{ route('notification-channels.index', ['tab' => 'panel']) }}" @class(['subtab', 'is-active' => $tab === 'panel'])>In the panel</a>
+    <a href="{{ route('notification-channels.index', ['tab' => 'activity']) }}" @class(['subtab', 'is-active' => $tab === 'activity'])>Unusual activity @unless ($activity['enabled'])<span class="badge badge-warn">Off</span>@endunless</a>
+</nav>
+
+@if ($tab === 'panel')
 {{-- The bell --}}
 <form method="POST" action="{{ route('notification-channels.update', $bell) }}" class="card">
     @csrf
@@ -25,6 +33,7 @@
     <div class="form-actions"><button type="submit" class="btn btn-primary">Save</button></div>
 </form>
 
+@elseif ($tab === 'activity')
 {{-- Unusual activity --}}
 <form method="POST" action="{{ route('notification-channels.activity') }}" class="card">
     @csrf
@@ -67,6 +76,7 @@
     <div class="form-actions"><button type="submit" class="btn btn-primary">Save</button></div>
 </form>
 
+@else
 {{-- Channels --}}
 @foreach ($channels as $channel)
     <details class="card channel" @if ($errors->has('channel') && str_starts_with($errors->first('channel'), $channel->name.':')) open @endif>
@@ -96,10 +106,17 @@
         </form>
         <div class="form-row" style="margin-top:.75rem;">
             <form method="POST" action="{{ route('notification-channels.test', $channel) }}" class="inline-form">@csrf<button type="submit" class="btn">Send a test</button></form>
-            <form method="POST" action="{{ route('notification-channels.destroy', $channel) }}" class="inline-form" data-confirm="Remove {{ $channel->name }}? Nothing more is sent there.">@csrf @method('DELETE')<button type="submit" class="btn btn-danger">Remove</button></form>
+            <form method="POST" action="{{ route('notification-channels.destroy', $channel) }}" class="inline-form" data-confirm="Nothing more is sent to {{ $channel->name }}. Its settings are deleted." data-confirm-title="Remove {{ $channel->name }}?" data-confirm-label="Remove">@csrf @method('DELETE')<button type="submit" class="btn btn-danger">Remove</button></form>
         </div>
     </details>
 @endforeach
+
+@if ($channels->isEmpty())
+    <section class="card empty-state">
+        <h2>No channels yet</h2>
+        <p class="muted">Notifications show in the bell of the panel. Add a channel to get them by email, on a webhook, Slack, Discord or Telegram as well.</p>
+    </section>
+@endif
 
 <form method="POST" action="{{ route('notification-channels.store') }}" class="card" id="add">
     @csrf
@@ -118,6 +135,7 @@
     @include('admin.partials.notification-events', ['chosen' => old('events', ['backup.failed', 'transfer.failed', 'sync.failed', 'update.failed', 'backup-check.failed', 'mirror.failed', 'disk.low', 'bucket.quota', 'activity.deletions', 'mirror.frozen']), 'prefix' => 'new'])
     <div class="form-actions"><button type="submit" class="btn btn-primary">Add the channel</button></div>
 </form>
+@endif
 @endsection
 
 @push('scripts')

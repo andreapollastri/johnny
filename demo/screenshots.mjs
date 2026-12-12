@@ -56,6 +56,16 @@ async function confirmSubmit(page, button) {
   await Promise.all([page.waitForLoadState('load'), page.click('#confirm-dialog [data-confirm-ok]')]);
 }
 
+// Pages behind "confirm it is you": the password once, then the page.
+async function gotoConfirmed(page, url) {
+  await page.goto(url);
+  if (page.url().includes('confirm-password')) {
+    await page.fill('#password', password);
+    await Promise.all([page.waitForLoadState('load'), page.click('form[action$="/user/confirm-password"] button[type=submit]')]);
+    await page.goto(url);
+  }
+}
+
 // The S3 endpoint and key of the demo, from the env file demo/up.sh writes for the panel.
 async function demoS3() {
   const env = {};
@@ -151,6 +161,37 @@ console.log(`Capturing ${baseUrl} → ${outDir}`);
   await page.goto(`${baseUrl}/buckets/website-assets?tab=settings`);
   await shot(page, 'bucket-settings');
 
+  // 2.3 and 2.4: usage, public, mirror, settings in sections, checks, notifications, users.
+  await page.goto(`${baseUrl}/buckets/website-assets?tab=usage&range=7d`);
+  await shot(page, 'usage');
+  await page.goto(`${baseUrl}/buckets/website-assets?tab=public`);
+  await shot(page, 'public');
+  await page.goto(`${baseUrl}/buckets/db-backups?tab=mirror`);
+  await shot(page, 'mirror');
+  await page.goto(`${baseUrl}/buckets/website-assets?tab=settings&section=expiry`);
+  await shot(page, 'expiry');
+  await page.goto(`${baseUrl}/settings/backup-checks`);
+  await shot(page, 'backup-checks');
+  await page.goto(`${baseUrl}/settings/notifications?tab=activity`);
+  await shot(page, 'notifications');
+  await page.goto(`${baseUrl}/notifications`);
+  await shot(page, 'bell', { fullPage: false });
+  await gotoConfirmed(page, `${baseUrl}/settings/users`);
+  await shot(page, 'users');
+  await gotoConfirmed(page, `${baseUrl}/settings/sso`);
+  await shot(page, 'sso');
+  await gotoConfirmed(page, `${baseUrl}/audit-log`);
+  await shot(page, 'audit', { fullPage: false });
+  await page.goto(`${baseUrl}/settings?section=security`);
+  await shot(page, 'settings-security');
+  // The dialog of what cannot be undone: the name to type.
+  await page.goto(`${baseUrl}/buckets/customer-exports?tab=settings&section=danger`);
+  await page.click('.danger-row button[type=submit]');
+  await page.waitForSelector('#confirm-dialog[open]');
+  await page.fill('#confirm-type-input', 'customer-exp');
+  await shot(page, 'confirm', { fullPage: false });
+  await page.keyboard.press('Escape');
+
   // Create a read-only key for all buckets so the one-time credentials card is visible, then
   // remove it again.
   await page.goto(`${baseUrl}/keys`);
@@ -197,16 +238,18 @@ console.log(`Capturing ${baseUrl} → ${outDir}`);
   }
 
   // Start 2FA enrolment (password confirmation, then QR code), capture, then cancel it.
-  await page.goto(`${baseUrl}/settings`);
+  await page.goto(`${baseUrl}/settings?section=security`);
   await page.click('form[action$="/user/two-factor-authentication"] button[type=submit]');
   if (page.url().includes('confirm-password')) {
     await page.fill('#password', password);
     await Promise.all([page.waitForURL(/\/settings/), page.click('form[action$="/user/confirm-password"] button[type=submit]')]);
+    await page.goto(`${baseUrl}/settings?section=security`);
     await page.click('form[action$="/user/two-factor-authentication"] button[type=submit]');
   }
   await page.waitForSelector('.qr-frame');
   await shot(page, 'settings');
   await page.locator('form[action$="/user/two-factor-authentication"]', { hasText: 'Cancel setup' }).locator('button').click();
+  await page.locator('#confirm-dialog[open] [data-confirm-ok]').click();
   await page.waitForLoadState('load');
 
   await page.goto(`${baseUrl}/api/docs`);
@@ -227,6 +270,8 @@ console.log(`Capturing ${baseUrl} → ${outDir}`);
   await shot(page, 'objects-dark', { fullPage: false });
   await page.goto(`${baseUrl}/transfers`);
   await shot(page, 'transfers-dark', { fullPage: false });
+  await page.goto(`${baseUrl}/buckets/website-assets?tab=usage`);
+  await shot(page, 'usage-dark', { fullPage: false });
   await context.close();
 }
 

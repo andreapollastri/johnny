@@ -10,6 +10,15 @@ return [
     'og' => ['title' => 'What\'s new in 2.0', 'kicker' => 'Docs · Start'],
     'body' => function () { ?>
 
+<h3 id="v2-4">New in 2.4</h3>
+<div class="defs">
+  <dl><dt>Public buckets</dt><dd>Admins make a bucket public: anyone reads it over HTTPS at <code>/_public/&lt;bucket&gt;/</code> of the S3 domain, or on a domain of its own with its certificate, through a cache on the server with rules per folder and extension, and a purge. See <a href="/docs/public-buckets/">Public buckets</a>.</dd></dl>
+  <dl><dt>Usage charts</dt><dd>The Usage tab of every bucket: size and S3 calls — reads, listings, writes, deletions — over 24 hours, 3, 7 or 30 days. See <a href="/docs/buckets/#usage">Usage</a>.</dd></dl>
+  <dl><dt>Settings in sections</dt><dd>A side menu in groups, tabs inside long pages, a danger zone for what cannot be undone, and the panel’s own confirmations everywhere — typing the name for the worst.</dd></dl>
+  <dl><dt>Transfers in the notifications</dt><dd>Admins hear when a transfer starts, finishes (with its errors) or is cancelled.</dd></dl>
+  <dl><dt>Tidier buckets</dt><dd>Mirrors under the bucket they copy; the default bucket hidden unless shown; the size limit a free field (0,75 or 150 GB); expiry explained in words; no CORS error on mirrors.</dd></dl>
+</div>
+
 <h3 id="v2-3">New in 2.3</h3>
 <div class="defs">
   <dl><dt>Users and roles</dt><dd>Admins and users. A user works in the buckets assigned to them — files, their own keys, their dashboard — and sees nothing else. Admins manage the accounts in <em>Settings → Users</em> or the API, and cannot delete themselves. See <a href="/docs/users/">Users and roles</a>.</dd></dl>

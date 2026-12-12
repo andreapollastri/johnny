@@ -16,7 +16,15 @@ return [
 <?= shot('buckets', 'The Buckets page: a form to create a bucket, and the list of eight buckets with Settings and Delete; default is marked protected') ?>
 <p>Type a name and <em>Create bucket</em>. Names are lowercase letters, digits, dots and dashes, starting with a letter or a digit; Garage cannot rename a bucket later, so pick one you will keep. A new bucket is part of the <a href="/docs/backups/">nightly backup</a> from the next night, and every <a href="/docs/access-keys/#all-buckets">key for all buckets</a> gets its scope on it at once.</p>
 <p><em>Import from another provider</em> opens <a href="/docs/transfers/">Transfers</a> to bring a bucket in from another S3 provider or an SFTP server.</p>
-<p>The <code>default</code> bucket, created by the installer, is protected: it cannot be deleted from the panel or the API.</p>
+<p>The <code>default</code> bucket, created by the installer for the apps of the server, is protected: it cannot be deleted, made public or assigned to a user. It is hidden from the list and the dashboard unless an admin shows it in <em>Settings → Buckets</em>; it still counts in the totals.</p>
+<p>A <a href="/docs/mirrors/">mirror</a> is listed under the bucket it copies, smaller, with a brown <em>mirror</em> tag; a <a href="/docs/public-buckets/">public</a> bucket has a blue <em>public</em> tag.</p>
+
+<h2 id="usage">Usage: size and calls over time</h2>
+<p>The <em>Usage</em> tab, for everyone who has the bucket: the size and the number of objects, measured every five minutes, and the calls on the S3 API — reads, listings, writes and deletions — over the last 24 hours, 3, 7 or 30 days. Hover a bar for its numbers. Tiles on top give the size now, the objects, the calls and the traffic of the period.</p>
+<ul>
+  <li>The calls are the signed requests through the S3 domain, counted from Caddy’s access log (<code>/var/log/caddy/johnny-s3-access.log</code>, written since the 2.4 update). Each part of a large upload is a call.</li>
+  <li>Points every five minutes are kept 3 days, hourly ones 30 days. The same series is in the API: <code>GET /api/buckets/{bucket}/usage?range=7d</code>.</li>
+</ul>
 
 <h2 id="objects">Objects: the file browser</h2>
 <?= shot('objects', 'The Objects tab of media-library in the folder photos/2026: a filter, New folder and Upload, then folders 09 and 10 and six files with size, date and Download') ?>
@@ -53,26 +61,35 @@ return [
   <li>Users can decrypt the files of their buckets, admins any file, mirrors included. Files up to 20 GB, when the disk has room for twice the file.</li>
 </ul>
 
-<h2 id="settings">Settings: quotas, expiry, CORS</h2>
+<h2 id="settings">Settings: limits, expiry, CORS, danger zone</h2>
+<p>One section at a time: <em>Usage and limits</em>, <em>Expiry</em>, <em>Browser access (CORS)</em> and, for admins, the <em>Danger zone</em>, where the bucket is deleted — after typing its name.
 <?= shot('bucket-settings', 'The Settings tab of media-library: usage 510.98 MB of a 614.40 MB quota and 35 of 1,000 objects; expiry after 90 days in tmp/ and cleanup of unfinished uploads after 7 days; CORS for two origins with GET, HEAD and PUT; Delete this bucket') ?>
 <h3 id="quotas">Quotas</h3>
-<p>A ceiling for the bucket, set by admins: a largest size in GB, in steps of 0.25 GB (0.25 is 256 MB, 0.5 is 512 MB), and a largest number of objects. Garage refuses the uploads that would go over it. Leave a field empty for no limit. The bars show how much of each is used, and a <a href="/docs/notifications/">notification</a> goes out at 90%.</p>
+<p>A ceiling for the bucket, set by admins: a largest size in GB — typed freely, 0,75 or 150 or 2000, in steps of 0.25 GB — and a largest number of objects. Garage refuses the uploads that would go over it. Leave a field empty for no limit. The bars show how much of each is used, and a <a href="/docs/notifications/">notification</a> goes out at 90%.</p>
 <h3 id="expiry">Expiry rules</h3>
 <p>Let Garage delete old objects on its own — logs, exports, temporary files:</p>
 <ul>
   <li><strong>Delete objects after</strong> a number of days, in the whole bucket or <strong>only in one folder</strong> (a prefix such as <code>tmp/</code>).</li>
   <li><strong>Clean up unfinished uploads</strong> after a number of days. A large upload goes up in parts; one that never finishes leaves its parts behind, using disk without showing up as a file.</li>
 </ul>
-<p>Rules are applied once a day, so an object can outlive its limit by a few hours.</p>
+<p>The page says in words what the rule does now — <em>objects in backups/ are deleted 14 days after they were last written</em> — and <em>How expiry works</em> explains it:</p>
+<ul>
+  <li>The age of an object counts from the last time it was written: overwriting starts the clock again, reading does not.</li>
+  <li>Garage applies the rules once a day, so an object can outlive its limit by up to a day.</li>
+  <li>Deleted means gone: Garage keeps no versions. The nightly backup and the <a href="/docs/mirrors/">mirror</a> keep them; a deletion by expiry lands in the mirror’s history like any other.</li>
+  <li>Many objects expiring together can send <em>Many files deleted</em> among the <a href="/docs/notifications/#activity">alerts on unusual activity</a>: expected.</li>
+</ul>
+<p>Example: a server uploads <code>backups/2026-12-12.tar.gz</code> every night; <em>Delete objects after 14 days</em> in <code>backups/</code> keeps two weeks, and the bucket stops growing.</p>
 <h3 id="cors">Browser access (CORS)</h3>
 <p>Needed only when a web page talks to the bucket straight from the browser — for example an upload with a presigned URL. Server-side clients ignore it. List the websites allowed, one origin per line without a path (<code>*</code> allows any), and tick the methods: <code>GET</code>, <code>HEAD</code>, <code>PUT</code>, <code>POST</code>, <code>DELETE</code>. An empty list removes the rule.</p>
 
 <h3 id="delete">Delete a bucket</h3>
-<p>Admins can delete a bucket once it is empty. Its keys keep existing; they only lose this bucket. Its <a href="/docs/mirrors/">mirror</a>, if it has one, is deleted with it.</p>
+<p>Admins can delete a bucket once it is empty, from the <em>Danger zone</em>, typing its name to confirm. Its keys keep existing; they only lose this bucket. Its <a href="/docs/mirrors/">mirror</a> is deleted with it, and a <a href="/docs/public-buckets/">public</a> bucket stops answering.</p>
 
 <h2 id="tabs">The other tabs</h2>
 <?= cards([
     ['/docs/access-keys/#from-a-bucket', 'Access keys', 'A new key that works on this bucket alone, or a scope here for a key you already have.', 'key'],
+    ['/docs/public-buckets/', 'Public', 'For admins: anyone reads the bucket over HTTPS, on its own domain, through a cache with rules and a purge.', 'globe'],
     ['/docs/mirrors/', 'Mirror', 'For admins: a copy of the bucket with the history of what was deleted or overwritten, that no key can change.', 'shield'],
     ['/docs/connect/', 'Connect', 'The endpoint, the region and ready-to-paste configuration for Laravel, the AWS CLI, rclone, Python and Node.js.', 'code'],
 ]) ?>

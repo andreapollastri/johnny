@@ -72,7 +72,10 @@ class TransferRunner
 
         $command = RcloneCommand::forTransfer($transfer, $connection);
         $progress = new RcloneProgress;
-        $process = Process::forever()->env($command['env'])->start($command['argv']);
+        // Nothing of the environment's own AWS settings reaches rclone: a CA bundle or a profile
+        // there would change how it talks to either end.
+        $env = $command['env'] + ['AWS_CA_BUNDLE' => false, 'AWS_PROFILE' => false, 'AWS_ACCESS_KEY_ID' => false, 'AWS_SECRET_ACCESS_KEY' => false, 'AWS_SESSION_TOKEN' => false];
+        $process = Process::forever()->env($env)->start($command['argv']);
 
         $cancelled = false;
         $savedAt = 0.0;

@@ -1,12 +1,14 @@
-@extends('layouts.app')
+@extends('layouts.settings')
 
 @section('title', 'Audit log — '.config('app.name'))
 
 @section('crumbs')
+    <a href="{{ route('settings.show') }}">Settings</a>
+    <span class="sep">/</span>
     <span>Audit log</span>
 @endsection
 
-@section('content')
+@section('settings')
 <div class="page-head">
     <div>
         <h1 class="page-title">Audit log</h1>

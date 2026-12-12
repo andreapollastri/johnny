@@ -101,7 +101,7 @@
 
     function showError(element, message) {
         var target = element.getAttribute('data-error') ? document.querySelector(element.getAttribute('data-error')) : null;
-        if (target) { target.textContent = message; target.hidden = false; } else { window.alert(message); }
+        if (target) { target.textContent = message; target.hidden = false; } else if (window.Johnny && Johnny.toast) { Johnny.toast(message, true); }
     }
 
     document.addEventListener('DOMContentLoaded', function () {

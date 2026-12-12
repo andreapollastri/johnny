@@ -5,8 +5,8 @@ return [
     'title' => 'Quickstart: install Johnny on a VPS',
     'nav' => 'Quickstart',
     'h1' => 'One clone, one script',
-    'description' => 'Install Johnny on a fresh Ubuntu 24.04 VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.',
-    'lead' => 'A fresh Ubuntu 24.04 LTS VPS and a DNS record that already points at it. The autoinstaller asks for the S3 hostname and whether you want the panel, and does the rest.',
+    'description' => 'Install Johnny on a fresh Ubuntu VPS: point the DNS, clone the repository, run the autoinstaller, create the first panel account and store a file.',
+    'lead' => 'A fresh Ubuntu VPS and a DNS record that already points at it. The autoinstaller asks for the S3 hostname and whether you want the panel, and does the rest.',
     'og' => ['title' => 'One clone, one script', 'kicker' => 'Docs · Start'],
     'body' => function () { ?>
 
@@ -18,7 +18,7 @@ TXT, 'bash', 'On the VPS') ?>
 
 <h2 id="requirements">Requirements</h2>
 <ul>
-  <li><strong>Ubuntu 24.04 LTS</strong> on the server, amd64 or arm64, with <code>sudo</code>. Other releases install with a warning and may need tweaks.</li>
+  <li><strong>Ubuntu</strong> on the server, amd64 or arm64, with <code>sudo</code>.</li>
   <li><strong>DNS before you start</strong>: an <code>A</code> (or <code>AAAA</code>) record for the S3 hostname — for example <code>s3.example.com</code> — and one for the panel, pointing at the server. Let’s Encrypt validates them while the installer runs.</li>
   <li><strong>Ports 80 and 443</strong> open to the internet: 443 serves S3 and the panel, 80 answers Let’s Encrypt.</li>
   <li><strong>Disk</strong>: Garage keeps the objects under <code>/var/lib/johnny/data</code>, on the server’s own disk. Size the VPS, or mount a volume there, for what you will store.</li>

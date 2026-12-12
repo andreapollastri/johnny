@@ -101,10 +101,11 @@ class ActivityTest extends TestCase
     public function test_admins_set_the_thresholds(): void
     {
         $this->actingAs($this->admin);
-        $this->get('/settings/notifications')->assertOk()->assertSee('Unusual activity')->assertSee('GARAGE_METRICS_TOKEN');
+        $this->get('/settings/notifications')->assertOk()->assertSee('Unusual activity');
+        $this->get('/settings/notifications?tab=activity')->assertOk()->assertSee('GARAGE_METRICS_TOKEN');
 
         $this->put('/settings/notifications/activity', ['enabled' => '1', 'window' => 30, 'deleted_percent' => 50, 'min_objects' => 10, 'delete_calls' => 500, 'write_calls' => 900, 'mirror_percent' => 5])
-            ->assertRedirect('/settings/notifications');
+            ->assertRedirect('/settings/notifications?tab=activity');
 
         $this->assertSame(['enabled' => true, 'window' => 30, 'deleted_percent' => 50, 'min_objects' => 10, 'delete_calls' => 500, 'write_calls' => 900, 'mirror_percent' => 5], ActivitySettings::get());
         $this->put('/settings/notifications/activity', ['window' => 1])->assertSessionHasErrors(['window', 'deleted_percent']);
