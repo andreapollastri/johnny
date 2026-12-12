@@ -16,3 +16,6 @@ Schedule::command('model:prune', ['--model' => [AuditLog::class]])->dailyAt('03:
 
 // The disk, the size limits of buckets, updates and the nightly backup: notifications.
 Schedule::command('johnny:notifications:check')->everyTenMinutes()->withoutOverlapping(10);
+
+// Mirrored buckets: each one runs when one of its rules is due (every day at 04:00 by default).
+Schedule::command('johnny:mirrors')->everyMinute()->runInBackground()->withoutOverlapping(1440);

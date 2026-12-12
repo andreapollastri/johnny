@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Access\KeyAccess;
+use App\Mirror\Mirrors;
+use App\Models\BucketMirror;
 use App\Services\GarageS3;
 use App\Services\GlobalKeys;
 use App\Services\JohnnyCliService;
@@ -21,13 +23,14 @@ class BucketController extends Controller
     /** Objects per page in the file browser. */
     private const PAGE_SIZE = 200;
 
-    private const TABS = ['objects', 'keys', 'settings', 'connect'];
+    private const TABS = ['objects', 'keys', 'settings', 'mirror', 'connect'];
 
     public function __construct(
         private GarageS3 $garage,
         private JohnnyCliService $johnny,
         private GlobalKeys $globalKeys,
         private KeyAccess $keyAccess,
+        private Mirrors $mirrors,
     ) {}
 
     public function index(Request $request): View|JsonResponse
@@ -58,12 +61,18 @@ class BucketController extends Controller
             'error' => $error,
             'protectedBuckets' => JohnnyCliService::PROTECTED_BUCKETS,
             'isAdmin' => $request->user()->isAdmin(),
+            'mirrorOf' => BucketMirror::mirrorBuckets(),
+            'mirrored' => array_flip(BucketMirror::mirrorBuckets()),
         ]);
     }
 
     public function show(Request $request, string $bucket): View
     {
         $tab = in_array($request->query('tab'), self::TABS, true) ? $request->query('tab') : 'objects';
+        // The Mirror tab is for admins, on buckets that are not mirrors themselves.
+        if ($tab === 'mirror' && (! $request->user()->isAdmin() || BucketMirror::isMirrorBucket($bucket))) {
+            $tab = 'objects';
+        }
         $prefix = (string) $request->query('prefix', '');
         $search = is_string($request->query('q')) ? trim($request->query('q')) : '';
         $token = $request->query('token');
@@ -138,6 +147,8 @@ class BucketController extends Controller
             'globalKeys' => $globalKeys,
             'scopes' => KeyScopes::all(),
             'isProtected' => in_array($bucket, JohnnyCliService::PROTECTED_BUCKETS, true),
+            'mirrorOf' => BucketMirror::mirrorBuckets()[$bucket] ?? null,
+            'mirror' => $request->user()->isAdmin() ? BucketMirror::query()->where('bucket', $bucket)->first() : null,
             'usage' => $usage,
             'cors' => $cors,
             'lifecycle' => $lifecycle,
@@ -196,8 +207,9 @@ class BucketController extends Controller
             return back()->withErrors(['error' => $this->johnny->errorDetail($result, 'Bucket deletion failed.')]);
         }
 
-        // Nobody is assigned a bucket that is gone.
+        // Nobody is assigned a bucket that is gone, and its mirror goes with it.
         DB::table('bucket_user')->where('bucket', $bucket)->delete();
+        $this->mirrors->bucketDeleted($bucket);
 
         return redirect()->route('buckets.index')->with('status', "Bucket \"{$bucket}\" deleted.");
     }
@@ -214,6 +226,10 @@ class BucketController extends Controller
 
         if (in_array($validated['name'], JohnnyCliService::SYSTEM_KEY_NAMES, true)) {
             return back()->withErrors(['name' => 'This name is reserved for the system.'])->withInput();
+        }
+
+        if (BucketMirror::isMirrorBucket($bucket) && $validated['scope'] !== 'read') {
+            return back()->withErrors(['scope' => 'On a mirror, keys can only read: only Johnny writes to it.'])->withInput();
         }
 
         if (! in_array($bucket, $this->johnny->listAllBucketNamesFromGarage(), true)) {
@@ -259,6 +275,10 @@ class BucketController extends Controller
         [$keyId, $flags] = $this->validatePermissionRequest($request, 'Select at least one permission.');
 
         $this->mayManage($request, $keyId);
+
+        if (BucketMirror::isMirrorBucket($bucket) && ($flags[1] || $flags[2])) {
+            return back()->withErrors(['key_id' => 'On a mirror, keys can only read: only Johnny writes to it.'])->withInput();
+        }
 
         $result = $this->johnny->bucketAllow($bucket, $keyId, ...$flags);
 
@@ -311,6 +331,10 @@ class BucketController extends Controller
         }
 
         $this->mayManage($request, $keyId);
+
+        if (BucketMirror::isMirrorBucket($bucket) && $validated['scope'] !== 'read') {
+            return back()->withErrors(['key_id' => 'On a mirror, keys can only read: only Johnny writes to it.'])->withInput();
+        }
 
         $result = $this->johnny->setKeyScope($bucket, $keyId, $validated['scope']);
 

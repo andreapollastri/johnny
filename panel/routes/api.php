@@ -32,9 +32,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Bucket settings: quotas, CORS, expiry rules.
     Route::controller(BucketSettingsApiController::class)->prefix('/buckets/{bucket}')->where(['bucket' => '[a-z0-9][a-z0-9._-]{1,254}'])->middleware('bucket')->group(function () {
         Route::get('/settings', 'show')->name('api.buckets.settings');
-        Route::put('/quotas', 'quotas')->middleware('admin')->name('api.buckets.quotas');
-        Route::put('/cors', 'cors')->name('api.buckets.cors');
-        Route::put('/lifecycle', 'lifecycle')->name('api.buckets.lifecycle');
+        Route::put('/quotas', 'quotas')->middleware(['admin', 'not-mirror'])->name('api.buckets.quotas');
+        Route::put('/cors', 'cors')->middleware('not-mirror')->name('api.buckets.cors');
+        Route::put('/lifecycle', 'lifecycle')->middleware('not-mirror')->name('api.buckets.lifecycle');
     });
 
     // Scopes, and keys that reach all buckets.
@@ -57,7 +57,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('buckets', BucketApiController::class)->only(['index', 'show'])
             ->where(['bucket' => '[a-z0-9][a-z0-9._-]{1,254}'])->middleware('bucket');
         Route::apiResource('buckets', BucketApiController::class)->only(['store', 'destroy'])
-            ->where(['bucket' => '[a-z0-9][a-z0-9._-]{1,254}'])->middleware('admin');
+            ->where(['bucket' => '[a-z0-9][a-z0-9._-]{1,254}'])->middleware(['admin', 'not-mirror']);
         Route::apiResource('keys', KeyApiController::class)->only(['index', 'store', 'show', 'destroy'])
             ->parameters(['keys' => 'keyId'])
             ->where(['keyId' => 'GK[0-9a-fA-F]+']);

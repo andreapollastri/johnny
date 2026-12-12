@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\BucketMirror;
 use App\Services\JohnnyCliService;
 use App\Support\KeyScopes;
 use Illuminate\Http\JsonResponse;
@@ -31,6 +32,10 @@ class BucketKeyApiController extends Controller
         ]);
 
         $scope = $validated['scope'] ?? null;
+
+        if (BucketMirror::isMirrorBucket($bucket) && (($scope !== null && $scope !== 'read') || $request->boolean('write') || $request->boolean('owner'))) {
+            return response()->json(['message' => 'On a mirror, keys can only read: only Johnny writes to it.'], 422);
+        }
 
         if ($scope === null && ! $request->boolean('read') && ! $request->boolean('write') && ! $request->boolean('owner')) {
             return response()->json([

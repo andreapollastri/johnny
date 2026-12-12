@@ -81,7 +81,8 @@ class User extends Authenticatable implements PasskeyUser
     {
         $names = $this->bucketNames();
 
-        return $names === null || in_array($bucket, $names, true);
+        // A mirror bucket is for admins, even if it was once assigned.
+        return $names === null || (in_array($bucket, $names, true) && ! BucketMirror::isMirrorBucket($bucket));
     }
 
     /**

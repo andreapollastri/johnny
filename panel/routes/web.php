@@ -14,6 +14,7 @@ use App\Http\Controllers\BucketSettingsController;
 use App\Http\Controllers\ConnectionController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KeyController;
+use App\Http\Controllers\MirrorController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ObjectController;
 use App\Http\Controllers\SettingsController;
@@ -128,8 +129,17 @@ Route::middleware(['auth'])->group(function () {
     // Buckets: users see the ones assigned to them; creating, deleting and quotas are for admins.
     Route::get('/buckets', [BucketController::class, 'index'])->name('buckets.index');
     Route::post('/buckets', [BucketController::class, 'store'])->middleware('admin')->name('buckets.store');
-    Route::delete('/buckets/{bucket}', [BucketController::class, 'destroy'])->middleware('admin')->name('buckets.destroy');
-    Route::post('/buckets/{bucket}/settings/quotas', [BucketSettingsController::class, 'quotas'])->middleware('admin')->name('buckets.quotas');
+    Route::delete('/buckets/{bucket}', [BucketController::class, 'destroy'])->middleware(['admin', 'not-mirror'])->name('buckets.destroy');
+    Route::post('/buckets/{bucket}/settings/quotas', [BucketSettingsController::class, 'quotas'])->middleware(['admin', 'not-mirror'])->name('buckets.quotas');
+
+    // Mirrors: a copy of the bucket with its history, that no key can change. For admins.
+    Route::middleware(['admin', 'not-mirror'])->group(function (): void {
+        Route::post('/buckets/{bucket}/mirror', [MirrorController::class, 'store'])->name('mirrors.store');
+        Route::put('/buckets/{bucket}/mirror', [MirrorController::class, 'update'])->name('mirrors.update');
+        Route::post('/buckets/{bucket}/mirror/run', [MirrorController::class, 'run'])->name('mirrors.run');
+        Route::post('/buckets/{bucket}/mirror/unlock', [MirrorController::class, 'unlock'])->middleware('password.confirm')->name('mirrors.unlock');
+        Route::delete('/buckets/{bucket}/mirror', [MirrorController::class, 'destroy'])->middleware('password.confirm')->name('mirrors.destroy');
+    });
 
     Route::middleware('bucket')->group(function (): void {
         Route::get('/buckets/{bucket}', [BucketController::class, 'show'])->name('buckets.show');
@@ -137,19 +147,19 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/buckets/{bucket}/deny', [BucketController::class, 'deny'])->name('buckets.deny');
         Route::post('/buckets/{bucket}/keys', [BucketController::class, 'storeKey'])->name('buckets.keys.store');
 
-        Route::post('/buckets/{bucket}/settings/lifecycle', [BucketSettingsController::class, 'lifecycle'])->name('buckets.lifecycle');
-        Route::post('/buckets/{bucket}/settings/cors', [BucketSettingsController::class, 'cors'])->name('buckets.cors');
+        Route::post('/buckets/{bucket}/settings/lifecycle', [BucketSettingsController::class, 'lifecycle'])->middleware('not-mirror')->name('buckets.lifecycle');
+        Route::post('/buckets/{bucket}/settings/cors', [BucketSettingsController::class, 'cors'])->middleware('not-mirror')->name('buckets.cors');
 
-        Route::post('/buckets/{bucket}/objects', [ObjectController::class, 'store'])->name('objects.store');
-        Route::post('/buckets/{bucket}/objects/chunks', [ObjectController::class, 'chunk'])->name('objects.chunk');
-        Route::post('/buckets/{bucket}/folders', [ObjectController::class, 'storeFolder'])->name('objects.folder');
+        Route::post('/buckets/{bucket}/objects', [ObjectController::class, 'store'])->middleware('not-mirror')->name('objects.store');
+        Route::post('/buckets/{bucket}/objects/chunks', [ObjectController::class, 'chunk'])->middleware('not-mirror')->name('objects.chunk');
+        Route::post('/buckets/{bucket}/folders', [ObjectController::class, 'storeFolder'])->middleware('not-mirror')->name('objects.folder');
         Route::get('/buckets/{bucket}/objects/download', [ObjectController::class, 'download'])->name('objects.download');
         Route::get('/buckets/{bucket}/objects/info', [ObjectController::class, 'info'])->name('objects.info');
         Route::get('/buckets/{bucket}/objects/preview', [ObjectController::class, 'preview'])->name('objects.preview');
         Route::post('/buckets/{bucket}/objects/share', [ObjectController::class, 'share'])->name('objects.share');
-        Route::post('/buckets/{bucket}/objects/move', [ObjectController::class, 'move'])->name('objects.move');
-        Route::post('/buckets/{bucket}/objects/delete', [ObjectController::class, 'destroyMany'])->name('objects.destroy-many');
-        Route::delete('/buckets/{bucket}/objects', [ObjectController::class, 'destroy'])->name('objects.destroy');
+        Route::post('/buckets/{bucket}/objects/move', [ObjectController::class, 'move'])->middleware('not-mirror')->name('objects.move');
+        Route::post('/buckets/{bucket}/objects/delete', [ObjectController::class, 'destroyMany'])->middleware('not-mirror')->name('objects.destroy-many');
+        Route::delete('/buckets/{bucket}/objects', [ObjectController::class, 'destroy'])->middleware('not-mirror')->name('objects.destroy');
     });
 
     Route::get('/keys', [KeyController::class, 'index'])->name('keys.index');

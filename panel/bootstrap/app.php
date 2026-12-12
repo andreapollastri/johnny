@@ -3,6 +3,7 @@
 use App\Http\Middleware\AuditActions;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureBucketAccess;
+use App\Http\Middleware\RefuseMirrorWrites;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin' => EnsureAdmin::class,
             'bucket' => EnsureBucketAccess::class,
+            'not-mirror' => RefuseMirrorWrites::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

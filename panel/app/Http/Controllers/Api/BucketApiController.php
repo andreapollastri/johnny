@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mirror\Mirrors;
 use App\Services\GarageS3;
 use App\Services\JohnnyCliService;
 use App\Support\KeyScopes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class BucketApiController extends Controller
 {
@@ -120,6 +122,9 @@ class BucketApiController extends Controller
                 'detail' => $this->johnny->errorDetail($result, 'Unknown error from johnny bucket delete.'),
             ], 422);
         }
+
+        DB::table('bucket_user')->where('bucket', $bucket)->delete();
+        app(Mirrors::class)->bucketDeleted($bucket);
 
         return response()->noContent();
     }

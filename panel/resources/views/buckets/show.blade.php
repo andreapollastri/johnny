@@ -19,13 +19,27 @@
         @if ($isProtected)
             <span class="badge badge-muted">protected</span>
         @endif
+        @if ($mirrorOf)
+            <span class="badge badge-muted">mirror of {{ $mirrorOf }}</span>
+        @elseif ($mirror)
+            <span @class(['badge', 'badge-warn' => $mirror->isFrozen(), 'badge-ok' => ! $mirror->isFrozen()])>{{ $mirror->isFrozen() ? 'mirror frozen' : 'mirrored' }}</span>
+        @endif
     </h1>
 </div>
+
+@if ($mirrorOf)
+    <div class="flash flash-info" role="note">
+        <span>A copy of <a href="{{ route('buckets.show', ['bucket' => $mirrorOf, 'tab' => 'mirror']) }}">{{ $mirrorOf }}</a> kept by Johnny: <code>current/</code> is the latest copy, <code>history/</code> the files deleted or overwritten since. Nobody can change or delete it; keys can only read it. It goes away when the mirror of {{ $mirrorOf }} is turned off, or {{ $mirrorOf }} is deleted.</span>
+    </div>
+@endif
 
 <nav class="tabs" aria-label="Bucket">
     <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'objects']) }}" @class(['tab', 'is-active' => $tab === 'objects'])>Objects</a>
     <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'keys']) }}" @class(['tab', 'is-active' => $tab === 'keys'])>Access keys</a>
     <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'settings']) }}" @class(['tab', 'is-active' => $tab === 'settings'])>Settings</a>
+    @if ($isAdmin && ! $mirrorOf)
+        <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'mirror']) }}" @class(['tab', 'is-active' => $tab === 'mirror'])>Mirror</a>
+    @endif
     <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'connect']) }}" @class(['tab', 'is-active' => $tab === 'connect'])>Connect</a>
 </nav>
 
@@ -46,11 +60,11 @@
             $isEmpty = empty($folders) && empty($objects);
         @endphp
 
-        <section class="card card-flush fm" data-fm
+        <section @class(['card', 'card-flush', 'fm', 'is-readonly' => $mirrorOf]) data-fm
             data-bucket="{{ $bucket }}"
             data-prefix="{{ $prefix }}"
             data-folder-url="{{ $folderUrl($prefix) }}"
-            data-chunk-url="{{ route('objects.chunk', $bucket) }}"
+            data-chunk-url="{{ $mirrorOf ? '' : route('objects.chunk', $bucket) }}"
             data-chunk-bytes="{{ $chunkBytes }}"
             data-info-url="{{ route('objects.info', $bucket) }}"
             data-share-url="{{ route('objects.share', $bucket) }}">
@@ -80,8 +94,8 @@
                         @endif
                         <input type="search" name="q" value="{{ $search }}" class="input-sm" placeholder="Names starting with…" aria-label="Show names that start with">
                     </form>
-                    <button type="button" class="btn btn-sm" data-toggle="#fm-new-folder" aria-expanded="false">New folder</button>
-                    <button type="button" class="btn btn-primary btn-sm" data-fm-upload>
+                    <button type="button" class="btn btn-sm" data-toggle="#fm-new-folder" aria-expanded="false" data-fm-write>New folder</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-fm-upload data-fm-write>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                         Upload
                     </button>
@@ -106,7 +120,7 @@
             </div>
 
             <noscript>
-                <form method="POST" action="{{ route('objects.store', $bucket) }}" enctype="multipart/form-data" class="fm-new-folder">
+                <form method="POST" action="{{ route('objects.store', $bucket) }}" data-fm-write enctype="multipart/form-data" class="fm-new-folder">
                     @csrf
                     <input type="hidden" name="prefix" value="{{ $prefix }}">
                     <input type="file" name="files[]" multiple required aria-label="Files to upload">
@@ -226,8 +240,8 @@
             <div class="drawer-foot">
                 <a href="#" class="btn btn-primary" data-d="download">Download</a>
                 <button type="button" class="btn" data-fm-share>Share link</button>
-                <button type="button" class="btn" data-fm-move>Rename or move</button>
-                <form method="POST" action="{{ route('objects.destroy', $bucket) }}" class="inline-form" data-confirm="Delete this file? This cannot be undone." data-confirm-title="Delete">
+                <button type="button" class="btn" data-fm-move data-fm-write>Rename or move</button>
+                <form method="POST" action="{{ route('objects.destroy', $bucket) }}" data-fm-write class="inline-form" data-confirm="Delete this file? This cannot be undone." data-confirm-title="Delete">
                     @csrf
                     @method('DELETE')
                     <input type="hidden" name="key" data-d-key>
@@ -307,9 +321,13 @@
                     <label for="new_key_scope">What it may do</label>
                     <select id="new_key_scope" name="scope">
                         @foreach ($scopes as $value => $scope)
-                            <option value="{{ $value }}" @selected(old('scope', 'read-write') === $value)>{{ $scope['label'] }}</option>
+                            @continue($mirrorOf && $value !== 'read')
+                            <option value="{{ $value }}" @selected(old('scope', $mirrorOf ? 'read' : 'read-write') === $value)>{{ $scope['label'] }}</option>
                         @endforeach
                     </select>
+                    @if ($mirrorOf)
+                        <p class="field-hint">On a mirror, keys can only read.</p>
+                    @endif
                 </div>
                 <div class="form-actions">
                     <button type="submit" class="btn btn-primary">Create key</button>
@@ -335,7 +353,8 @@
                         <label for="allow_scope">What it may do</label>
                         <select id="allow_scope" name="scope">
                             @foreach ($scopes as $value => $scope)
-                                <option value="{{ $value }}" @selected($value === 'read-write')>{{ $scope['label'] }}</option>
+                                @continue($mirrorOf && $value !== 'read')
+                                <option value="{{ $value }}" @selected($value === ($mirrorOf ? 'read' : 'read-write'))>{{ $scope['label'] }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -412,7 +431,7 @@
 
     @include('partials.scope-legend')
 
-    <p class="muted text-xs">The two keys Johnny uses itself (panel and nightly backup) always have access and are not listed.</p>
+    <p class="muted text-xs">The keys Johnny uses itself (panel, nightly backup and mirrors) always have access and are not listed.</p>
 
 @elseif ($tab === 'settings')
     {{-- ===== Settings ===== --}}
@@ -453,7 +472,7 @@
             <p class="notice mb-1">The usage of this bucket could not be read from Garage (<code>johnny bucket info</code>).</p>
         @endif
 
-        @if ($isAdmin)
+        @if ($isAdmin && ! $mirrorOf)
         <form method="POST" action="{{ route('buckets.quotas', $bucket) }}" class="mt-3">
             @csrf
             <div class="form-grid">
@@ -482,6 +501,7 @@
         @endif
     </section>
 
+    @unless ($mirrorOf)
     <section class="card">
         <h2>Expiry</h2>
         <p class="card-sub">Let Garage delete old objects on its own: logs, exports, temporary files. Rules are applied once a day, so an object can outlive its limit by a few hours.</p>
@@ -539,7 +559,9 @@
         </form>
     </section>
 
-    @if ($isAdmin)
+    @endunless
+
+    @if ($isAdmin && ! $mirrorOf)
     <section class="card">
         <h2>Delete this bucket</h2>
         @if ($isProtected)
@@ -554,6 +576,9 @@
         @endif
     </section>
     @endif
+
+@elseif ($tab === 'mirror')
+    @include('buckets.partials.mirror')
 
 @else
     {{-- ===== Connect ===== --}}

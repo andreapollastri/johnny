@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Mirror\MirrorKey;
+use App\Models\BucketMirror;
 use App\Models\GlobalKey;
 use App\Support\Format;
 use App\Support\KeyScopes;
@@ -10,7 +12,7 @@ use Illuminate\Support\Facades\Process;
 
 class JohnnyCliService
 {
-    public const SYSTEM_KEY_NAMES = ['johnny-default', 'johnny-backup'];
+    public const SYSTEM_KEY_NAMES = ['johnny-default', 'johnny-backup', 'johnny-mirror'];
 
     /** Internal key used by nightly SFTP backup (`backup-internal-s3.env`). */
     public const BACKUP_KEY_NAME = 'johnny-backup';
@@ -446,7 +448,23 @@ class JohnnyCliService
 
     public function bucketAllow(string $bucket, string $keyId, bool $read, bool $write, bool $owner): ProcessResult
     {
+        // A mirror bucket: only Johnny's mirror key writes to it, every other key at most reads.
+        if (($write || $owner) && BucketMirror::isMirrorBucket($bucket) && ! $this->isMirrorKey($keyId)) {
+            [$write, $owner] = [false, false];
+
+            if (! $read) {
+                return Process::run(['true']);
+            }
+        }
+
         return $this->runJohnnyResult($this->permissionArgs('allow', $bucket, $keyId, $read, $write, $owner));
+    }
+
+    private function isMirrorKey(string $keyId): bool
+    {
+        $id = MirrorKey::id();
+
+        return strcasecmp($keyId, MirrorKey::NAME) === 0 || ($id !== null && strcasecmp($keyId, $id) === 0);
     }
 
     public function bucketDeny(string $bucket, string $keyId, bool $read, bool $write, bool $owner): ProcessResult

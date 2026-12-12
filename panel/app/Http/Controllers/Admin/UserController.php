@@ -7,6 +7,7 @@ use App\Access\Role;
 use App\Actions\Fortify\PasswordValidationRules;
 use App\Audit\Audit;
 use App\Http\Controllers\Controller;
+use App\Models\BucketMirror;
 use App\Models\User;
 use App\Notify\Alert;
 use App\Notify\Notifier;
@@ -211,7 +212,8 @@ class UserController extends Controller
     /** @return list<string> every bucket but Johnny's own */
     private function assignableBuckets(): array
     {
-        return array_values(array_diff($this->johnny->listAllBucketNamesFromGarage(), JohnnyCliService::PROTECTED_BUCKETS));
+        // Mirrors are for admins only.
+        return array_values(array_diff($this->johnny->listAllBucketNamesFromGarage(), JohnnyCliService::PROTECTED_BUCKETS, array_keys(BucketMirror::mirrorBuckets())));
     }
 
     private function sendLink(User $user): bool

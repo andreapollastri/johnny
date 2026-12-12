@@ -1722,3 +1722,12 @@ details.log summary { margin: 0.75rem 0 0.5rem; font-size: 0.875rem; color: var(
   --door-c: #fed7aa;
 }
 /* door:end */
+
+/* Mirrors: a mirror bucket is read only, and the rules of a mirror are a small table. */
+.fm.is-readonly [data-fm-write],
+.fm.is-readonly .col-check,
+.fm.is-readonly #fm-select-bar { display: none !important; }
+.mirror-rules td { vertical-align: middle; }
+.mirror-rules select, .mirror-rules input[type="time"] { min-width: 8rem; }
+.mirror-rules .input-group { max-width: 9rem; }
+.mirror-facts { grid-template-columns: 9rem minmax(0, 1fr); margin-top: .75rem; }
