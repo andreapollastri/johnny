@@ -2,6 +2,30 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.2.0 — 2026-12-12
+
+The domains are no longer forever: the S3 API and the panel can each move to another domain, from the panel or from a shell, with the certificate first and the switch after. One new migration, run by the updater.
+
+### Domains
+
+- **Settings → Domains** in the panel, behind *confirm it is you*, and `sudo johnny domains status | set [--s3 DOMAIN] [--panel DOMAIN]` on the server: move the S3 API, the panel, or both, to another domain.
+- **Certificate first.** Caddy answers on the new domain *and* on the old one until Let's Encrypt has given the new certificate (up to `JOHNNY_DOMAINS_WAIT` seconds, 120); only then is the old domain dropped, and what names it follows: `AWS_ENDPOINT_URL` in `/etc/johnny/credentials/default-s3.env` and `GARAGE_ENDPOINT` in `panel/.env` for the S3 API, `APP_URL` for the panel. The configuration cache, PHP-FPM and Caddy reload, and the new domain must answer (the panel on `/up`).
+- **Nothing half done.** No certificate in time, a configuration Caddy refuses, a panel that does not answer on the new domain: every file goes back as it was, and the old domain never stopped answering. A change cut short by a reboot is put back at the next run. A change and an update never run together.
+- **Followed live.** The page shows the step and the log of the change; when the panel moves, it takes you to the same page on the new domain, where you sign in again.
+- **Passkeys** only work on the domain they were added on: once the panel has moved they are removed (`php artisan johnny:passkeys:forget`) and added again in Settings. Authenticator apps, recovery codes and codes by email keep working. Single sign-on providers need the new callback address.
+- Johnny changes only the address of its two Caddy sites (`/etc/caddy/johnny.caddy`, `/etc/caddy/johnny-panel.caddy`). A file changed by hand — more than one site or address — or a server where something else serves the panel is left alone, and the page says why.
+- **Security.** The panel may run as root only `johnny domains status` and `johnny domains start` (two exact lines in `/etc/sudoers.d/johnny-panel`); the new domain goes on standard input, never as an argument, and nothing but a hostname is accepted. `panel/.env` is read and written as its owner, not as root. Each change is written to the audit log.
+- Migration `012` adds the two sudoers lines on servers already installed, for the PHP-FPM user they already name.
+
+### Security and dependencies
+
+- Laravel 13.46.0, Guzzle 8.7.0, league/commonmark 2.10.12, Carbon 3.15.2, spomky-labs/cbor-php 3.5.0 and pki-framework 1.6.4, web-auth/webauthn-lib 5.3.18, with Symfony 8.2, for the advisories `composer audit` reported after 2.1.0.
+- Every other dependency at its latest version: Fortify 1.45.0, AWS SDK 3.413.2, firebase/php-jwt 7.3.0, PHPUnit 13.5.2 and others.
+
+### Docs
+
+- A new page, Domains; the CLI, Configuration, Security, Sign-in and Quickstart pages and the README name the new commands, settings, files and sudoers lines.
+
 ## 2.1.0 — 2026-12-05
 
 The panel gets sign-in for teams — single sign-on, passkeys, codes by email and an audit log — and the sign-in page every product of the family shares. Three new migrations, run by the updater.

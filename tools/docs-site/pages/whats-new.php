@@ -10,6 +10,12 @@ return [
     'og' => ['title' => 'What\'s new in 2.0', 'kicker' => 'Docs · Start'],
     'body' => function () { ?>
 
+<h3 id="v2-2">New in 2.2</h3>
+<div class="defs">
+  <dl><dt>Domains</dt><dd>Move the S3 API or the panel to another domain from <em>Settings → Domains</em> or with <code>sudo johnny domains set</code>: the certificate of the new domain first, the switch after, and everything back as it was if it does not come. See <a href="/docs/domains/">Domains</a>.</dd></dl>
+  <dl><dt>Patched dependencies</dt><dd>Laravel 13.46, Guzzle 8.7, Symfony 8.2 and the WebAuthn libraries, for the advisories published after 2.1.0; every other dependency at its latest version.</dd></dl>
+</div>
+
 <h3 id="v2-1">New in 2.1</h3>
 <div class="defs">
   <dl><dt>Single sign-on</dt><dd>Any OpenID Connect provider — Checkin, Entra ID, Google, Okta, Keycloak and more — with roles from a claim and single sign-on only. See <a href="/docs/single-sign-on/">Single sign-on</a>.</dd></dl>
