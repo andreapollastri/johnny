@@ -18,16 +18,16 @@ sudo johnny domains set --s3 storage.example.com --panel panel.example.com
 TXT, 'bash') ?>
 
 <h2 id="before">Before you start</h2>
-<p>Point the DNS of the new domain — an <code>A</code> or <code>AAAA</code> record — at this server, and wait until it resolves. Let’s Encrypt gives a certificate only to a domain it can reach here, on ports 80 and 443: that is the whole check, and it works behind a NAT too. The old domain needs nothing: it keeps answering until the switch.</p>
+<p>Point the DNS of the new domain — an <code>A</code> or <code>AAAA</code> record — at this server. Let’s Encrypt gives a certificate only to a domain it can reach here, on ports 80 and 443: that is the whole check of the DNS, and it works behind a NAT too. The server’s own resolver is not asked: it may still remember the domain as missing from before the record was there. The old domain needs nothing: it keeps answering until the switch.</p>
 
 <h2 id="panel">From the panel</h2>
-<p>Open <em>Settings</em> from the account menu, then <em>Domains</em>, and confirm it is you. The page shows the endpoint of the S3 API and the address of the panel; under each, type the new domain and press <em>Move</em>. What cannot work is refused at once, in words — a name that is not a domain, one that does not resolve yet, the same domain for both.</p>
+<p>Open <em>Settings</em> from the account menu, then <em>Domains</em>, and confirm it is you. The page shows the endpoint of the S3 API and the address of the panel; under each, type the new domain and press <em>Move</em>. What cannot work is refused at once, in words — a name that is not a domain, the same domain for both.</p>
 <p>The page then follows the change: the step it is at, its log, and the result. When it is the panel that moves, the address you are on stops answering at the end: the page takes you to the same page on the new domain, where you sign in again.</p>
 <?= callout('<p>Every account can move a domain, like everything else in the panel: there are no roles. The change is written to the <a href="/docs/audit-log/">audit log</a> with who asked for it, from which domain and to which.</p>', 'note') ?>
 
 <h2 id="one-change">What one change does</h2>
 <ol class="numbered">
-  <li><strong>Check.</strong> The new domain is a hostname, is not the domain of the other site, and resolves. Nothing is touched before this passes.</li>
+  <li><strong>Check.</strong> The new domain is a hostname and is not the domain of the other site. Nothing is touched before this passes.</li>
   <li><strong>Both domains.</strong> Caddy answers on the new domain <em>and</em> on the old one, and asks for the new certificate. Johnny waits for it up to two minutes (<code>JOHNNY_DOMAINS_WAIT</code>, in seconds, to wait longer from a shell).</li>
   <li><strong>Switch.</strong> With the certificate there, the old domain leaves Caddy’s site and what names it follows: <code>AWS_ENDPOINT_URL</code> in <code>/etc/johnny/credentials/default-s3.env</code> and <code>GARAGE_ENDPOINT</code> in <code>panel/.env</code> for the S3 API, <code>APP_URL</code> in <code>panel/.env</code> for the panel.</li>
   <li><strong>Reload and check.</strong> The panel’s configuration cache is written again, PHP-FPM and Caddy reload, and the new domain must answer — the panel on <code>/up</code>.</li>
