@@ -1,4 +1,4 @@
-# Johnny 2.1.0 — the documentation
+# Johnny 2.2.0 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -839,7 +839,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own VPS: Garage underneath, HTTPS, nightly backups and self-updates on top, a clean web panel and a JSON API to run it. One command to install, nothing to rent.
 
-v2.1.0A new panel, keys with scopes, transfers and syncs
+v2.2.0A new panel, keys with scopes, transfers and syncs
  Your own S3on one server.
 
  Johnny turns a VPS into S3-compatible object storage: Garage underneath, HTTPS, nightly backups and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — the tools you use keep working, and nothing is billed per gigabyte.
@@ -1691,6 +1691,14 @@ johnny version
 URL: https://johnny.web.ap.it/docs/whats-new/
 
 What Johnny 2 brought: a new panel, access keys with scopes, imports, exports and scheduled syncs with other providers and SFTP servers, an API from 11 to 38 endpoints, and PHP 8.6.
+
+New in 2.2
+
+ Domains
+Move the S3 API or the panel to another domain from Settings → Domains or with sudo johnny domains set: the certificate of the new domain first, the switch after, and everything back as it was if it does not come. See Domains.
+
+ Patched dependencies
+Laravel 13.46, Guzzle 8.7, Symfony 8.2 and the WebAuthn libraries, for the advisories published after 2.1.0; every other dependency at its latest version.
 
 New in 2.1
 

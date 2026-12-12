@@ -39,7 +39,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="header-in">
-    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.1.0</span></a>
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.2.0</span></a>
     <nav class="main-nav" aria-label="Main">
       <a href="/docs/">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/" aria-current="page">What’s new</a>    </nav>
     <div class="header-actions">
@@ -69,6 +69,11 @@
       <h1>What's new in 2.0</h1>
       <p class="lead">A new panel: a new look, data that moves in and out of Johnny, keys with scopes, and an API that covers all of it. Servers on 1.2.x move over on their own with the nightly update. The full list is in <code>CHANGELOG.md</code>.</p>    </header>
     <article class="prose">
+<h3 id="v2-2">New in 2.2<a class="anchor" href="#v2-2" aria-label="Link to this section">#</a></h3>
+<div class="defs">
+  <dl><dt>Domains</dt><dd>Move the S3 API or the panel to another domain from <em>Settings → Domains</em> or with <code>sudo johnny domains set</code>: the certificate of the new domain first, the switch after, and everything back as it was if it does not come. See <a href="/docs/domains/">Domains</a>.</dd></dl>
+  <dl><dt>Patched dependencies</dt><dd>Laravel 13.46, Guzzle 8.7, Symfony 8.2 and the WebAuthn libraries, for the advisories published after 2.1.0; every other dependency at its latest version.</dd></dl>
+</div>
 <h3 id="v2-1">New in 2.1<a class="anchor" href="#v2-1" aria-label="Link to this section">#</a></h3>
 <div class="defs">
   <dl><dt>Single sign-on</dt><dd>Any OpenID Connect provider — Checkin, Entra ID, Google, Okta, Keycloak and more — with roles from a claim and single sign-on only. See <a href="/docs/single-sign-on/">Single sign-on</a>.</dd></dl>
@@ -127,7 +132,7 @@
   </main>
   <aside class="toc" aria-label="On this page">
           <h5>On this page</h5>
-      <ul><li class="sub"><a href="#v2-1">New in 2.1</a></li><li class="sub"><a href="#v2-0-2">2.0.2 and 2.0.1</a></li><li class=""><a href="#panel">The panel</a></li><li class=""><a href="#keys">Access keys and scopes</a></li><li class=""><a href="#transfers">Transfers and scheduled syncs</a></li><li class=""><a href="#api">The API</a></li><li class=""><a href="#server">The server</a></li><li class=""><a href="#upgrading">Upgrading from 1.2.x</a></li><li class=""><a href="#earlier">Earlier</a></li></ul>
+      <ul><li class="sub"><a href="#v2-2">New in 2.2</a></li><li class="sub"><a href="#v2-1">New in 2.1</a></li><li class="sub"><a href="#v2-0-2">2.0.2 and 2.0.1</a></li><li class=""><a href="#panel">The panel</a></li><li class=""><a href="#keys">Access keys and scopes</a></li><li class=""><a href="#transfers">Transfers and scheduled syncs</a></li><li class=""><a href="#api">The API</a></li><li class=""><a href="#server">The server</a></li><li class=""><a href="#upgrading">Upgrading from 1.2.x</a></li><li class=""><a href="#earlier">Earlier</a></li></ul>
         <a class="edit" href="https://github.com/andreapollastri/johnny/edit/main/tools/docs-site/pages/whats-new.php"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit this page</a>
   </aside>
 </div>
