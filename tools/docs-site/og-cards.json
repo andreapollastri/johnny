@@ -73,7 +73,7 @@
     },
     {
         "slug": "email",
-        "title": "Email, for password resets",
+        "title": "Email, for password resets and codes",
         "kicker": "Docs · Run it",
         "path": "/docs/email/"
     },

@@ -5,8 +5,8 @@ return [
     'title' => 'Sign-in, two-factor and API tokens',
     'nav' => 'Sign-in and 2FA',
     'h1' => 'Sign-in, two-factor and tokens',
-    'description' => 'Panel accounts in Johnny: create them on the server, sign in with a passkey, single sign-on or a password and a second factor (authenticator app, passkey, code by email), reset a password by email, and create tokens for the API.',
-    'lead' => 'The panel signs people in with a passkey, with the account of their organisation, or with an email and a password followed by a second factor. Accounts are created on the server; tokens for the API are created in <em>Settings</em>.',
+    'description' => 'Panel accounts in Johnny: create them on the server, change your name, email and password in Settings, sign in with a passkey, single sign-on or a password and a second factor (authenticator app, passkey, code by email), reset a password by email, and create tokens for the API.',
+    'lead' => 'The panel signs people in with a passkey, with the account of their organisation, or with an email and a password followed by a second factor. Accounts are created on the server; your name, email and password, and tokens for the API, are in <em>Settings</em>.',
     'og' => ['title' => 'Sign-in, two-factor and tokens', 'kicker' => 'Docs · The panel'],
     'body' => function () { ?>
 
@@ -16,6 +16,7 @@ return [
 sudo -u www-data php /opt/johnny/panel/artisan johnny:admin you@example.com 'a-strong-password'
 TXT, 'bash') ?>
 <p>Every account can do everything in the panel: there are no roles. See <a href="/docs/panel/#who">Who can sign in</a>.</p>
+<p><strong>Your own account</strong> is at the top of <em>Settings</em>: the name, the email you sign in with, and the password. Changing the email or the password asks for the current password. Forgot it? <em>Forgot your password?</em> on the sign-in page, once <a href="/docs/email/">email</a> is set up, or the command above.</p>
 
 <h2 id="sign-in">Sign in</h2>
 <?= shot('login', 'The sign-in page: Continue with Checkin, a passkey, or the email and password') ?>

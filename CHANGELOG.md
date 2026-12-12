@@ -2,6 +2,24 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.2.2 — 2026-12-12
+
+Your account and the panel's email, both in Settings.
+
+### Account
+
+- **Settings → Account**, at the top of Settings: your name, the email you sign in with, and your password. They were only reachable from the server (`artisan johnny:admin`). Changing the email or the password asks for the current password; a password change is written to the audit log, without the password.
+
+### Email
+
+- **Settings → Email**, behind *confirm it is you*: send through SMTP or to the log; host, port, encryption (STARTTLS required on 587, TLS on 465, or none for a local relay), user name, password, sender address and name. What is saved wins over the `MAIL_*` lines of `panel/.env`, and *Use panel/.env* goes back to them. The password is stored encrypted with `APP_KEY` and never shown or audited.
+- **Send test**: a message with the saved settings, to any address; when it fails, the mail server's own answer is shown on the page.
+- **`MAIL_SCHEME=tls` no longer stops every message.** Johnny's `.env.example`, the docs and migration `001` wrote `MAIL_SCHEME=tls`, a value Symfony Mailer refuses (`The "tls" scheme is not supported`): SMTP set up that way sent nothing. `tls` and `ssl` are now read as `smtp` and `smtps`, so servers already installed send without touching their `.env`; new ones get `MAIL_SCHEME=smtp`.
+
+### Dependencies
+
+- web-auth/webauthn-lib 5.3.19.
+
 ## 2.2.1 — 2026-12-12
 
 - **Domains: a domain that points here is no longer refused.** *Settings → Domains* and `johnny domains set` refused a new domain with "does not resolve" when the server's own resolver had no answer for it, even with the record in place: systemd-resolved keeps "no such domain" from before the record was added for as long as the zone says. The server's resolver no longer decides: its cache is flushed and what it answers only goes in the log. Where the DNS points is what Let's Encrypt checks — without the certificate, nothing changes and the old domain keeps answering.
