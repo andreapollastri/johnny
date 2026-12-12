@@ -713,11 +713,11 @@ sudo johnny domains set --s3 storage.example.com --panel panel.example.com
 
 Before you start
 
-Point the DNS of the new domain — an A or AAAA record — at this server, and wait until it resolves. Let’s Encrypt gives a certificate only to a domain it can reach here, on ports 80 and 443: that is the whole check, and it works behind a NAT too. The old domain needs nothing: it keeps answering until the switch.
+Point the DNS of the new domain — an A or AAAA record — at this server. Let’s Encrypt gives a certificate only to a domain it can reach here, on ports 80 and 443: that is the whole check of the DNS, and it works behind a NAT too. The server’s own resolver is not asked: it may still remember the domain as missing from before the record was there. The old domain needs nothing: it keeps answering until the switch.
 
 From the panel
 
-Open Settings from the account menu, then Domains, and confirm it is you. The page shows the endpoint of the S3 API and the address of the panel; under each, type the new domain and press Move. What cannot work is refused at once, in words — a name that is not a domain, one that does not resolve yet, the same domain for both.
+Open Settings from the account menu, then Domains, and confirm it is you. The page shows the endpoint of the S3 API and the address of the panel; under each, type the new domain and press Move. What cannot work is refused at once, in words — a name that is not a domain, the same domain for both.
 
 The page then follows the change: the step it is at, its log, and the result. When it is the panel that moves, the address you are on stops answering at the end: the page takes you to the same page on the new domain, where you sign in again.
 
@@ -725,7 +725,7 @@ The page then follows the change: the step it is at, its log, and the result. Wh
 
 What one change does
 
- Check. The new domain is a hostname, is not the domain of the other site, and resolves. Nothing is touched before this passes.
+ Check. The new domain is a hostname and is not the domain of the other site. Nothing is touched before this passes.
 
  Both domains. Caddy answers on the new domain and on the old one, and asks for the new certificate. Johnny waits for it up to two minutes (JOHNNY_DOMAINS_WAIT, in seconds, to wait longer from a shell).
 
