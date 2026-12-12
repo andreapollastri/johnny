@@ -83,7 +83,8 @@ STUBS = {
     """,
     "getent": """
         echo "getent $*" >> "$STUBS/calls.log"
-        [ "$1" = ahosts ] && [ -e "$STUBS/dns/$2" ]
+        [ "$1" = ahosts ] && [ -e "$STUBS/dns/$2" ] || exit 2
+        printf '192.0.2.10      STREAM %s\n192.0.2.10      DGRAM\n' "$2"
     """,
     # sudo -u USER COMMAND…: the command, as whoever runs the tests.
     "sudo": """
@@ -439,12 +440,30 @@ class DomainsTest(unittest.TestCase):
 
         self.assertEqual(self.files(), before)
 
-    def test_a_domain_that_does_not_resolve_is_refused(self) -> None:
+    def test_a_domain_this_server_does_not_resolve_is_still_tried(self) -> None:
+        """The server's resolver may keep "no such domain" from before the record: the certificate decides."""
+        self.issue("storage.example.org")   # Let's Encrypt reaches it: the DNS points here
+
+        result = self.set("--s3", "storage.example.org")
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.address(self.s3_caddy), "storage.example.org {")
+        self.assertIn("storage.example.org does not resolve on this server yet: going on", result.stdout)
+
+    def test_a_domain_that_points_elsewhere_goes_back(self) -> None:
         before = self.files()
 
-        self.assert_refused(self.set("--s3", "nowhere.example.org"), "nowhere.example.org does not resolve")
-        self.assertEqual(self.files(), before)
-        self.assertNotIn("caddy validate", " ".join(self.calls()))
+        result = self.set("--s3", "nowhere.example.org", wait=0)
+
+        self.assert_back(result, before, "No certificate for nowhere.example.org after 0 seconds: the DNS must point to this server")
+
+    def test_the_log_says_where_a_domain_resolves(self) -> None:
+        self.ready("storage.example.org")
+
+        result = self.set("--s3", "storage.example.org")
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("storage.example.org resolves to 192.0.2.10 on this server", result.stdout)
 
     def test_the_two_sites_cannot_share_a_domain(self) -> None:
         self.ready("one.example.org")
@@ -651,7 +670,6 @@ class DomainsTest(unittest.TestCase):
 
     def test_start_refuses_at_once_what_cannot_work(self) -> None:
         cases = {
-            '{"s3": "nowhere.example.org"}': "nowhere.example.org does not resolve",
             '{"panel": "not a domain"}': "is not a domain name",
             '{"s3": "x.example.org; reboot"}': "is not a domain name",
             '{"s3": "s3.example.com"}': "nothing to change",
