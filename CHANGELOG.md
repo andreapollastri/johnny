@@ -13,6 +13,10 @@ All notable changes to Johnny. Versions follow the release tags; the updater ins
 - **The filters of the audit log** stay on one line on a desktop, with the two dates in one field that looks like the others; on smaller screens the dates are never split.
 - Small search fields are as tall as the buttons beside them (the list of buckets, the file browser), the file browser's tools and the *Add a bucket* form of a key fit small screens, and the note under a public bucket's domain no longer breaks words.
 
+### Security and dependencies
+
+- Guzzle 8.9.1, league/commonmark 2.12.0, Carbon 3.17.0, spomky-labs/pki-framework 1.7.0 and Symfony 8.2.2, for the advisories `composer audit` reported.
+
 ## 2.4.1 — 2026-12-12
 
 A fix to the sizes the panel shows, and a demo that tells real stories. No migrations.
