@@ -80,6 +80,105 @@ class DecryptTest extends TestCase
         $this->decrypt($this->scratch.'/report0.pdf.enc', 'report0.pdf.enc', 'openssl', 'nope');
     }
 
+    /**
+     * CBC takes a wrong key once in 256 times, when the last byte looks like padding. These two files
+     * were looked for, so that it always happens.
+     */
+    public function test_openssl_noise_is_not_taken_for_the_file(): void
+    {
+        // openssl itself is content with this wrong password.
+        $enc = $this->file('a.txt.enc', 'U2FsdGVkX19qb2hubnkwMcWU5fuo7pAHoegKsCxhJlKOfErm5nMDuUvXARz8BlQ9');
+        $this->assertTrue(Process::run(['openssl', 'enc', '-d', '-aes-256-cbc', '-pbkdf2', '-a', '-A', '-in', $enc, '-out', '/dev/null', '-pass', 'pass:wrong-117'])->successful());
+        $this->assertSame("quarterly report\n", $this->decrypt($enc, 'a.txt.enc', 'openssl', 'right')[1]);
+        foreach (['auto', 'pbkdf2'] as $derivation) {
+            $this->assertWrongPassword($enc, 'wrong-117', ['derivation' => $derivation], 'What came out is random bytes');
+        }
+
+        // The right password of an MD5 file, with which PBKDF2, tried first, leaves noise and valid padding.
+        $enc = $this->file('b.txt.enc', 'U2FsdGVkX19zYWx0MDQ2NidCD4JoHtvkV/layd6INU6W7WyAMN35ZJA2mgmarbvp');
+        $this->assertTrue(Process::run(['openssl', 'enc', '-d', '-aes-256-cbc', '-pbkdf2', '-a', '-A', '-in', $enc, '-out', '/dev/null', '-pass', 'pass:right'])->successful());
+        $this->assertSame("quarterly report\n", $this->decrypt($enc, 'b.txt.enc', 'auto', 'right')[1]);
+    }
+
+    /** Stream ciphers have no padding: openssl succeeds with any password. */
+    public function test_openssl_stream_ciphers_tell_a_wrong_password_and_find_the_derivation(): void
+    {
+        $plain = $this->file('dump.sql', str_repeat("INSERT INTO files VALUES (1, 'à');\n", 40));
+
+        foreach (['aes-256-ctr' => ['-pbkdf2', '-md', 'sha256'], 'aes-128-ctr' => ['-md', 'sha256'], 'chacha20' => ['-md', 'md5']] as $cipher => $flags) {
+            // A fixed salt: the noise is the same at every run.
+            $enc = $this->scratch."/{$cipher}.enc";
+            Process::run(['openssl', 'enc', '-'.$cipher, ...$flags, '-S', '6a6f686e6e793031', '-in', $plain, '-out', $enc, '-pass', 'pass:right']);
+            if (! str_starts_with((string) file_get_contents($enc), 'Salted__')) {
+                // OpenSSL 3 leaves out a salt that was given to it.
+                file_put_contents($enc, 'Salted__johnny01'.file_get_contents($enc));
+            }
+
+            $this->assertSame(file_get_contents($plain), $this->decrypt($enc, 'dump.sql.enc', 'openssl', 'right', ['cipher' => $cipher])[1], $cipher);
+            $this->assertWrongPassword($enc, 'wrong', ['cipher' => $cipher], 'What came out is random bytes');
+        }
+    }
+
+    public function test_openssl_gives_back_files_of_any_kind_and_length(): void
+    {
+        $gzip = gzencode(random_bytes(3000));
+        $contents = [
+            'empty' => '',
+            // 15 and 14 bytes over a block: one and two bytes of padding, which prove nothing by themselves.
+            'text' => 'fifteen bytes..',
+            'accents' => 'àèìòùé!!',
+            'binary' => pack('V*', ...range(1, 500)).str_repeat("\0", 15),
+            'gzip, 1' => substr($gzip, 0, 2991),
+            'gzip, 2' => substr($gzip, 0, 2990),
+            // Three or more: random bytes too are given back.
+            'random key' => random_bytes(32),
+        ];
+
+        foreach ($contents as $kind => $content) {
+            $plain = $this->file('plain', $content);
+            Process::run(['openssl', 'enc', '-aes-256-cbc', '-pbkdf2', '-in', $plain, '-out', $enc = $this->scratch.'/any.enc', '-pass', 'pass:right']);
+            $this->assertSame($content, $this->decrypt($enc, 'any.enc', 'openssl', 'right', ['derivation' => 'pbkdf2'])[1], $kind);
+        }
+    }
+
+    public function test_noise_and_files_are_told_apart(): void
+    {
+        // Bytes as even as those of a wrong key, the same at every run.
+        $noise = '';
+        for ($i = 0; strlen($noise) < 65536; $i++) {
+            $noise .= hash('sha512', "johnny {$i}", true);
+        }
+
+        foreach ([15, 100, 4096, 65536] as $length) {
+            $this->assertTrue(Decryptor::looksLikeNoise(substr($noise, 0, $length)), "{$length} bytes of noise");
+        }
+        foreach ([
+            'nothing' => '',
+            'a word' => 'ciao',
+            'a UTF-8 word' => 'perché',
+            'an age file' => "age-encryption.org/v1\n".$noise,
+            'a gzip' => gzencode($noise),
+            'a program' => "MZ\x90\0\3\0\0\0\4\0\0\0\xFF\xFF\0\0".str_repeat("\0", 200).substr($noise, 0, 500),
+        ] as $kind => $content) {
+            $this->assertFalse(Decryptor::looksLikeNoise(substr($content, 0, 65536)), $kind);
+        }
+    }
+
+    private function assertWrongPassword(string $path, string $password, array $options, string $message): void
+    {
+        $before = glob($this->scratch.'/out-*/*');
+        try {
+            $this->decrypt($path, basename($path), 'openssl', $password, $options);
+        } catch (WrongPassword $e) {
+            $this->assertStringContainsString('Wrong password', $e->getMessage());
+            $this->assertStringContainsString($message, $e->getMessage());
+            $this->assertSame($before, glob($this->scratch.'/out-*/*'), 'The noise is still on the disk.');
+
+            return;
+        }
+        $this->fail('The wrong password was accepted: '.json_encode($options));
+    }
+
     public function test_gpg_symmetric(): void
     {
         $this->tool('gpg');
