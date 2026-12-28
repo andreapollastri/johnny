@@ -10,6 +10,15 @@ return [
     'og' => ['title' => 'What\'s new in 2.0', 'kicker' => 'Docs · Start'],
     'body' => function () { ?>
 
+<h3 id="v2-5">New in 2.5</h3>
+<div class="defs">
+  <dl><dt>PHP, always the newest</dt><dd>New servers and existing ones run the panel on the newest PHP it supports, 8.6 today, and move to the next ones with the nightly updates, checking the panel before the switch. See <a href="/docs/updates/#php">PHP</a>.</dd></dl>
+  <dl><dt>The panel changes the server again</dt><dd>Making a bucket public, the channel and the automatic updates failed from the panel, whose PHP service cannot write to <code>/etc</code>. They now run outside it, and a change of domains cut short is really put back.</dd></dl>
+  <dl><dt>Wrong passwords told apart</dt><dd>Decrypting an OpenSSL file with a wrong password could give back noise as if it were the file. The panel now looks at what came out. See <a href="/docs/buckets/#decrypt">Encrypted files</a>.</dd></dl>
+  <dl><dt>Audit log filters on one line</dt><dd>With the two dates in one field.</dd></dl>
+  <dl><dt>Patched dependencies</dt><dd>Guzzle 8.9, league/commonmark 2.12, Carbon 3.17 and Symfony 8.2.2, for the advisories of December.</dd></dl>
+</div>
+
 <h3 id="v2-4">New in 2.4</h3>
 <div class="defs">
   <dl><dt>Public buckets</dt><dd>Admins make a bucket public: anyone reads it over HTTPS at <code>/_public/&lt;bucket&gt;/</code> of the S3 domain, or on a domain of its own with its certificate, through a cache on the server with rules per folder and extension, and a purge. See <a href="/docs/public-buckets/">Public buckets</a>.</dd></dl>
