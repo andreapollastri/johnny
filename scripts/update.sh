@@ -113,6 +113,11 @@ if (( RAN == 0 )); then
   echo "No pending migrations."
 fi
 
+# The cache of public buckets, where migration 014 could not install nginx.
+# shellcheck source=lib/johnny-public-cache.sh
+source "${SCRIPT_DIR}/lib/johnny-public-cache.sh"
+public_cache_ready || ensure_public_cache
+
 # 4. Re-apply johnny-default + johnny-backup on every bucket (idempotent; includes pre-existing buckets)
 ENSURE_PY="$REPO_ROOT/scripts/ensure-system-keys-on-buckets.py"
 if [[ -f "$ENSURE_PY" && -f /etc/johnny/garage.toml && -x /usr/local/bin/garage ]] && command -v python3 >/dev/null; then

@@ -21,6 +21,8 @@ source "${_SCRIPT_DIR}/lib/johnny-wwwdata.sh"
 source "${_SCRIPT_DIR}/lib/johnny-panel-cron.sh"
 # shellcheck source=lib/johnny-php-repo.sh
 source "${_SCRIPT_DIR}/lib/johnny-php-repo.sh"
+# shellcheck source=lib/johnny-public-cache.sh
+source "${_SCRIPT_DIR}/lib/johnny-public-cache.sh"
 
 # Never use: sudo -u www-data cmd >file  (redirect runs as root — see lib/johnny-wwwdata.sh).
 
@@ -116,6 +118,9 @@ fi
 
 # Every minute: scheduled syncs and keys that reach all buckets (php artisan schedule:run).
 install_panel_cron "$PANEL_DIR"
+
+# nginx on 127.0.0.1:3920 only: the cache of public buckets (Buckets → Public).
+ensure_public_cache
 
 echo "Laravel panel installed at $PANEL_DIR"
 echo "Next: configure Caddy/nginx (see config/caddy-panel.caddy.example) for $PANEL_DIR/public"
