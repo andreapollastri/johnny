@@ -589,6 +589,25 @@ class DomainsTest(unittest.TestCase):
         self.assertFalse(saved.exists())
         self.assertEqual(self.reloads(), ["panel.example.com", "s3.example.com"])
 
+    @unittest.skipIf(os.geteuid() == 0, "root writes in any directory: nothing looks read-only")
+    def test_a_change_cut_short_is_put_back_outside_the_sandbox_of_the_panel(self) -> None:
+        """PHP-FPM's /etc is read-only: putting the files back there would fail, and lose their copies."""
+        saved = self.state_dir / "saved"
+        saved.mkdir(parents=True)
+        shutil.copy2(self.s3_caddy, saved / "0")
+        self.s3_caddy.write_text(S3_SITE.format(domain="storage.example.org, s3.example.com"))
+        before = self.files()
+        (self.root / "etc").chmod(0o555)
+        self.addCleanup((self.root / "etc").chmod, 0o755)
+
+        self.run_domains("status")
+
+        self.assertTrue((saved / "0").exists())
+        self.assertEqual(self.files(), before)
+        handed = [call for call in self.calls() if call.startswith("systemd-run ")]
+        self.assertEqual(len(handed), 1)
+        self.assertTrue(handed[0].endswith("--setenv JOHNNY_DOMAINS_DETACHED=1 /usr/local/bin/johnny domains status"), handed[0])
+
     @unittest.skipUnless(shutil.which("flock"), "flock is needed")
     def test_status_leaves_a_change_under_way_alone(self) -> None:
         """While a change runs (it holds the lock) the Caddy files name two domains: not a hand-made change."""

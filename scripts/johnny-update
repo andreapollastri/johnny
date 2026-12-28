@@ -93,6 +93,15 @@ need() {
         || { echo "$1 is missing and could not be installed (apt-get install $2)" >&2; exit 1; }
 }
 
+# From the panel, sudo stays in the sandbox of PHP-FPM's service, whose ProtectSystem=full makes
+# /etc read-only: the command starts again as a unit of its own, on the same output and with the
+# same exit code. JOHNNY_UPDATE_DETACHED: once is enough, if /etc is read-only out there too.
+leave_sandbox() { # leave_sandbox COMMAND ARGS…
+    [ -z "${JOHNNY_UPDATE_DETACHED:-}" ] && [ ! -w "$ROOT/etc" ] || return 0
+    exec systemd-run --quiet --collect --wait --pipe --description "Johnny update: $1" \
+        --setenv JOHNNY_UPDATE_DETACHED=1 /usr/local/bin/johnny update "$@"
+}
+
 # /etc/johnny/update.env, with its defaults the first time; it updates from the checkout's origin
 conf_init() {
     [ -f "$CONF" ] && return 0
@@ -748,6 +757,7 @@ main() {
         check|apply|start|channel|auto|status|ensure|system|system-start|system-auto|--pull) ;;
         *) sed -n '3,32p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
     esac
+    leave_sandbox "$cmd" "$@"
     if [ "$cmd" != status ]; then need jq jq; need git git; need curl curl; fi
     conf_init
     load_conf

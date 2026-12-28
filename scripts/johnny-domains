@@ -330,6 +330,15 @@ undo() {
     if caddy_valid; then caddy_reload || say "caddy did not reload: systemctl reload caddy"; fi
 }
 
+# From the panel, sudo stays in the sandbox of PHP-FPM's service, whose ProtectSystem=full makes
+# /etc read-only: nothing could be put back there. The command starts again as a unit of its own,
+# on the same input and output. JOHNNY_DOMAINS_DETACHED: once is enough.
+leave_sandbox() { # leave_sandbox COMMAND ARGS…
+    [ -z "${JOHNNY_DOMAINS_DETACHED:-}" ] && [ ! -w "$ROOT/etc" ] || return 0
+    exec systemd-run --quiet --collect --wait --pipe --description "Johnny domains: $1" \
+        --setenv JOHNNY_DOMAINS_DETACHED=1 /usr/local/bin/johnny domains "$@"
+}
+
 # A change that was cut short (a reboot, a kill) left its files half way: put them back, and
 # say so. Also a change marked "running" that never got to start.
 recover() {
@@ -494,6 +503,7 @@ cmd_set() {
 
 main() {
     local cmd=${1:-status}; shift || true
+    if [ -d "$SAVED" ]; then leave_sandbox "$cmd" "$@"; fi   # there may be files to put back
     case "$cmd" in
         status) cmd_status ;;
         set) need jq jq; need curl curl; cmd_set "$@" ;;
