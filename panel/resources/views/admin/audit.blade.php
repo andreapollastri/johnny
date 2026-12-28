@@ -19,28 +19,33 @@
 
 <div class="card">
     <form method="GET" action="{{ route('audit.index') }}" class="audit-filters">
-        <input type="search" name="search" value="{{ $filters['search'] }}" placeholder="Search people, events, subjects…">
-        <select name="log">
+        <input type="search" name="search" class="input-sm" value="{{ $filters['search'] }}" placeholder="Search…" aria-label="Search people, events, subjects" title="Search people, events, subjects">
+        <select name="log" class="input-sm" aria-label="Kind">
             <option value="">Everything</option>
             <option value="access" @selected($filters['log'] === 'access')>Access</option>
             <option value="actions" @selected($filters['log'] === 'actions')>Actions</option>
         </select>
-        <select name="event">
+        <select name="event" class="input-sm" aria-label="Event">
             <option value="">All events</option>
             @foreach ($events as $event)
                 <option value="{{ $event }}" @selected($filters['event'] === $event)>{{ $event }}</option>
             @endforeach
         </select>
-        <select name="person">
+        <select name="person" class="input-sm" aria-label="Person">
             <option value="">Everyone</option>
             @foreach ($people as $person)
                 <option value="{{ $person['id'] }}" @selected($filters['person'] === $person['id'])>{{ $person['name'] }}</option>
             @endforeach
         </select>
-        <input type="date" name="from" value="{{ $filters['from'] }}" aria-label="From">
-        <input type="date" name="to" value="{{ $filters['to'] }}" aria-label="To">
-        <button type="submit" class="btn">Filter</button>
-        @if (array_filter($filters))<a class="link-btn" href="{{ route('audit.index') }}">Clear</a>@endif
+        <div class="date-range" role="group" aria-label="Dates">
+            <input type="date" name="from" value="{{ $filters['from'] }}" aria-label="From">
+            <span aria-hidden="true">–</span>
+            <input type="date" name="to" value="{{ $filters['to'] }}" aria-label="To">
+        </div>
+        <div class="audit-filters-actions">
+            <button type="submit" class="btn btn-sm">Filter</button>
+            @if (array_filter($filters))<a class="link-btn text-sm" href="{{ route('audit.index') }}">Clear</a>@endif
+        </div>
     </form>
 </div>
 
