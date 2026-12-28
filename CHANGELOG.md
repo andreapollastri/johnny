@@ -19,6 +19,7 @@ All notable changes to Johnny. Versions follow the release tags; the updater ins
 - `johnny public` answers with the reason when nginx is missing or a file cannot be written, never with a traceback, and puts back what it had changed.
 - **The filters of the audit log** stay on one line on a desktop, with the two dates in one field that looks like the others; on smaller screens the dates are never split.
 - Small search fields are as tall as the buttons beside them (the list of buckets, the file browser), the file browser's tools and the *Add a bucket* form of a key fit small screens, and the note under a public bucket's domain no longer breaks words.
+- **Decrypting OpenSSL files** could offer noise as the decrypted file: a wrong password passed about 1.5% of the time with CBC, and always with CTR and ChaCha20, where *Try them all* also never got past PBKDF2. The panel now looks at what came out and says when the password is wrong. Random data without a signature looks the same as noise and may be refused even with the right password: the message points to the `openssl` command.
 
 ### Security and dependencies
 

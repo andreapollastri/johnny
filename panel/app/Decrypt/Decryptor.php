@@ -2,6 +2,7 @@
 
 namespace App\Decrypt;
 
+use finfo;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
@@ -116,6 +117,7 @@ class Decryptor
             default => [['-pbkdf2', '-md', 'sha256'], ['-md', 'sha256'], ['-md', 'md5']],
         };
 
+        $noise = false;
         foreach ($attempts as $attempt) {
             if ($attempt[0] === '-pbkdf2' && ($options['iterations'] ?? null)) {
                 $attempt = [...$attempt, '-iter', (string) $iterations];
@@ -127,7 +129,10 @@ class Decryptor
             ]);
 
             if ($result->successful()) {
-                return;
+                if ($this->opened($out, $cipher)) {
+                    return;
+                }
+                $noise = true;
             }
             File::delete($out);
             if ($result->exitCode() === 127) {
@@ -135,8 +140,52 @@ class Decryptor
             }
         }
 
-        // CBC padding catches a wrong password; stream ciphers (CTR, ChaCha20) cannot tell.
-        throw new WrongPassword('Wrong password, or the file was made with another cipher or key derivation.');
+        throw new WrongPassword('Wrong password, or the file was made with another cipher or key derivation.'
+            .($noise ? ' What came out is random bytes: if that is what the file holds, open it with the openssl command.' : ''));
+    }
+
+    /**
+     * Whether openssl got the file back, or only noise. The format has no checksum: with a wrong key a
+     * stream cipher (CTR, ChaCha20) always succeeds, and a block cipher once in 256 times, when the
+     * last byte happens to look like padding. Three bytes of padding or more are no accident.
+     */
+    private function opened(string $out, string $cipher): bool
+    {
+        $block = match (true) {
+            ! str_ends_with($cipher, '-cbc') => null,
+            $cipher === 'des-ede3-cbc' => 8,
+            default => 16,
+        };
+        if ($block !== null && $block - filesize($out) % $block >= 3) {
+            return true;
+        }
+
+        return ! self::looksLikeNoise((string) file_get_contents($out, false, null, 0, 65536));
+    }
+
+    /**
+     * Whether the start of a file is what a wrong key leaves: not text, no signature of a known type,
+     * every byte value as frequent as the others. True as well of random data without a signature.
+     */
+    public static function looksLikeNoise(string $head): bool
+    {
+        $length = strlen($head);
+        if ($length === 0 || preg_match('/^[\t\n\r\x20-\x7E]{8}/', $head)
+            || (mb_check_encoding($head, 'UTF-8') && ! preg_match('/[\x00-\x08\x0E-\x1A\x1C-\x1F\x7F]/', $head))) {
+            return false;
+        }
+
+        // Chi-squared of the byte values: about 255 for noise of any length, over 450 once in 10,000 times.
+        $squares = array_sum(array_map(fn (int $count): int => $count ** 2, count_chars($head, 1)));
+        if (256 / $length * $squares - $length > 450) {
+            return false;
+        }
+
+        // Compressed files are as even as noise, but say what they are. Text was looked for above, and
+        // the two bytes of a DOS program turn up by chance (a real one is not even).
+        $type = (string) (new finfo(FILEINFO_MIME_TYPE))->buffer($head);
+
+        return in_array($type, ['', 'application/octet-stream', 'application/x-dosexec'], true) || str_starts_with($type, 'text/');
     }
 
     private function gpg(string $in, string $out, #[\SensitiveParameter] string $password): void
