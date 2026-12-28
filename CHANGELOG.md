@@ -2,7 +2,11 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
-## Unreleased
+## 2.5.0 — 2026-12-28
+
+PHP that stays current on its own, and a panel that can change its server again: public buckets, the switches of the Updates page and interrupted changes of domains all met the same read-only `/etc`. No database migrations.
+
+**After the update:** the panel moves to PHP 8.6 if it still runs on 8.5 (changes made by hand to `php.ini` are not carried over; the log names the file). Where making a bucket public had failed, save its Public tab again.
 
 ### PHP, always the newest
 
