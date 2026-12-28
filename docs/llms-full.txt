@@ -1431,7 +1431,7 @@ The pieces
 
  CaddyServes the S3 hostname over HTTPS with a Let’s Encrypt certificate and passes signed requests to Garage. A request with no credentials — a browser opening the hostname — gets a friendly 404 page instead of Garage’s XML. The panel has a Caddy site of its own.
 
- The panelA Laravel application in panel/, on PHP 8.6-FPM, with its own database, a scheduler that runs every minute, and the JSON API. It reads and writes objects with the S3 API, using the johnny-default key, and manages buckets, keys and permissions by running the johnny CLI as the johnny user.
+ The panelA Laravel application in panel/, on PHP-FPM (the newest version it supports), with its own database, a scheduler that runs every minute, and the JSON API. It reads and writes objects with the S3 API, using the johnny-default key, and manages buckets, keys and permissions by running the johnny CLI as the johnny user.
 
  The johnny CLI/usr/local/bin/johnny: Garage’s own commands for buckets, keys and the layout, plus backup targets and the updater. See The CLI.
 
@@ -1734,7 +1734,7 @@ If you skipped the panel during the autoinstall, add it at any time:
 Terminal
 sudo bash scripts/install-panel.sh /opt/johnny https://panel.example.com
 
-The script installs PHP 8.6-FPM (from packages.sury.org) and Composer, runs the migrations and caches, writes the Garage credentials of default-s3.env into panel/.env, installs the scheduler (/etc/cron.d/johnny-panel) and the sudoers file the panel needs. Then add a Caddy site for it — config/caddy-panel.caddy.example:
+The script installs the newest PHP-FPM the panel supports (8.6 today, from packages.sury.org) and Composer, runs the migrations and caches, writes the Garage credentials of default-s3.env into panel/.env, installs the scheduler (/etc/cron.d/johnny-panel) and the sudoers file the panel needs. Then add a Caddy site for it — config/caddy-panel.caddy.example, with the socket the script names at the end:
 
 /etc/caddy/johnny-panel.caddy
 panel.example.com {
@@ -1858,7 +1858,7 @@ What the autoinstaller does
 
  HTTPS. It asks for the public S3 hostname and writes a Caddy site for it, with an automatic Let’s Encrypt certificate, in front of Garage on 127.0.0.1:3900.
 
- The panel, if you want it. It asks for its hostname (panel.<S3 hostname> by default) and installs PHP 8.6-FPM, Composer, the Laravel panel, its database and its scheduler, and a Caddy site for it. You can skip it and add it later.
+ The panel, if you want it. It asks for its hostname (panel.<S3 hostname> by default) and installs the newest PHP-FPM the panel supports (8.6 today), Composer, the Laravel panel, its database and its scheduler, and a Caddy site for it. You can skip it and add it later.
 
  Backups. /etc/johnny/backup.json with a 90-day retention and no targets yet: add them with sudo johnny backup create. See Backups.
 
@@ -2178,11 +2178,27 @@ From /etc/cron.d/johnny-nightly, logged to /var/log/johnny-update.log. With a sw
 
 The server itself
 
-sudo johnny update system, Update the server now, or the night at 02:00: apt-get update, full-upgrade and autoremove — Ubuntu and its security fixes, PHP, Caddy, rclone — keeping your changed configuration files; then composer self-update and rclone selfupdate when they were not installed from apt. PHP-FPM, Caddy and johnny-garage restart only if their packages changed, then the health check runs, with one more restart of all three if Johnny does not answer. The Updates page lists what changed.
+sudo johnny update system, Update the server now, or the night at 02:00: apt-get update, full-upgrade and autoremove — Ubuntu and its security fixes, PHP, Caddy, rclone — keeping your changed configuration files; then the panel moves to the newest PHP it supports; then composer self-update and rclone selfupdate when they were not installed from apt. PHP-FPM, Caddy and johnny-garage restart only if their packages changed, then the health check runs, with one more restart of all three if Johnny does not answer. The Updates page lists what changed.
 
 Garage itself is a binary installed by scripts/install.sh (GARAGE_VERSION), not an apt package: neither update changes its version.
 
 Reboots. When an update needs one (/run/reboot-required), the Updates page says so with the packages that need it. Johnny never reboots on its own unless you set SYSTEM_REBOOT=1 — and then only after a nightly run that needs it, five minutes later.
+
+PHP
+
+PHP follows the newest release on its own: a new installation starts on it, and every update — Johnny’s and the server’s — moves the panel to it. The newest is the highest final release that packages.sury.org has for the system and that the panel’s composer.lock accepts. When a new PHP comes out before the panel’s packages support it, it arrives with the first Johnny release that does.
+
+The switch (scripts/switch-php.sh) installs the new version beside the old one with the same extensions, carries the FPM pools over (not your changes to php.ini: it says so when there are any), checks that the panel boots and answers on it, then points Caddy and php at it and stops the old FPM (its packages stay). If a step fails, the panel stays on the PHP it has, the next older version is tried, and the next update tries again. By hand:
+
+Terminal
+sudo bash /opt/johnny/scripts/switch-php.sh /opt/johnny
+
+To stay on a version, pin the newer ones:
+
+/etc/apt/preferences.d/php
+Package: php8.7*
+Pin: release *
+Pin-Priority: -1
 
 update.env
 
@@ -2197,9 +2213,7 @@ JOHNNY_REPO=https://github.com/andreapollastri/johnny.git
 
 From 1.2.x
 
-Nothing to do. The update that installs 2.0 migrates the panel’s database — connections, transfers, syncs, global keys — and runs three migrations: 009 installs the panel’s scheduler, 010 moves the panel to PHP 8.6, 011 takes PHP from packages.sury.org instead of the retired ondrej/php PPA. Buckets, keys and permissions are not touched.
-
-The PHP switch (scripts/switch-php.sh) installs PHP 8.6 beside 8.5 with the same extensions, carries the FPM pools over, checks that the panel boots on 8.6, then points Caddy and php at it and stops the 8.5 FPM (its packages stay). If a step fails, the panel stays on 8.5, which 2.0 still supports, and the update goes on. Run it again by hand with sudo bash /opt/johnny/scripts/switch-php.sh /opt/johnny 8.6.
+Nothing to do. The update that installs 2.0 migrates the panel’s database — connections, transfers, syncs, global keys — and runs three migrations: 009 installs the panel’s scheduler, 010 moves the panel to PHP 8.6 or newer, 011 takes PHP from packages.sury.org instead of the retired ondrej/php PPA. Buckets, keys and permissions are not touched.
 
 From 1.1.x
 

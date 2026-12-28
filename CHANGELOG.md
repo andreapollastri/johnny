@@ -4,6 +4,13 @@ All notable changes to Johnny. Versions follow the release tags; the updater ins
 
 ## Unreleased
 
+### PHP, always the newest
+
+- **New servers and existing ones** run the panel on the newest PHP it supports, 8.6 today, and move to the next ones on their own: every Johnny update and every server update looks for a newer final release on packages.sury.org. A server that stayed on 8.5 because migrations `010` and `011` could not switch it moves with this update; until now nothing tried again.
+- A new PHP waits until the panel's packages accept it (`composer.lock`): installed earlier, it would stop every following update at `composer install`. Release candidates are never used.
+- `scripts/switch-php.sh` takes `latest`, now the default, and never goes back to an older version unless you name it. It asks Composer about the new version, keeps the `php` command on the current one until every check has passed, puts Caddy back if the panel stops answering, and leaves no FPM of a refused version running.
+- `install-panel.sh` names the PHP socket for the web server when it ends.
+
 ### Fixed
 
 - **Making a bucket public from the panel** stopped with *The server is not set up* and a Python traceback (`No such file or directory: '/etc/nginx/conf.d'`), for two reasons:

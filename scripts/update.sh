@@ -118,6 +118,10 @@ fi
 source "${SCRIPT_DIR}/lib/johnny-public-cache.sh"
 public_cache_ready || ensure_public_cache
 
+# The newest PHP the panel supports. Where it cannot be used yet the panel keeps its own, and the
+# next Johnny or server update tries again.
+bash "$SCRIPT_DIR/switch-php.sh" "$REPO_ROOT" || true
+
 # 4. Re-apply johnny-default + johnny-backup on every bucket (idempotent; includes pre-existing buckets)
 ENSURE_PY="$REPO_ROOT/scripts/ensure-system-keys-on-buckets.py"
 if [[ -f "$ENSURE_PY" && -f /etc/johnny/garage.toml && -x /usr/local/bin/garage ]] && command -v python3 >/dev/null; then
