@@ -144,11 +144,13 @@ read -r -p "Install Laravel panel now? [y/N] " panel_ok
 if [[ "${panel_ok,,}" == "y" ]]; then
   PANEL_INSTALLED=1
   bash "${SCRIPT_DIR}/install-panel.sh" "$REPO_ROOT" "https://${PANEL_DOMAIN}"
+  # The version install-panel.sh chose.
+  PANEL_PHP="$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
   cat > /etc/caddy/johnny-panel.caddy <<EOF
 ${PANEL_DOMAIN} {
     root * ${REPO_ROOT}/panel/public
     encode gzip zstd
-    php_fastcgi unix//run/php/php8.6-fpm.sock
+    php_fastcgi unix//run/php/php${PANEL_PHP}-fpm.sock
     file_server
 }
 EOF
@@ -156,7 +158,7 @@ EOF
     echo "" >> /etc/caddy/Caddyfile
     echo "import /etc/caddy/johnny-panel.caddy" >> /etc/caddy/Caddyfile
   fi
-  systemctl restart php8.6-fpm
+  systemctl restart "php${PANEL_PHP}-fpm"
   systemctl reload caddy
   echo "Panel URL: https://${PANEL_DOMAIN}"
   echo "Create admin: sudo -u www-data php ${REPO_ROOT}/panel/artisan johnny:admin your@email.com 'password'"
