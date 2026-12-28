@@ -2,6 +2,10 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.5.1 — 2026-12-28
+
+A line in the footer of the documentation site. Nothing changes in the panel or on the server. No migrations.
+
 ## 2.5.0 — 2026-12-28
 
 PHP that stays current on its own, and a panel that can change its server again: public buckets, the switches of the Updates page and interrupted changes of domains all met the same read-only `/etc`. No database migrations.

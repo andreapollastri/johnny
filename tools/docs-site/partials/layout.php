@@ -151,7 +151,7 @@ $ld = [
     <div class="footer-grid">
       <div>
         <a class="brand" href="/"><?= logo() ?><span>Johnny</span></a>
-        <p>Your own S3, on one server.<br>Open source, MIT. Made in Milan by <a href="https://web.ap.it">Andrea Pollastri</a>.</p>
+        <p>Your own S3, on one server.<br>Open source, MIT, made by <a href="https://web.ap.it/">Andrea Pollastri</a>.</p>
       </div>
       <div><h4>Start</h4><ul><li><a href="/docs/quickstart/">Quickstart</a></li><li><a href="/docs/how-it-works/">How it works</a></li><li><a href="/docs/connect/">Connect your apps</a></li><li><a href="/docs/whats-new/">What’s new</a></li></ul></div>
       <div><h4>Docs</h4><ul><li><a href="/docs/access-keys/">Access keys</a></li><li><a href="/docs/transfers/">Transfers</a></li><li><a href="/docs/api/">API</a></li><li><a href="/docs/updates/">Updates</a></li></ul></div>

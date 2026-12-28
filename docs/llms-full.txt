@@ -1,4 +1,4 @@
-# Johnny 2.5.0 — the documentation
+# Johnny 2.5.1 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -1012,7 +1012,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own server: buckets, keys, mirrors no key can erase, backup checks, alerts, public buckets and an audit log, in a clean web panel with a JSON API. Open source, one script to install, nothing to rent.
 
-v2.5.0Public buckets, usage charts, mirrors no key can erase
+v2.5.1Public buckets, usage charts, mirrors no key can erase
  Your own S3on one server.
 
  Johnny turns a server of yours into S3-compatible object storage: Garage underneath, HTTPS, backups, mirrors and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — your tools keep working, your data stays in the country you pick, and nothing is billed per gigabyte.
