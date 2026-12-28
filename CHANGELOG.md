@@ -2,6 +2,15 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## Unreleased
+
+### Fixed
+
+- **Making a bucket public from the panel** stopped with *The server is not set up* and a Python traceback (`No such file or directory: '/etc/nginx/conf.d'`), for two reasons:
+  - the PHP-FPM service has `ProtectSystem=full`, so `/etc` is read-only for whatever the panel starts, root included: `johnny public apply` now runs as a systemd unit of its own, as updates and domains do;
+  - nginx, the cache of public buckets, came only with migration `014`, so a server installed with 2.4 had none until its first update, and an installation of nginx that failed was never tried again. `install-panel.sh` installs it, and every update (or `sudo johnny update ensure`) does where it is missing.
+- `johnny public` answers with the reason when nginx is missing or a file cannot be written, never with a traceback, and puts back what it had changed.
+
 ## 2.4.1 — 2026-12-12
 
 A fix to the sizes the panel shows, and a demo that tells real stories. No migrations.

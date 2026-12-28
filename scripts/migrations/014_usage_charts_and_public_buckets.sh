@@ -22,33 +22,9 @@ if [[ -f "$SUDOERS" ]]; then
 fi
 
 # --- nginx, the cache of public buckets, without its default site and only on 127.0.0.1:3920
-if ! command -v nginx >/dev/null 2>&1; then
-  export DEBIAN_FRONTEND=noninteractive
-  # Do not let the package start nginx on port 80, which Caddy holds.
-  policy=/usr/sbin/policy-rc.d
-  had_policy=0; [[ -e "$policy" ]] && had_policy=1
-  [[ $had_policy = 1 ]] || { printf '#!/bin/sh\nexit 101\n' > "$policy"; chmod 0755 "$policy"; }
-  apt-get update -q >/dev/null 2>&1 || true
-  if apt-get install -y -q nginx-light >/dev/null 2>&1 || apt-get install -y -q nginx >/dev/null 2>&1; then
-    echo "014: nginx installed (the cache of public buckets)"
-  else
-    echo "014: nginx could not be installed: public buckets are not available until it is." >&2
-  fi
-  [[ $had_policy = 1 ]] || rm -f "$policy"
-fi
-if command -v nginx >/dev/null 2>&1; then
-  rm -f /etc/nginx/sites-enabled/default
-  install -d -m 0755 -o www-data -g www-data /var/cache/johnny-public
-  install -d -m 0755 /var/lib/johnny-public
-  if [[ ! -f /etc/nginx/conf.d/johnny-public.conf ]]; then
-    printf 'server {\n    listen 127.0.0.1:3920 default_server;\n    server_name _;\n    return 404;\n}\n' > /etc/nginx/conf.d/johnny-public.conf
-  fi
-  if nginx -t >/dev/null 2>&1; then
-    systemctl enable --now nginx >/dev/null 2>&1 && systemctl reload-or-restart nginx >/dev/null 2>&1 || echo "014: nginx did not start; see journalctl -u nginx." >&2
-  else
-    echo "014: nginx -t refused its configuration; see nginx -t." >&2
-  fi
-fi
+# shellcheck source=../lib/johnny-public-cache.sh
+source "${REPO_ROOT}/scripts/lib/johnny-public-cache.sh"
+ensure_public_cache
 
 # --- the S3 site: access log and /_public/
 if [[ -f "$S3_CADDY" ]] && grep -q 'reverse_proxy 127.0.0.1:3900' "$S3_CADDY"; then

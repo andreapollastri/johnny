@@ -4,6 +4,9 @@ Run from the repo root: python3 -m unittest discover -s scripts/tests
 """
 from __future__ import annotations
 
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -11,6 +14,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parents[1] / "johnny_public.py"
 
@@ -91,6 +96,66 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(run(self.root, "purge", {"bucket": "site-assets", "paths": ["/index.html", "/assets/"]})["removed"], 2)
         self.assertEqual(run(self.root, "purge", {"bucket": "site-assets"})["removed"], 1)
         self.assertFalse(run(self.root, "purge", {"bucket": "../etc"})["ok"])
+
+
+class ServerTest(unittest.TestCase):
+    """What `apply` meets on a server: PHP-FPM's read-only /etc, no nginx, a file it cannot write."""
+
+    def setUp(self) -> None:
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        (Path(self.dir.name) / "etc").mkdir()
+        spec = importlib.util.spec_from_file_location("johnny_public", SCRIPT)
+        self.public = importlib.util.module_from_spec(spec)
+        with mock.patch.dict(os.environ, {"JOHNNY_PUBLIC_ROOT": self.dir.name}):
+            spec.loader.exec_module(self.public)
+
+    def answer(self, function) -> dict:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), self.assertRaises(SystemExit) as stopped:
+            function()
+        self.assertEqual(stopped.exception.code, 1)
+        return json.loads(out.getvalue())
+
+    def test_a_read_only_etc_is_left_with_a_unit(self) -> None:
+        with mock.patch.object(self.public.os, "statvfs", return_value=SimpleNamespace(f_flag=os.ST_RDONLY)), \
+                mock.patch.object(self.public.os, "execvp") as execvp:
+            self.public.leave_sandbox()
+            command = execvp.call_args.args[1]
+            self.assertEqual(command[0], "systemd-run")
+            self.assertLessEqual({"--wait", "--pipe", "JOHNNY_PUBLIC_DETACHED=1", "HOME=/root"}, set(command))
+            self.assertEqual(command[-2:], [str(SCRIPT), "apply"])
+
+            execvp.reset_mock()
+            self.public.DETACHED = True  # in the unit: never again, whatever /etc is
+            self.public.leave_sandbox()
+            execvp.assert_not_called()
+
+    def test_a_writable_etc_stays_here(self) -> None:
+        with mock.patch.object(self.public.os, "statvfs", return_value=SimpleNamespace(f_flag=0)), \
+                mock.patch.object(self.public.os, "execvp") as execvp:
+            self.public.leave_sandbox()
+            execvp.assert_not_called()
+
+    def test_no_nginx_is_said_and_nothing_is_written(self) -> None:
+        with mock.patch.object(self.public.shutil, "which", return_value=None):
+            answer = self.answer(self.public.cmd_apply)
+        self.assertFalse(answer["ok"])
+        self.assertIn("nginx", answer["error"])
+        self.assertIn("sudo johnny update ensure", answer["error"])
+        self.assertEqual(list((Path(self.dir.name) / "etc").iterdir()), [])
+
+    def test_a_file_that_cannot_be_written_puts_the_others_back(self) -> None:
+        self.public.DRY = True
+        conf = self.public.NGINX_CONF
+        conf.parent.mkdir(parents=True)
+        conf.write_text("as it was")
+        with mock.patch.object(self.public, "ensure_import", side_effect=OSError(30, "Read-only file system")), \
+                mock.patch.object(self.public.sys, "stdin", io.StringIO(json.dumps({"buckets": [SITE]}))):
+            answer = self.answer(self.public.cmd_apply)
+        self.assertIn("Read-only file system", answer["error"])
+        self.assertEqual(conf.read_text(), "as it was")
+        self.assertFalse(self.public.CADDY_SITES.exists())
 
 
 if __name__ == "__main__":
