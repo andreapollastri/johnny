@@ -51,9 +51,20 @@ TXT, 'bash') ?>
 TXT, 'cron', '/etc/cron.d/johnny-nightly') ?>
 
 <h2 id="server">The server itself</h2>
-<p><code>sudo johnny update system</code>, <em>Update the server now</em>, or the night at 02:00: <code>apt-get update</code>, <code>full-upgrade</code> and <code>autoremove</code> — Ubuntu and its security fixes, PHP, Caddy, rclone — keeping your changed configuration files; then <code>composer self-update</code> and <code>rclone selfupdate</code> when they were not installed from apt. PHP-FPM, Caddy and <code>johnny-garage</code> restart only if their packages changed, then the health check runs, with one more restart of all three if Johnny does not answer. The Updates page lists what changed.</p>
+<p><code>sudo johnny update system</code>, <em>Update the server now</em>, or the night at 02:00: <code>apt-get update</code>, <code>full-upgrade</code> and <code>autoremove</code> — Ubuntu and its security fixes, PHP, Caddy, rclone — keeping your changed configuration files; then the panel moves to the <a href="#php">newest PHP</a> it supports; then <code>composer self-update</code> and <code>rclone selfupdate</code> when they were not installed from apt. PHP-FPM, Caddy and <code>johnny-garage</code> restart only if their packages changed, then the health check runs, with one more restart of all three if Johnny does not answer. The Updates page lists what changed.</p>
 <p>Garage itself is a binary installed by <code>scripts/install.sh</code> (<code>GARAGE_VERSION</code>), not an apt package: neither update changes its version.</p>
 <p><strong>Reboots.</strong> When an update needs one (<code>/run/reboot-required</code>), the Updates page says so with the packages that need it. Johnny never reboots on its own unless you set <code>SYSTEM_REBOOT=1</code> — and then only after a nightly run that needs it, five minutes later.</p>
+
+<h2 id="php">PHP</h2>
+<p>PHP follows the newest release on its own: a new installation starts on it, and every update — Johnny’s and the server’s — moves the panel to it. The newest is the highest final release that <code>packages.sury.org</code> has for the system and that the panel’s <code>composer.lock</code> accepts. When a new PHP comes out before the panel’s packages support it, it arrives with the first Johnny release that does.</p>
+<p>The switch (<code>scripts/switch-php.sh</code>) installs the new version beside the old one with the same extensions, carries the FPM pools over (not your changes to <code>php.ini</code>: it says so when there are any), checks that the panel boots and answers on it, then points Caddy and <code>php</code> at it and stops the old FPM (its packages stay). If a step fails, the panel stays on the PHP it has, the next older version is tried, and the next update tries again. By hand:</p>
+<?= code('sudo bash /opt/johnny/scripts/switch-php.sh /opt/johnny', 'bash') ?>
+<p>To stay on a version, pin the newer ones:</p>
+<?= code(<<<'TXT'
+Package: php8.7*
+Pin: release *
+Pin-Priority: -1
+TXT, 'ini', '/etc/apt/preferences.d/php') ?>
 
 <h2 id="update-env">update.env</h2>
 <p>Written with these defaults on the first run; <code>channel</code>, <code>auto</code> and <code>system-auto</code> edit it, <code>SYSTEM_REBOOT</code> and <code>JOHNNY_REPO</code> are edited by hand.</p>
@@ -66,8 +77,7 @@ JOHNNY_REPO=https://github.com/andreapollastri/johnny.git
 TXT, 'dotenv', '/etc/johnny/update.env') ?>
 
 <h2 id="from-1-2">From 1.2.x</h2>
-<p>Nothing to do. The update that installs 2.0 migrates the panel’s database — connections, transfers, syncs, global keys — and runs three migrations: <code>009</code> installs the panel’s scheduler, <code>010</code> moves the panel to PHP 8.6, <code>011</code> takes PHP from <code>packages.sury.org</code> instead of the retired ondrej/php PPA. Buckets, keys and permissions are not touched.</p>
-<p>The PHP switch (<code>scripts/switch-php.sh</code>) installs PHP 8.6 beside 8.5 with the same extensions, carries the FPM pools over, checks that the panel boots on 8.6, then points Caddy and <code>php</code> at it and stops the 8.5 FPM (its packages stay). If a step fails, the panel stays on 8.5, which 2.0 still supports, and the update goes on. Run it again by hand with <code>sudo bash /opt/johnny/scripts/switch-php.sh /opt/johnny 8.6</code>.</p>
+<p>Nothing to do. The update that installs 2.0 migrates the panel’s database — connections, transfers, syncs, global keys — and runs three migrations: <code>009</code> installs the panel’s scheduler, <code>010</code> moves the panel to PHP 8.6 or <a href="#php">newer</a>, <code>011</code> takes PHP from <code>packages.sury.org</code> instead of the retired ondrej/php PPA. Buckets, keys and permissions are not touched.</p>
 
 <h2 id="from-1-1">From 1.1.x</h2>
 <p>Nothing to do either: on the next night the old line <code>johnny update --pull</code> (02:30) pulls <code>main</code> one last time, and its install steps run migration <code>008</code>, which moves <code>/etc/cron.d/johnny-nightly</code> to the schedule above, installs <code>jq</code>, writes <code>update.env</code> with the defaults (stable, automatic updates and nightly server updates on), adds the update commands to the panel’s sudoers file, and runs a first check. To move over at once, run <code>sudo johnny update --pull</code>. A server set up without the autoinstaller has no nightly file: add the two <code>johnny update</code> lines yourself.</p>

@@ -2,8 +2,8 @@
 # Migration 011 — PHP comes from packages.sury.org/php, no longer from the ondrej/php PPA.
 # The PPA is being retired: it has no packages for Ubuntu 26.04, so migration 010 could not
 # install PHP 8.6 there, and on 22.04/24.04 its new Label stops `apt-get update` — the nightly
-# server update included. Where the panel is installed, the PHP 8.6 switch of migration 010 is
-# tried again from the new repository (nothing to do where it already runs on 8.6).
+# server update included. Where the panel is installed, the PHP switch of migration 010 is
+# tried again from the new repository (nothing to do where it is already on the newest one).
 # Never stops the update: on any problem the server keeps what it has. Safe to run more than once.
 set -euo pipefail
 
@@ -29,13 +29,7 @@ if ! ensure_php_repo; then
 fi
 
 if (( panel == 1 )); then
-  status=0
-  bash "${REPO_ROOT}/scripts/switch-php.sh" "$REPO_ROOT" 8.6 || status=$?
-  if (( status == 2 )); then
-    echo "011: PHP 8.6 not installed this time. Try again with: sudo bash ${REPO_ROOT}/scripts/switch-php.sh ${REPO_ROOT} 8.6"
-  elif (( status != 0 )); then
-    echo "011: the PHP switch stopped with exit code ${status}; the panel keeps its current PHP." >&2
-  fi
+  bash "${REPO_ROOT}/scripts/switch-php.sh" "$REPO_ROOT" || echo "011: the panel keeps its current PHP; the next update tries again."
 fi
 
 echo "011: Done. PHP packages come from packages.sury.org/php."

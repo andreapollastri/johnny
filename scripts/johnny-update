@@ -24,8 +24,9 @@
 #   johnny update status                 the last check and the last run, as JSON
 #   johnny update ensure                 the install steps of the checked-out build, again
 #                                        (also: johnny update, with no arguments)
-#   johnny update system [--auto]        the server itself: apt full-upgrade, Composer, rclone,
-#                                        the services whose packages changed, the health check;
+#   johnny update system [--auto]        the server itself: apt full-upgrade, the newest PHP the
+#                                        panel supports, Composer, rclone, the services whose
+#                                        packages changed, the health check;
 #                                        nightly at 02:00, before Johnny's own update
 #   johnny update system-start           system, detached (systemd-run): for the panel
 #   johnny update system-auto on|off     the nightly server update
@@ -638,6 +639,16 @@ tool_update() {
     if [ "$before" != "$after" ]; then echo "$name ${before:-?} → ${after:-?}" >> "$CHANGES"; fi
 }
 
+php_version() { php -r 'echo PHP_VERSION;' 2>/dev/null || true; }
+# full-upgrade stays on the PHP it finds (8.5.13 → 8.5.14): a new one, 8.6, is another package.
+# Where it cannot be used yet the panel keeps its own, and the server update goes on.
+update_php() {
+    panel_installed || return 0
+    local before; before=$(php_version)
+    bash "$REPO_ROOT/scripts/switch-php.sh" "$REPO_ROOT" || return 0
+    if [ "$before" != "$(php_version)" ]; then PHP_CHANGE="PHP of the panel ${before:-?} → $(php_version)"; fi
+}
+
 restart_services() { # restart_services all|CHANGES_FILE — PHP-FPM, Caddy, Garage (all, or those whose packages changed)
     local u
     if [ "$1" = all ] || grep -qE '^php[0-9.]*-' "$1"; then
@@ -675,8 +686,10 @@ cmd_system() {
         finish_system failed "The server update stopped before the end: see /var/log/johnny-update.log." "$CHANGES"
         exit 1
     fi
+    PHP_CHANGE=""
+    update_php
     packages > "$after"
-    changed "$before" "$after" > "$CHANGES"
+    { [ -z "$PHP_CHANGE" ] || echo "$PHP_CHANGE"; changed "$before" "$after"; } > "$CHANGES"
     tool_update composer composer self-update --no-interaction --quiet
     tool_update rclone rclone selfupdate
 
@@ -733,7 +746,7 @@ main() {
     local cmd=${1:-ensure}; shift || true
     case "$cmd" in
         check|apply|start|channel|auto|status|ensure|system|system-start|system-auto|--pull) ;;
-        *) sed -n '3,31p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+        *) sed -n '3,32p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
     esac
     if [ "$cmd" != status ]; then need jq jq; need git git; need curl curl; fi
     conf_init

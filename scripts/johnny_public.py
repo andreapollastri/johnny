@@ -15,6 +15,9 @@ writes the web servers' side of it, and is the only part that runs as root:
 `apply` and `purge` read JSON on standard input, never arguments: the sudoers file allows the
 exact command lines and nothing the panel sends reaches a shell. Every value is checked here
 again. A configuration nginx or Caddy refuses is put back as it was.
+
+From the panel, `apply` runs as a unit of its own (systemd-run): PHP-FPM's service has
+ProtectSystem=full, and its read-only /etc is read-only for what it starts through sudo too.
 """
 
 from __future__ import annotations
@@ -41,6 +44,7 @@ LISTEN = "127.0.0.1:3920"
 GARAGE_WEB = "127.0.0.1:3902"
 WEB_ROOT = "web.localhost"
 DRY = os.environ.get("JOHNNY_PUBLIC_DRY") == "1"  # tests: write files, run nothing
+DETACHED = os.environ.get("JOHNNY_PUBLIC_DETACHED") == "1"  # already in a unit of its own
 
 BUCKET = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
 DOMAIN = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
@@ -226,7 +230,29 @@ def certificate(domain: str, wait: float = 0) -> str:
             time.sleep(3)
 
 
+def leave_sandbox() -> None:
+    """Where /etc is read-only (PHP-FPM's service), start again outside, on the same input and output."""
+    if DETACHED or not os.statvfs(ROOT / "etc").f_flag & os.ST_RDONLY:
+        return
+    # A unit has no HOME, which caddy validate looks for.
+    os.execvp("systemd-run", [
+        "systemd-run", "--quiet", "--collect", "--wait", "--pipe", "--description", "Johnny public buckets",
+        "--setenv", "JOHNNY_PUBLIC_DETACHED=1", "--setenv", "HOME=/root",
+        sys.executable, os.path.abspath(__file__), "apply",
+    ])
+
+
+def need_servers() -> None:
+    if shutil.which("nginx") is None:
+        fail("nginx, the cache of public buckets, is not installed on this server: run `sudo johnny update ensure`, then save again.")
+    if shutil.which("caddy") is None:
+        fail("Caddy is not installed on this server: public buckets are served through it.")
+
+
 def cmd_apply() -> None:
+    if not DRY:
+        need_servers()
+        leave_sandbox()
     try:
         config = json.loads(sys.stdin.read() or "{}")
     except ValueError:
@@ -244,33 +270,37 @@ def cmd_apply() -> None:
             else:
                 path.write_bytes(content)
 
-    NGINX_CONF.parent.mkdir(parents=True, exist_ok=True)
-    CADDY_SITES.parent.mkdir(parents=True, exist_ok=True)
-    NGINX_CONF.write_text(nginx_conf(buckets))
-    CADDY_SITES.write_text(caddy_sites(buckets))
-    ensure_import()
-    for b in buckets:
-        path = CACHE / b["bucket"]
-        path.mkdir(parents=True, exist_ok=True)
-        if not DRY:
-            shutil.chown(path, "www-data", "www-data")
+    try:
+        NGINX_CONF.parent.mkdir(parents=True, exist_ok=True)
+        CADDY_SITES.parent.mkdir(parents=True, exist_ok=True)
+        NGINX_CONF.write_text(nginx_conf(buckets))
+        CADDY_SITES.write_text(caddy_sites(buckets))
+        ensure_import()
+        for b in buckets:
+            path = CACHE / b["bucket"]
+            path.mkdir(parents=True, exist_ok=True)
+            if not DRY:
+                shutil.chown(path, "www-data", "www-data")
 
-    test = run(["nginx", "-t"])
-    if test.returncode != 0:
-        restore()
-        fail("nginx refused the configuration: " + (test.stderr or test.stdout).strip()[-500:])
-    test = run(["caddy", "validate", "--config", str(CADDYFILE), "--adapter", "caddyfile"])
-    if test.returncode != 0:
-        restore()
-        fail("Caddy refused the configuration: " + (test.stderr or test.stdout).strip()[-500:])
-
-    for cmd in (["systemctl", "reload-or-restart", "nginx"], ["systemctl", "reload", "caddy"]):
-        result = run(cmd)
-        if result.returncode != 0:
+        test = run(["nginx", "-t"])
+        if test.returncode != 0:
             restore()
-            run(["systemctl", "reload-or-restart", "nginx"])
-            run(["systemctl", "reload", "caddy"])
-            fail(" ".join(cmd) + ": " + (result.stderr or result.stdout).strip()[-500:])
+            fail("nginx refused the configuration: " + (test.stderr or test.stdout).strip()[-500:])
+        test = run(["caddy", "validate", "--config", str(CADDYFILE), "--adapter", "caddyfile"])
+        if test.returncode != 0:
+            restore()
+            fail("Caddy refused the configuration: " + (test.stderr or test.stdout).strip()[-500:])
+
+        for cmd in (["systemctl", "reload-or-restart", "nginx"], ["systemctl", "reload", "caddy"]):
+            result = run(cmd)
+            if result.returncode != 0:
+                restore()
+                run(["systemctl", "reload-or-restart", "nginx"])
+                run(["systemctl", "reload", "caddy"])
+                fail(" ".join(cmd) + ": " + (result.stderr or result.stdout).strip()[-500:])
+    except (OSError, subprocess.SubprocessError) as error:
+        restore()
+        fail(f"The web servers could not be set up: {error}")
 
     # Caches of buckets that are no longer public go.
     keep = {b["bucket"] for b in buckets}
@@ -355,7 +385,13 @@ def main() -> None:
     if os.geteuid() != 0 and not DRY:
         fail("Run as root: sudo johnny public …", 2)
     command = sys.argv[1] if len(sys.argv) > 1 else "status"
-    {"apply": cmd_apply, "status": cmd_status, "purge": cmd_purge}.get(command, lambda: fail("Usage: johnny public status | apply | purge (JSON on standard input).", 2))()
+    run_command = {"apply": cmd_apply, "status": cmd_status, "purge": cmd_purge}.get(command)
+    if run_command is None:
+        fail("Usage: johnny public status | apply | purge (JSON on standard input).", 2)
+    try:
+        run_command()
+    except OSError as error:
+        fail(f"johnny public {command}: {error}")
 
 
 if __name__ == "__main__":

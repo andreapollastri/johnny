@@ -21,6 +21,8 @@ source "${_SCRIPT_DIR}/lib/johnny-wwwdata.sh"
 source "${_SCRIPT_DIR}/lib/johnny-panel-cron.sh"
 # shellcheck source=lib/johnny-php-repo.sh
 source "${_SCRIPT_DIR}/lib/johnny-php-repo.sh"
+# shellcheck source=lib/johnny-public-cache.sh
+source "${_SCRIPT_DIR}/lib/johnny-public-cache.sh"
 
 # Never use: sudo -u www-data cmd >file  (redirect runs as root — see lib/johnny-wwwdata.sh).
 
@@ -40,11 +42,16 @@ apt-get install -y age || echo "age is not in the package lists of this release:
 # PHP from packages.sury.org/php (the PPA has no packages for Ubuntu 26.04).
 ensure_php_repo || die "the PHP repository (packages.sury.org/php) could not be set up — see the message above."
 apt-get update
+# The newest PHP the panel supports; on a server that already serves the panel, the one it runs on
+# (switch-php.sh moves it, at the end).
+SERVED_PHP="$(caddy_php_version)"
+PHP_V="${SERVED_PHP:-$(panel_php_versions "$REPO_ROOT" | head -n1)}"
+[[ -n "$PHP_V" ]] || die "packages.sury.org/php has no PHP version the panel supports for this system."
 apt-get install -y \
-  php8.6-fpm php8.6-cli php8.6-mbstring php8.6-xml php8.6-curl php8.6-zip \
-  php8.6-sqlite3 php8.6-bcmath php8.6-intl
-# `php` is PHP 8.6 even where an older version is installed too (cron, artisan, composer).
-update-alternatives --set php /usr/bin/php8.6 >/dev/null 2>&1 || true
+  "php${PHP_V}-fpm" "php${PHP_V}-cli" "php${PHP_V}-mbstring" "php${PHP_V}-xml" "php${PHP_V}-curl" "php${PHP_V}-zip" \
+  "php${PHP_V}-sqlite3" "php${PHP_V}-bcmath" "php${PHP_V}-intl"
+# `php` is that version even where another one is installed too (cron, artisan, composer).
+update-alternatives --set php "/usr/bin/php${PHP_V}" >/dev/null 2>&1 || true
 
 if ! command -v composer >/dev/null 2>&1; then
   curl -fsSL https://getcomposer.org/installer -o /tmp/composer-setup.php
@@ -117,5 +124,13 @@ fi
 # Every minute: scheduled syncs and keys that reach all buckets (php artisan schedule:run).
 install_panel_cron "$PANEL_DIR"
 
-echo "Laravel panel installed at $PANEL_DIR"
-echo "Next: configure Caddy/nginx (see config/caddy-panel.caddy.example) for $PANEL_DIR/public"
+# nginx on 127.0.0.1:3920 only: the cache of public buckets (Buckets → Public).
+ensure_public_cache
+
+if [[ -n "$SERVED_PHP" ]]; then
+  bash "${REPO_ROOT}/scripts/switch-php.sh" "$REPO_ROOT" || true
+  PHP_V="$(caddy_php_version)"
+fi
+
+echo "Laravel panel installed at $PANEL_DIR, on PHP ${PHP_V}"
+echo "Next: configure Caddy/nginx (see config/caddy-panel.caddy.example) for $PANEL_DIR/public, with the socket /run/php/php${PHP_V}-fpm.sock"

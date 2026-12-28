@@ -2,6 +2,28 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## Unreleased
+
+### PHP, always the newest
+
+- **New servers and existing ones** run the panel on the newest PHP it supports, 8.6 today, and move to the next ones on their own: every Johnny update and every server update looks for a newer final release on packages.sury.org. A server that stayed on 8.5 because migrations `010` and `011` could not switch it moves with this update; until now nothing tried again.
+- A new PHP waits until the panel's packages accept it (`composer.lock`): installed earlier, it would stop every following update at `composer install`. Release candidates are never used.
+- `scripts/switch-php.sh` takes `latest`, now the default, and never goes back to an older version unless you name it. It asks Composer about the new version, keeps the `php` command on the current one until every check has passed, puts Caddy back if the panel stops answering, and leaves no FPM of a refused version running.
+- `install-panel.sh` names the PHP socket for the web server when it ends.
+
+### Fixed
+
+- **Making a bucket public from the panel** stopped with *The server is not set up* and a Python traceback (`No such file or directory: '/etc/nginx/conf.d'`), for two reasons:
+  - the PHP-FPM service has `ProtectSystem=full`, so `/etc` is read-only for whatever the panel starts, root included: `johnny public apply` now runs as a systemd unit of its own, as updates and domains do;
+  - nginx, the cache of public buckets, came only with migration `014`, so a server installed with 2.4 had none until its first update, and an installation of nginx that failed was never tried again. `install-panel.sh` installs it, and every update (or `sudo johnny update ensure`) does where it is missing.
+- `johnny public` answers with the reason when nginx is missing or a file cannot be written, never with a traceback, and puts back what it had changed.
+- **The filters of the audit log** stay on one line on a desktop, with the two dates in one field that looks like the others; on smaller screens the dates are never split.
+- Small search fields are as tall as the buttons beside them (the list of buckets, the file browser), the file browser's tools and the *Add a bucket* form of a key fit small screens, and the note under a public bucket's domain no longer breaks words.
+
+### Security and dependencies
+
+- Guzzle 8.9.1, league/commonmark 2.12.0, Carbon 3.17.0, spomky-labs/pki-framework 1.7.0 and Symfony 8.2.2, for the advisories `composer audit` reported.
+
 ## 2.4.1 — 2026-12-12
 
 A fix to the sizes the panel shows, and a demo that tells real stories. No migrations.

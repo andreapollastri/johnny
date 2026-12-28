@@ -54,7 +54,7 @@ return [
 <?= code(<<<'TXT'
 sudo bash scripts/install-panel.sh /opt/johnny https://panel.example.com
 TXT, 'bash') ?>
-<p>The script installs PHP 8.6-FPM (from <code>packages.sury.org</code>) and Composer, runs the migrations and caches, writes the Garage credentials of <code>default-s3.env</code> into <code>panel/.env</code>, installs the scheduler (<code>/etc/cron.d/johnny-panel</code>) and the sudoers file the panel needs. Then add a Caddy site for it — <code>config/caddy-panel.caddy.example</code>:</p>
+<p>The script installs the newest PHP-FPM the panel supports (8.6 today, from <code>packages.sury.org</code>) and Composer, runs the migrations and caches, writes the Garage credentials of <code>default-s3.env</code> into <code>panel/.env</code>, installs the scheduler (<code>/etc/cron.d/johnny-panel</code>) and the sudoers file the panel needs. Then add a Caddy site for it — <code>config/caddy-panel.caddy.example</code>, with the socket the script names at the end:</p>
 <?= code(<<<'TXT'
 panel.example.com {
     root * /opt/johnny/panel/public

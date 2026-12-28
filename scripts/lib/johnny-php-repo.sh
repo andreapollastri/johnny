@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Where the panel's PHP comes from: Ondřej Surý's repository at packages.sury.org/php.
+# Where the panel's PHP comes from — Ondřej Surý's repository at packages.sury.org/php — and which
+# of its versions the panel runs on: the newest one that composer.lock accepts.
 # The ondrej/php PPA on Launchpad is being retired: it carries no packages for Ubuntu 26.04
 # (resolute), and on 22.04/24.04 its Label now reads "Use https://packages.sury.org/php/
 # instead", which stops `apt-get update` until the change is accepted by hand.
@@ -95,4 +96,25 @@ ensure_php_repo() {
   echo "deb [signed-by=${SURY_KEYRING}] ${SURY_PHP_URL}/ ${codename} main" >"$SURY_LIST"
   chmod 0644 "$SURY_LIST"
   echo "php repository: ${SURY_PHP_URL} (${codename}) added in ${SURY_LIST}"
+}
+
+# php_candidates — every PHP that apt can install here, as "8.6 8.6.1-1+debsuryorg24.04.1+1". A
+# version pinned to -1 in /etc/apt/preferences.d has no candidate, so it is never listed.
+php_candidates() {
+  local names
+  mapfile -t names < <(apt-cache pkgnames php | grep -E '^php[0-9]+\.[0-9]+-fpm$' || true)
+  (( ${#names[@]} > 0 )) || return 0
+  LC_ALL=C apt-cache policy "${names[@]}" | awk '
+    /^php/ { v = $1; sub(/^php/, "", v); sub(/-fpm:.*/, "", v) }
+    /^  Candidate:/ && $2 != "(none)" { print v, $2 }'
+}
+
+# panel_php_versions REPO_ROOT — those the panel can run on, newest first (see johnny_php.py).
+panel_php_versions() {
+  php_candidates | python3 "$1/scripts/johnny_php.py" "$1/panel"
+}
+
+# caddy_php_version — the php-fpm that Caddy talks to; empty when there is none.
+caddy_php_version() {
+  grep -rhoE 'php[0-9]+\.[0-9]+-fpm\.sock' /etc/caddy 2>/dev/null | head -n1 | sed -E 's/php([0-9.]+)-fpm\.sock/\1/' || true
 }
