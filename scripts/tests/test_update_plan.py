@@ -193,6 +193,27 @@ class UpdatePlanTest(unittest.TestCase):
         self.assertFalse(status["system"]["auto"])
         self.assertEqual(self.run_updater("auto", "maybe").returncode, 2)
 
+    # --- from the panel
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes in any directory: nothing looks read-only")
+    def test_a_read_only_etc_is_left_through_a_unit_of_its_own(self) -> None:
+        self.install(self.commit("1.1.0", "one"))
+        stub = self.tmp / "bin/systemd-run"
+        stub.parent.mkdir()
+        stub.write_text('#!/bin/sh\nfor a in "$@"; do echo "$a"; done\nexit 7\n')
+        stub.chmod(0o755)
+        (self.root / "etc").chmod(0o555)
+        self.addCleanup((self.root / "etc").chmod, 0o755)
+        env = {**os.environ, "JOHNNY_UPDATE_SANDBOX": str(self.root), "PATH": f"{stub.parent}:{os.environ['PATH']}"}
+
+        result = subprocess.run(["bash", str(UPDATER), "channel", "beta"], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 7)
+        self.assertEqual(result.stdout.split("\n")[-6:-1], ["JOHNNY_UPDATE_DETACHED=1", "/usr/local/bin/johnny", "update", "channel", "beta"])
+
+        # In that unit it goes on, whatever /etc looks like.
+        result = subprocess.run(["bash", str(UPDATER), "status"], env={**env, "JOHNNY_UPDATE_DETACHED": "1"}, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
