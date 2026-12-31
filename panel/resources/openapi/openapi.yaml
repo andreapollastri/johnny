@@ -835,7 +835,7 @@ components:
           description: The bucket at the other provider, or a folder of the SFTP server (`backups/media`, `/srv/backups`)
         local_bucket:
           type: string
-          description: The bucket on Johnny. An import creates it when missing; an export needs it to exist.
+          description: Johnny bucket. Imports create missing buckets. For exports, use `*` for all buckets in separate destination folders. Mirror buckets are always excluded.
         prefix:
           type: string
           nullable: true
@@ -948,6 +948,7 @@ components:
           type: string
         local_bucket:
           type: string
+          description: For exports, `*` selects all current buckets on each run, one destination folder per bucket. Mirror buckets are always excluded.
         prefix:
           type: string
           nullable: true

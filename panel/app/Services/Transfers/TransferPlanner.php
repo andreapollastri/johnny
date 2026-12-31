@@ -15,7 +15,9 @@ use Illuminate\Validation\ValidationException;
  */
 class TransferPlanner
 {
-    public const LOCAL_BUCKET = '/^[a-z0-9][a-z0-9._-]{1,254}$/';
+    private const BUCKET_NAME = '[a-z0-9][a-z0-9._-]{1,254}';
+
+    public const LOCAL_BUCKET = '/^'.self::BUCKET_NAME.'$/';
 
     public const REMOTE_BUCKET = '/^[A-Za-z0-9][A-Za-z0-9._-]{1,254}$/';
 
@@ -39,8 +41,8 @@ class TransferPlanner
             'direction' => ['required', Rule::in([Transfer::IMPORT, Transfer::EXPORT])],
             'connection_id' => ['required', 'integer', Rule::exists('remote_connections', 'id')],
             'remote_bucket' => ['required', 'string', 'regex:'.self::REMOTE_LOCATION],
-            'local_bucket' => ['required', 'string', 'regex:'.self::LOCAL_BUCKET],
-            'prefix' => ['nullable', 'string', 'max:1024'],
+            'local_bucket' => ['required', 'string', 'regex:/^(?:\*|'.self::BUCKET_NAME.')$/'],
+            'prefix' => ['nullable', 'string', 'max:1024', 'not_regex:#(?:^|/)\.\.(?:/|$)#'],
             'mode' => ['required', Rule::in([Transfer::COPY, Transfer::SYNC])],
             'create_bucket' => ['nullable', 'boolean'],
         ];
@@ -91,8 +93,16 @@ class TransferPlanner
      */
     public function prepareLocalBucket(string $direction, string $bucket): void
     {
-        if ($direction === Transfer::IMPORT && BucketMirror::isMirrorBucket($bucket)) {
-            throw ValidationException::withMessages(['local_bucket' => 'This bucket is a mirror: only Johnny writes to it. Import into another bucket.']);
+        if ($bucket === '*') {
+            if ($direction !== Transfer::EXPORT) {
+                throw ValidationException::withMessages(['local_bucket' => 'Only exports can use * for all buckets.']);
+            }
+
+            return;
+        }
+
+        if (BucketMirror::isMirrorBucket($bucket)) {
+            throw ValidationException::withMessages(['local_bucket' => 'Mirror buckets cannot be transferred.']);
         }
 
         if ($direction === Transfer::IMPORT) {

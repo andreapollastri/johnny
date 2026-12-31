@@ -37,6 +37,20 @@ class RcloneProgress
     /** @var list<string> */
     private array $log = [];
 
+    /** @var array<string, int> Counters from completed rclone processes in this export. */
+    private array $offsets = [];
+
+    public function startBucket(string $bucket): void
+    {
+        $this->remember("Exporting bucket {$bucket}");
+        $this->lastError = null;
+        $this->totalBytes = $this->bytes;
+        $this->totalTransfers = $this->transfers;
+        foreach (['bytes', 'totalBytes', 'transfers', 'totalTransfers', 'checks', 'deletes', 'errors'] as $name) {
+            $this->offsets[$name] = $this->$name;
+        }
+    }
+
     public function feed(string $chunk): void
     {
         if ($chunk === '') {
@@ -120,6 +134,11 @@ class RcloneProgress
      */
     private function stats(array $stats): void
     {
+        foreach ($this->offsets as $name => $offset) {
+            if (isset($stats[$name])) {
+                $stats[$name] += $offset;
+            }
+        }
         $this->bytes = (int) ($stats['bytes'] ?? $this->bytes);
         $this->totalBytes = (int) ($stats['totalBytes'] ?? $this->totalBytes);
         $this->transfers = (int) ($stats['transfers'] ?? $this->transfers);

@@ -1,4 +1,4 @@
-# Johnny 2.5.2 — the documentation
+# Johnny 2.5.3 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -1014,7 +1014,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own server: buckets, keys, mirrors no key can erase, backup checks, alerts, public buckets and an audit log, in a clean web panel with a JSON API. Open source, one script to install, nothing to rent.
 
-v2.5.2Public buckets, usage charts, mirrors no key can erase
+v2.5.3Public buckets, usage charts, mirrors no key can erase
  Your own S3on one server.
 
  Johnny turns a server of yours into S3-compatible object storage: Garage underneath, HTTPS, backups, mirrors and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — your tools keep working, your data stays in the country you pick, and nothing is billed per gigabyte.
@@ -2077,6 +2077,10 @@ The buckets at the provider — or the folders of the SFTP server — with their
 A new transfer
 
  Direction — in imports into Johnny, from a bucket at the other provider to a bucket here; out exports from a bucket here to one there.
+
+ All buckets — for Out, enter * in Bucket on Johnny. Johnny checks the list on each run, so a scheduled export automatically includes new buckets. Mirror buckets are always excluded from transfers, even by name. The original buckets are included.
+
+ Each bucket gets its own folder at the destination. For example, media/photo.jpg goes to offsite/media/photo.jpg in the remote bucket offsite. A folder filter applies inside each bucket. In Mirror mode, deletions stay inside the corresponding destination folders. If a bucket disappears from Johnny, its remote folder stays in place.
 
  Buckets — the connection, the bucket there and the bucket on Johnny: an existing one, or a new name Johnny creates. Exporting to an S3 provider can create the bucket there too, if the key may. Optionally only one folder, such as uploads/2026/; files keep the same path at the destination.
 

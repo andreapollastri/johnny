@@ -50,6 +50,11 @@
     if (transferForm) {
         var showFor = function () {
             var direction = transferForm.querySelector('input[name="direction"]:checked');
+            var allBuckets = transferForm.querySelector('#local-buckets option[value="*"]');
+            allBuckets.disabled = !direction || direction.value !== 'export';
+            if (allBuckets.disabled && transferForm.elements.local_bucket.value === '*') {
+                transferForm.elements.local_bucket.value = '';
+            }
             var mode = transferForm.querySelector('input[name="mode"]:checked');
             transferForm.querySelectorAll('[data-when-direction]').forEach(function (node) {
                 node.hidden = !direction || node.getAttribute('data-when-direction') !== direction.value;

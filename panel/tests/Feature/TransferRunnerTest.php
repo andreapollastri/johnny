@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Models\BucketMirror;
 use App\Models\Transfer;
+use App\Services\JohnnyCliService;
+use App\Services\Transfers\SyncScheduler;
 use App\Services\Transfers\TransferRunner;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
@@ -59,6 +62,58 @@ class TransferRunnerTest extends TestCase
             && in_array('src:cernusco-media', $process->command, true)
             && in_array('dst:media', $process->command, true)
             && ($process->environment['RCLONE_CONFIG_SRC_SECRET_ACCESS_KEY'] ?? null) === 'remote-secret');
+    }
+
+    public function test_each_scheduled_export_refreshes_the_bucket_list_and_isolates_sync_deletions(): void
+    {
+        Process::fake(['*' => Process::describe()->errorOutput(self::STATS)->exitCode(0)]);
+        $this->mock(JohnnyCliService::class)->shouldReceive('listAllBucketNamesFromGarage')->twice()
+            ->andReturn(['media', 'media-mirror'], ['media', 'media-mirror', 'photos']);
+        BucketMirror::create(['bucket' => 'media', 'mirror_bucket' => 'media-mirror', 'rules' => []]);
+        $sync = $this->makeSync($this->makeConnection(), ['local_bucket' => '*', 'mode' => 'sync', 'prefix' => 'images/']);
+        $scheduler = app(SyncScheduler::class);
+        $runner = $this->runner();
+        $runner->run($first = $scheduler->start($sync));
+        $runner->run($second = $scheduler->start($sync));
+
+        $this->assertSame(2, $first->refresh()->files_done);
+        $this->assertSame(Transfer::COMPLETED, $second->refresh()->status);
+        $this->assertSame(4, $second->files_done);
+        $this->assertSame(8192, $second->bytes_done);
+        Process::assertRanTimes(fn (PendingProcess $p) => $this->isRclone($p), 3);
+        foreach (['media', 'photos'] as $name) {
+            Process::assertRan(fn (PendingProcess $p) => array_slice($p->command, 1, 3) === [
+                'sync', "src:{$name}/images", "dst:media-offsite/{$name}/images",
+            ]);
+        }
+    }
+
+    public function test_a_queued_transfer_cannot_use_a_bucket_that_has_become_a_mirror(): void
+    {
+        Process::fake();
+        $transfer = $this->makeTransfer($this->makeConnection(), ['direction' => Transfer::EXPORT, 'local_bucket' => 'media-mirror']);
+        BucketMirror::create(['bucket' => 'media', 'mirror_bucket' => 'media-mirror', 'rules' => []]);
+        $this->runner()->run($transfer);
+        $this->assertSame(Transfer::FAILED, $transfer->refresh()->status);
+        Process::assertDidntRun(fn (PendingProcess $p) => $this->isRclone($p));
+    }
+
+    public function test_an_sftp_export_continues_after_a_bucket_fails_and_reports_the_failure(): void
+    {
+        Process::fake([
+            '*src:media*' => Process::describe()->errorOutput(self::FAILED)->exitCode(1),
+            '*' => Process::describe()->errorOutput(self::STATS)->exitCode(0),
+        ]);
+        $this->mock(JohnnyCliService::class)->shouldReceive('listAllBucketNamesFromGarage')->andReturn(['media', 'photos']);
+        $connection = $this->makeConnection(['provider' => 'sftp', 'endpoint' => 'sftp://example.org', 'secret_access_key' => '']);
+        $transfer = $this->makeTransfer($connection, [
+            'direction' => Transfer::EXPORT, 'local_bucket' => '*', 'remote_bucket' => '/srv/backups', 'dry_run' => true,
+        ]);
+        $this->runner()->run($transfer);
+        $this->assertSame(Transfer::FAILED, $transfer->refresh()->status);
+        $this->assertStringContainsString('media:', $transfer->message);
+        Process::assertRan(fn (PendingProcess $p) => in_array('dst:/srv/backups/photos', $p->command, true)
+            && in_array('--dry-run', $p->command, true));
     }
 
     public function test_a_failed_transfer_keeps_the_last_error(): void

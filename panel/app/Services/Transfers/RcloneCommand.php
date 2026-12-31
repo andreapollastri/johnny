@@ -19,7 +19,7 @@ class RcloneCommand
     /**
      * @return array{argv: list<string>, env: array<string, string>}
      */
-    public static function forTransfer(Transfer $transfer, RemoteConnection $connection): array
+    public static function forTransfer(Transfer $transfer, RemoteConnection $connection, ?string $exportBucket = null): array
     {
         $provider = StorageProviders::get($connection->provider);
 
@@ -33,7 +33,7 @@ class RcloneCommand
                 'key' => (string) config('services.garage.key'),
                 'secret' => (string) config('services.garage.secret'),
             ],
-            localBucket: $transfer->local_bucket,
+            localBucket: $exportBucket ?? $transfer->local_bucket,
             remote: $connection->isSftp() ? ['sftp' => self::sftpSettings($connection)] : [
                 'provider' => $provider['rclone'],
                 'endpoint' => (string) $connection->endpoint,
@@ -42,7 +42,7 @@ class RcloneCommand
                 'secret' => (string) $connection->secret_access_key,
                 'path_style' => (bool) $connection->path_style,
             ],
-            remoteBucket: $transfer->remote_bucket,
+            remoteBucket: $transfer->remote_bucket.($exportBucket === null ? '' : '/'.$exportBucket),
             prefix: (string) $transfer->prefix,
             dryRun: (bool) $transfer->dry_run,
             createBucket: (bool) $transfer->create_bucket,

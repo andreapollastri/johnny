@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BucketMirror;
 use App\Models\RemoteConnection;
 use App\Models\Sync;
 use App\Models\Transfer;
@@ -69,7 +70,7 @@ class TransferController extends Controller
         $direction = $request->query('direction') === Transfer::EXPORT ? Transfer::EXPORT : Transfer::IMPORT;
 
         try {
-            $localBuckets = array_column($this->garage->listBuckets(), 'name');
+            $localBuckets = array_diff(array_column($this->garage->listBuckets(), 'name'), array_keys(BucketMirror::mirrorBuckets()));
         } catch (\Throwable) {
             $localBuckets = [];
         }
@@ -149,6 +150,12 @@ class TransferController extends Controller
 
         foreach (array_unique($validated['buckets']) as $remoteBucket) {
             $localBucket = strtolower($remoteBucket);
+
+            if (BucketMirror::isMirrorBucket($localBucket)) {
+                $skipped[] = "{$remoteBucket} (mirror buckets cannot be transferred)";
+
+                continue;
+            }
 
             $error = preg_match(TransferPlanner::LOCAL_BUCKET, $localBucket)
                 ? $this->johnny->ensureBucket($localBucket)
