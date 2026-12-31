@@ -1,5 +1,6 @@
 {{-- The Public tab of a bucket (admins): its address, its domain and certificate, its cache. --}}
 @use('App\Models\PublicBucket')
+@use('App\Public\ReadyPages')
 
 @php
     $rows = old('rules', $public?->rules ?? []);
@@ -67,12 +68,57 @@
         </div>
         <div class="field">
             <label for="public-index">Index document</label>
-            <input type="text" id="public-index" name="index_document" class="input-mono" value="{{ old('index_document', $public?->index_document ?? 'index.html') }}" maxlength="200" required>
+            <input type="text" id="public-index" name="index_document" class="input-mono" value="{{ old('index_document', $public?->index_document ?? PublicBucket::INDEX_DOCUMENT) }}" maxlength="200" required>
             <p class="field-hint">Served for a folder: <code>/docs/</code> is <code>/docs/index.html</code>. For a static website.</p>
         </div>
         <div class="field">
-            <label for="public-error">Error document <span class="muted text-sm">— optional</span></label>
-            <input type="text" id="public-error" name="error_document" class="input-mono" value="{{ old('error_document', $public?->error_document) }}" maxlength="200" placeholder="404.html">
+            <label for="public-error">Error document</label>
+            <input type="text" id="public-error" name="error_document" class="input-mono" value="{{ old('error_document', $public?->error_document ?? PublicBucket::ERROR_DOCUMENT) }}" maxlength="200" placeholder="404.html">
+            <p class="field-hint">Served, with the status 404, for what is not there.</p>
+            @error('error_document') <p class="field-error">{{ $message }}</p> @enderror
+        </div>
+    </div>
+
+    @php($theme = old('page_theme', $public?->page_theme ?? 'auto'))
+    <h3 class="mt-3">Ready-made pages</h3>
+    <p class="field-hint">What visitors see for as long as the bucket has no page of its own. Nothing is written in the bucket: upload a file with the name of the index or error document, and yours takes over within seconds.</p>
+    <div class="ready-pages" data-ready-pages>
+        @foreach ([
+            ReadyPages::INDEX => ['First page', $public?->index_document ?? PublicBucket::INDEX_DOCUMENT, 'At the address of the bucket, instead of an error.'],
+            ReadyPages::ERROR => ['404 page', $public?->error_document ?? PublicBucket::ERROR_DOCUMENT, 'For links to files that are not there.'],
+        ] as $page => [$label, $document, $hint])
+            @php($own = ($readyPages[$page] ?? true) === false)
+            <div @class(['ready-page', 'is-own' => $own])>
+                <div class="ready-page-frame">
+                    <iframe srcdoc="{{ app(ReadyPages::class)->html($page, $theme) }}" title="{{ $label }}, a preview" sandbox="allow-scripts" loading="lazy" tabindex="-1"></iframe>
+                </div>
+                <div class="ready-page-text">
+                    <strong>{{ $label }}</strong>
+                    @if ($own)
+                        <span class="badge">yours is shown</span>
+                    @elseif ($public && $readyPages)
+                        <span class="badge badge-ok">shown now</span>
+                    @endif
+                    <p class="field-hint">
+                        @if ($own)
+                            Visitors get <code>{{ $document }}</code>, which is in the bucket. Delete it and purge the cache to have this one back.
+                        @else
+                            {{ $hint }} Yours: <code>{{ $document }}</code>.
+                        @endif
+                        <a href="{{ route('public.preview', ['page' => $page, 'theme' => $theme]) }}" target="_blank" rel="noopener" data-ready-link>Open it</a>
+                    </p>
+                </div>
+            </div>
+        @endforeach
+    </div>
+    <div class="form-grid">
+        <div class="field">
+            <label for="public-theme">Their look</label>
+            <select id="public-theme" name="page_theme" data-ready-theme>
+                @foreach (ReadyPages::THEMES as $value => $label)
+                    <option value="{{ $value }}" @selected($value === $theme)>{{ $label }}</option>
+                @endforeach
+            </select>
         </div>
     </div>
 

@@ -44,6 +44,7 @@ TXT, 'bash') ?>
 
 <h2 id="freeze">Frozen history</h2>
 <p>A run that would delete or overwrite <strong>more than a quarter</strong> of the files of the copy (with at least 4 files), or that finds the bucket emptied, <strong>freezes the mirror</strong>: the run still moves the old files into the history, but nothing in the history expires any more, and the admins are notified (<em>A mirror froze its history after mass changes</em>). It stays frozen until an admin checks the bucket and presses <em>Unlock</em>; then the history expires again as the rules say.</p>
+<p>A bucket <a href="/docs/buckets/#empty">emptied from the panel</a> does not freeze its mirror: an admin asked for it. The run moves the files into the history, where they stay for the days of the rules. Deletions made by anybody else in the meantime still count.</p>
 <p>Smaller waves — 10% by default — send <em>Many files deleted or overwritten</em> without freezing. See <a href="/docs/notifications/#activity">Unusual activity</a>.</p>
 
 <h2 id="restore">Getting files back</h2>

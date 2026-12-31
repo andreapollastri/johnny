@@ -18,6 +18,9 @@ return [
     ['', 'An update failed', 'Yes'],
     ['', 'A <a href="/docs/backup-checks/">backup check</a> did not pass', 'Yes'],
     ['', 'A <a href="/docs/mirrors/">mirror</a> run failed', 'Yes'],
+    ['', 'An operation on files failed: emptying, deleting, a ZIP', 'Yes'],
+    ['Operations on files', 'A bucket is being emptied from the panel · was emptied, or the operation was stopped', 'Yes'],
+    ['', 'A folder was deleted, a ZIP is ready or was extracted — in the bell, only for the person who asked', 'Yes'],
     ['Space and quotas', 'The disk is almost full (90%)', 'Yes'],
     ['', 'A bucket is near its size limit (90%)', 'Yes'],
     ['Updates', 'A new version is available · Johnny was updated', 'Yes'],
@@ -32,7 +35,7 @@ return [
 <p><em>Settings → Notifications</em> has three tabs: <em>Channels</em>, <em>In the panel</em> (the events of the bell) and <em>Unusual activity</em> (its thresholds).</p>
 
 <h2 id="bell">The bell</h2>
-<p>The bell in the bar counts what you have not read; the list opens at <em>Notifications</em>, with each entry linking to what it is about. Admins get the events picked in <em>Settings → Notifications → In the panel</em>; users get the size-limit warnings of their own buckets.</p>
+<p>The bell in the bar counts what you have not read; the list opens at <em>Notifications</em>, with each entry linking to what it is about. Admins get the events picked in <em>Settings → Notifications → In the panel</em>; users get the size-limit warnings of their own buckets, and hear when one is emptied.</p>
 
 <h2 id="channels">Channels</h2>
 <p><em>Settings → Notifications</em>, <em>Add a channel</em>: give it a name, the type, where it goes and the events it wants. <em>Send a test</em> checks it at once; a channel whose last message failed says why.</p>
@@ -61,6 +64,7 @@ TXT, 'php') ?>
   <li>there are <strong>1,000 delete calls</strong>, or 10,000 uploads and copies, across all buckets;</li>
   <li>a <a href="/docs/mirrors/">mirror</a> run finds <strong>10%</strong> of its copy deleted or overwritten since the last one (from 25% the mirror also freezes its history).</li>
 </ul>
+<p><a href="/docs/buckets/#empty">Emptying a bucket from the panel</a> is not unusual: an admin asked for it, typing the name. Its deletions are left out of these counts, for that bucket and that time only, and it sends its own two notifications.</p>
 <p>Each number is in <em>Settings → Notifications → Unusual activity</em>. The calls need Garage’s metrics token in <code>panel/.env</code> (<code>GARAGE_METRICS_TOKEN</code>), which the 2.3 update writes from <code>/etc/johnny/garage.toml</code>; without it, the drops in the buckets are still watched.</p>
 <?php },
 ];

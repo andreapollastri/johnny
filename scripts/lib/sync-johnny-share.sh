@@ -16,6 +16,9 @@ sync_johnny_share() {
       install -m 0755 "${SCRIPT_DIR}/${f}" "${SHARE}/scripts/${f}"
     fi
   done
+  # The ready-made pages of public buckets, next to johnny_public.py.
+  install -d -m 0755 "${SHARE}/scripts/public-pages"
+  install -m 0644 "${SCRIPT_DIR}/public-pages"/*.html "${SHARE}/scripts/public-pages/"
   shopt -s nullglob
   for f in "${SCRIPT_DIR}/lib"/*.sh; do
     install -m 0755 "$f" "${SHARE}/scripts/lib/$(basename "$f")"

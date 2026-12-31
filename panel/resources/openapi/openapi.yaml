@@ -390,9 +390,17 @@ components:
         index_document:
           type: string
           default: index.html
+          description: Served for the bucket and its folders; without it in the bucket, visitors get a ready-made page
         error_document:
           type: string
           nullable: true
+          default: 404.html
+          description: Served with the status 404; without it in the bucket, visitors get a ready-made page
+        page_theme:
+          type: string
+          enum: [auto, light, dark]
+          default: auto
+          description: The look of the two ready-made pages; auto follows the visitor's device
         cache_ttl:
           type: integer
           default: 3600
@@ -427,6 +435,14 @@ components:
             message:
               type: string
               nullable: true
+            ready_pages:
+              type: object
+              description: Which ready-made pages visitors get now, because the bucket has no such document. Only when one bucket is asked for.
+              properties:
+                index:
+                  type: boolean
+                error:
+                  type: boolean
 
     Quotas:
       type: object

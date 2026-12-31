@@ -183,33 +183,31 @@
             <button type="button" class="btn btn-danger" disabled>Delete bucket</button>
         </div>
     @else
-        <div class="danger-row">
-            <div>
-                <h3>Empty this bucket</h3>
-                <p>Permanently delete all files and folders. The bucket, its settings and access keys stay in place.</p>
-                <p id="empty-status" role="status" aria-live="polite"></p>
+        @if ($emptying)
+            <div class="danger-row">
+                <div>
+                    <h3>Empty this bucket</h3>
+                    <p>{{ $bucket }} is being emptied. A notification says when it ends.</p>
+                </div>
+                <form method="POST" action="{{ route('operations.cancel', $emptying) }}">
+                    @csrf
+                    <button type="submit" class="btn" @disabled($emptying->cancel_requested_at)>Stop</button>
+                </form>
             </div>
-            <button type="button" class="btn btn-danger" data-dialog-open="#empty-bucket">Empty bucket</button>
-        </div>
-        <dialog id="empty-bucket" aria-labelledby="empty-title">
-            <form method="dialog" data-empty-url="{{ route('buckets.empty', $bucket) }}">
-                <div class="dialog-body">
-                    <h2 class="dialog-title" id="empty-title">Empty {{ $bucket }}?</h2>
-                    <p>This cannot be undone. Pause uploads and syncs first. Keep this page open until the bucket is empty.</p>
-                    <div class="field mt-3">
-                        <label for="empty-confirmation">Type <strong>{{ $bucket }}</strong> to confirm</label>
-                        <input type="text" name="confirmation" id="empty-confirmation" data-expected="{{ $bucket }}" required autocomplete="off" spellcheck="false" autofocus>
-                    </div>
+        @else
+            <form method="POST" action="{{ route('buckets.empty', $bucket) }}" class="danger-row"
+                  data-confirm-title="Empty {{ $bucket }}?" data-confirm-label="Delete all files and folders" data-confirm-danger data-confirm-type="{{ $bucket }}" data-confirm-field="confirmation"
+                  data-confirm="Everything in it now is deleted, in the background: this cannot be undone. Files uploaded from now on stay.{{ $mirror ? ' The copies in its mirror go to the history, and are kept as long as its rules say.' : '' }}">
+                @csrf
+                @method('DELETE')
+                <input type="hidden" name="confirmation">
+                <div>
+                    <h3>Empty this bucket</h3>
+                    <p>Permanently delete all files and folders. The bucket, its settings and access keys stay in place.</p>
                 </div>
-                <div class="dialog-actions">
-                    <button type="button" class="btn" data-dialog-close>Cancel</button>
-                    <button type="submit" class="btn btn-danger" disabled>Delete all files and folders</button>
-                </div>
+                <button type="submit" class="btn btn-danger">Empty bucket</button>
             </form>
-        </dialog>
-        @push('scripts')
-            <script src="{{ asset('js/empty-bucket.js') }}?v={{ filemtime(public_path('js/empty-bucket.js')) }}" defer></script>
-        @endpush
+        @endif
         <form method="POST" action="{{ route('buckets.destroy', $bucket) }}" class="danger-row"
               data-confirm-title="Delete {{ $bucket }}?" data-confirm-label="Delete the bucket" data-confirm-danger data-confirm-type="{{ $bucket }}"
               data-confirm="The bucket must be empty. Its keys keep existing; they only lose this bucket.{{ $mirror ? ' Its mirror, '.$mirror->mirror_bucket.', is deleted with it, history included.' : '' }}">

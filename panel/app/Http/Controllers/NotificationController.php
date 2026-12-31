@@ -28,10 +28,11 @@ class NotificationController extends Controller
 
         $url = $notification->data['url'] ?? null;
 
-        // Only pages of this panel: a notification never sends anyone elsewhere.
-        return is_string($url) && str_starts_with($url, rtrim((string) config('app.url'), '/').'/')
-            ? redirect()->to($url)
-            : redirect()->route('notifications.index');
+        // Only pages of this panel, by path ("/buckets/media", never "//elsewhere") or by its whole
+        // address: a notification never sends anyone elsewhere.
+        $here = is_string($url) && (preg_match('~^/(?![/\\\\])~', $url) || str_starts_with($url, rtrim((string) config('app.url'), '/').'/'));
+
+        return $here ? redirect()->to($url) : redirect()->route('notifications.index');
     }
 
     public function readAll(Request $request): RedirectResponse

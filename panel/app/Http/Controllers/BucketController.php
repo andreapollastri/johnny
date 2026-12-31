@@ -7,9 +7,12 @@ use App\Metrics\BucketMetrics;
 use App\Metrics\S3AccessLog;
 use App\Mirror\Mirrors;
 use App\Models\BucketMirror;
+use App\Models\Operation;
 use App\Models\PublicBucket;
+use App\Operations\Failure;
+use App\Operations\Operations;
 use App\Public\PublicBuckets;
-use App\Services\BucketEmptier;
+use App\Public\ReadyPages;
 use App\Services\GarageS3;
 use App\Services\GlobalKeys;
 use App\Services\JohnnyCliService;
@@ -29,7 +32,7 @@ class BucketController extends Controller
     /** Objects per page in the file browser. */
     private const PAGE_SIZE = 200;
 
-    private const TABS = ['objects', 'usage', 'keys', 'settings', 'public', 'mirror', 'connect'];
+    private const TABS = ['objects', 'usage', 'keys', 'connect', 'public', 'mirror', 'settings'];
 
     public function __construct(
         private GarageS3 $garage,
@@ -192,6 +195,8 @@ class BucketController extends Controller
             'sections' => $sections,
             'public' => $public,
             'publicState' => $publicState,
+            // Null when Garage does not say: the page only leaves out which of the two visitors see now.
+            'readyPages' => $tab === 'public' ? rescue(fn () => app(ReadyPages::class)->shown($bucket, $public)) : null,
             'range' => $range,
             'metrics' => $metrics,
             'callsLogged' => $tab === 'usage' && is_readable(S3AccessLog::path()),
@@ -201,6 +206,7 @@ class BucketController extends Controller
             'chunkBytes' => $this->uploadChunkBytes(),
             'shareLifetimes' => ObjectController::SHARE_LIFETIMES,
             'isAdmin' => $request->user()->isAdmin(),
+            'emptying' => Operation::query()->active()->where('type', Operation::EMPTY)->where('bucket', $bucket)->latest('id')->first(),
         ]);
     }
 
@@ -238,19 +244,23 @@ class BucketController extends Controller
         return redirect()->route('buckets.show', $name)->with('status', "Bucket \"{$name}\" created.");
     }
 
-    public function emptyBucket(Request $request, string $bucket, BucketEmptier $emptier): JsonResponse
+    /** Delete every object, in the background: the page can be closed. */
+    public function emptyBucket(Request $request, string $bucket, Operations $operations): JsonResponse|RedirectResponse
     {
         $request->validate(['confirmation' => ['required', 'string', Rule::in([$bucket])]], [
             'confirmation.in' => 'Type the exact bucket name to confirm.',
         ]);
 
         try {
-            return response()->json($emptier->batch($bucket));
-        } catch (\DomainException $e) {
-            return response()->json(['message' => $e->getMessage()], 403);
-        } catch (\Throwable $e) {
-            return response()->json(['message' => $e->getMessage()], 502);
+            $operation = $operations->emptyBucket($bucket, $request->user());
+        } catch (Failure $e) {
+            return $request->expectsJson() ? response()->json(['message' => $e->getMessage()], 403) : back()->withErrors(['error' => $e->getMessage()]);
         }
+
+        return $request->expectsJson()
+            ? response()->json(['operation' => $operation->toStatus()], 202)
+            // The page says it, and how far it is.
+            : redirect()->route('buckets.show', ['bucket' => $bucket, 'tab' => 'settings', 'section' => 'danger']);
     }
 
     public function destroy(string $bucket): RedirectResponse
@@ -269,6 +279,7 @@ class BucketController extends Controller
         DB::table('bucket_user')->where('bucket', $bucket)->delete();
         $this->mirrors->bucketDeleted($bucket);
         app(PublicBuckets::class)->bucketDeleted($bucket);
+        app(Operations::class)->bucketDeleted($bucket);
 
         return redirect()->route('buckets.index')->with('status', "Bucket \"{$bucket}\" deleted.");
     }

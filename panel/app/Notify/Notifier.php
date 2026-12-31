@@ -90,6 +90,12 @@ final class Notifier
             return;
         }
 
+        if ($alert->userId !== null) {
+            Notification::send(User::query()->whereKey($alert->userId)->get(), new PanelAlert($alert));
+
+            return;
+        }
+
         // Admins hear about everything they asked for; a user, about the buckets assigned to them.
         $recipients = User::query()->where('role', Role::ADMIN)->get();
 

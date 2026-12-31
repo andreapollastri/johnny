@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\PublicBucket;
 use App\Public\PublicBuckets;
+use App\Public\ReadyPages;
 use App\Services\JohnnyCliService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /**
  * The Public tab of a bucket, for admins: make it public, its domain, its cache, the purge.
@@ -16,6 +18,7 @@ class PublicBucketController extends Controller
     public function __construct(
         private PublicBuckets $publics,
         private JohnnyCliService $johnny,
+        private ReadyPages $pages,
     ) {}
 
     public function update(Request $request, string $bucket): RedirectResponse
@@ -36,6 +39,14 @@ class PublicBucketController extends Controller
         return $this->back($bucket)->with('status', $public->status === PublicBucket::APPLIED
             ? ($current ? 'Saved.' : "{$bucket} is public at {$public->url()}")
             : 'Saved, but the server could not be set up: see below.');
+    }
+
+    /** A ready-made page as visitors see it. */
+    public function preview(Request $request, string $page): Response
+    {
+        return response($this->pages->html($page, (string) $request->query('theme', 'auto')))->withHeaders([
+            'Content-Security-Policy' => "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+        ]);
     }
 
     public function purge(Request $request, string $bucket): RedirectResponse

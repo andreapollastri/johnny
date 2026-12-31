@@ -118,9 +118,21 @@ fi
 source "${SCRIPT_DIR}/lib/johnny-public-cache.sh"
 public_cache_ready || ensure_public_cache
 
+# What the web servers have of the public buckets, as this version writes it.
+if [[ -f "$PANEL_DIR/.env" ]]; then
+  run_wwwdata php "$PANEL_DIR/artisan" johnny:public:apply || true
+fi
+
 # The newest PHP the panel supports. Where it cannot be used yet the panel keeps its own, and the
 # next Johnny or server update tries again.
 bash "$SCRIPT_DIR/switch-php.sh" "$REPO_ROOT" || true
+
+# The queue workers of long operations on buckets, on the code just installed and that PHP.
+if [[ -f "$PANEL_DIR/.env" ]]; then
+  # shellcheck source=lib/johnny-worker.sh
+  source "${SCRIPT_DIR}/lib/johnny-worker.sh"
+  ensure_worker "$PANEL_DIR"
+fi
 
 # 4. Re-apply johnny-default + johnny-backup on every bucket (idempotent; includes pre-existing buckets)
 ENSURE_PY="$REPO_ROOT/scripts/ensure-system-keys-on-buckets.py"

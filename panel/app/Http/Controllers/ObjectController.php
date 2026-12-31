@@ -2,9 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Operation;
+use App\Operations\Failure;
+use App\Operations\Operations;
+use App\Operations\ZipContents;
+use App\Operations\ZipNames;
 use App\Services\BucketZipDownload;
-use App\Services\BucketZipExtractor;
 use App\Services\GarageS3;
+use App\Services\ObjectsNotDeleted;
 use App\Support\Format;
 use App\Support\Preview;
 use Illuminate\Http\JsonResponse;
@@ -16,17 +21,24 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ObjectController extends Controller
 {
-    /** Objects removed from one folder by one request; the page says so when a folder holds more. */
-    private const DELETE_FOLDER_LIMIT = 5000;
-
     /** Share-link lifetimes offered, in seconds (SigV4 allows at most 7 days). */
     public const SHARE_LIFETIMES = [3600 => '1 hour', 86400 => '1 day', 259200 => '3 days', 604800 => '7 days'];
 
     /** Unfinished chunked uploads are removed after a day. */
     private const STALE_UPLOAD_SECONDS = 86400;
 
+    /** What the file browser sends about a selection. */
+    private const SELECTION = [
+        'keys' => ['nullable', 'array', 'max:1000'],
+        'keys.*' => ['string', 'max:4096'],
+        'folders' => ['nullable', 'array', 'max:1000'],
+        'folders.*' => ['string', 'max:4096'],
+        'prefix' => ['nullable', 'string', 'max:1024'],
+    ];
+
     public function __construct(
-        private GarageS3 $garage
+        private GarageS3 $garage,
+        private Operations $operations,
     ) {}
 
     /**
@@ -69,8 +81,9 @@ class ObjectController extends Controller
      * One piece of a file. The browser cuts files into chunks smaller than PHP's upload limit and
      * sends them in order; they are appended to a temporary file, and the last one sends the
      * whole file to Garage (in parts, for large files). File size is limited by disk space only.
+     * A ZIP to extract is checked here, then unpacked in the background.
      */
-    public function chunk(Request $request, BucketZipExtractor $extractor, string $bucket): JsonResponse
+    public function chunk(Request $request, string $bucket): JsonResponse
     {
         $validated = $request->validate([
             'extract_zip' => ['sometimes', 'boolean'],
@@ -125,13 +138,7 @@ class ObjectController extends Controller
 
         try {
             if ($validated['extract_zip'] ?? false) {
-                try {
-                    $count = $extractor->extract($bucket, $prefix, $part);
-                } catch (\UnexpectedValueException $e) {
-                    return response()->json(['message' => $e->getMessage()], 422);
-                }
-
-                return response()->json(['done' => true, 'extracted' => $count]);
+                return $this->extract($request, $bucket, $prefix, $name, $part);
             }
 
             $this->garage->uploadFile($bucket, $key, $part, $validated['type'] ?? null);
@@ -142,6 +149,25 @@ class ObjectController extends Controller
         }
 
         return response()->json(['done' => true, 'key' => $key]);
+    }
+
+    private function extract(Request $request, string $bucket, string $prefix, string $name, string $path): JsonResponse
+    {
+        // Every name and size is read before anything is written: a bad ZIP is refused at once.
+        try {
+            $zip = ZipContents::open($path);
+            try {
+                $contents = ZipContents::read($zip, $prefix)->summary();
+            } finally {
+                $zip->close();
+            }
+
+            $operation = $this->operations->extract($bucket, $prefix, $name, $path, $contents, $request->user());
+        } catch (\UnexpectedValueException|Failure $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['done' => true, 'operation' => $operation->toStatus()]);
     }
 
     public function storeFolder(Request $request, string $bucket): RedirectResponse
@@ -163,6 +189,28 @@ class ObjectController extends Controller
         return $this->backToFolder($bucket, $folder)->with('status', 'Folder created.');
     }
 
+    /**
+     * Prepare a ZIP in the background: the folder being looked at, or the files and folders selected.
+     */
+    public function zip(Request $request, string $bucket): JsonResponse|RedirectResponse
+    {
+        $input = $request->validate(self::SELECTION + ['q' => ['nullable', 'string', 'max:1024']]);
+        [$folders, $keys] = $this->selection($input);
+        $prefix = (string) ($input['prefix'] ?? '');
+
+        // The names in the ZIP start from the folder being looked at: everything has to be inside it.
+        foreach ([...$folders, ...$keys] as $path) {
+            abort_unless(str_starts_with($path, $prefix), 422);
+        }
+
+        $operation = $this->operations->zip($bucket, $prefix, $folders || $keys ? '' : (string) ($input['q'] ?? ''), $folders, $keys, $request->user());
+
+        return $this->started($request, $operation, $prefix, 'The ZIP is being prepared.');
+    }
+
+    /**
+     * A ZIP sent while it is made, without a copy on the server: for what does not fit on its disk.
+     */
     public function archive(Request $request, string $bucket, BucketZipDownload $download): StreamedResponse
     {
         $input = $request->validate([
@@ -171,8 +219,6 @@ class ObjectController extends Controller
         ]);
         $prefix = $input['prefix'] ?? '';
         $search = $input['q'] ?? '';
-        $name = $prefix === '' ? $bucket : $bucket.'-'.basename($prefix);
-        $filename = preg_replace('/[^a-zA-Z0-9._-]+/', '-', $name).'.zip';
 
         try {
             $page = $this->garage->recursivePage($bucket, $prefix.$search);
@@ -182,7 +228,7 @@ class ObjectController extends Controller
 
         return response()->streamDownload(function () use ($download, $bucket, $prefix, $search, $page) {
             $download->stream($bucket, $prefix, $search, $page);
-        }, $filename, ['Content-Type' => 'application/zip', 'Cache-Control' => 'private, no-store', 'X-Accel-Buffering' => 'no']);
+        }, ZipNames::file($bucket, $prefix), ['Content-Type' => 'application/zip', 'Cache-Control' => 'private, no-store', 'X-Accel-Buffering' => 'no']);
     }
 
     public function download(Request $request, string $bucket): StreamedResponse
@@ -375,54 +421,62 @@ class ObjectController extends Controller
     }
 
     /**
-     * Delete the selected files and folders (a folder goes with everything inside it).
+     * Delete the selected files and folders (a folder goes with everything inside it). Files alone
+     * go at once; how much a folder holds is not known, so folders go in the background.
      */
-    public function destroyMany(Request $request, string $bucket): RedirectResponse
+    public function destroyMany(Request $request, string $bucket): JsonResponse|RedirectResponse
     {
-        $validated = $request->validate([
-            'keys' => ['nullable', 'array', 'max:1000'],
-            'keys.*' => ['string', 'max:4096'],
-            'folders' => ['nullable', 'array', 'max:100'],
-            'folders.*' => ['string', 'max:4096'],
-            'prefix' => ['nullable', 'string', 'max:1024'],
-        ]);
-
+        $validated = $request->validate(self::SELECTION);
         $prefix = (string) ($validated['prefix'] ?? '');
-        $keys = array_values(array_filter($validated['keys'] ?? [], fn (string $key) => $key !== ''));
-        $folders = array_values(array_filter(
-            array_map(fn (string $folder) => $this->normalizePrefix($folder), $validated['folders'] ?? []),
-            fn (string $folder) => $folder !== '',
-        ));
+        [$folders, $keys] = $this->selection($validated);
 
         if ($keys === [] && $folders === []) {
             return $this->backToFolder($bucket, $prefix)->withErrors(['error' => 'Select at least one file or folder.']);
         }
 
-        $deleted = 0;
-        $truncated = false;
+        if ($folders !== []) {
+            $operation = $this->operations->delete($bucket, $prefix, $folders, $keys, $request->user());
+
+            return $this->started($request, $operation, $prefix, 'The selected items are being deleted.');
+        }
 
         try {
-            if ($keys !== []) {
-                $deleted += $this->garage->deleteObjects($bucket, $keys);
-            }
-
-            foreach ($folders as $folder) {
-                $result = $this->garage->deletePrefix($bucket, $folder, self::DELETE_FOLDER_LIMIT);
-                $deleted += $result['deleted'];
-                $truncated = $truncated || $result['truncated'];
-            }
-        } catch (\Throwable $e) {
+            $deleted = $this->garage->deleteObjects($bucket, $keys);
+        } catch (ObjectsNotDeleted $e) {
             return $this->backToFolder($bucket, $prefix)
                 ->withErrors(['error' => $e->getMessage()])
-                ->with('status', $deleted > 0 ? "Deleted {$deleted} object(s) before the error." : null);
+                ->with('status', $e->deleted > 0 ? "Deleted {$e->deleted} object(s) before the error." : null);
+        } catch (\Throwable $e) {
+            return $this->backToFolder($bucket, $prefix)->withErrors(['error' => $e->getMessage()]);
         }
 
-        $status = $deleted === 1 ? 'Deleted 1 object.' : 'Deleted '.number_format($deleted).' objects.';
-        if ($truncated) {
-            $status .= ' A folder holds more than '.number_format(self::DELETE_FOLDER_LIMIT).' objects: delete it again to continue.';
-        }
+        return $this->backToFolder($bucket, $prefix)
+            ->with('status', $deleted === 1 ? 'Deleted 1 object.' : 'Deleted '.number_format($deleted).' objects.');
+    }
 
-        return $this->backToFolder($bucket, $prefix)->with('status', $status);
+    /**
+     * What is selected in the file browser. A folder is never "": that would be the whole bucket.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{0: list<string>, 1: list<string>} folders, keys
+     */
+    private function selection(array $input): array
+    {
+        return [
+            array_values(array_unique(array_map(
+                fn (string $folder) => str_ends_with($folder, '/') ? $folder : $folder.'/',
+                array_filter($input['folders'] ?? [], fn (string $folder) => trim($folder, '/') !== ''),
+            ))),
+            array_values(array_unique(array_filter($input['keys'] ?? [], fn (string $key) => $key !== ''))),
+        ];
+    }
+
+    /** An operation is under way: the page shows it, wherever the person goes. */
+    private function started(Request $request, Operation $operation, string $prefix, string $status): JsonResponse|RedirectResponse
+    {
+        return $request->expectsJson()
+            ? response()->json(['operation' => $operation->toStatus()], 202)
+            : $this->backToFolder($operation->bucket, $prefix)->with('status', $status);
     }
 
     /**

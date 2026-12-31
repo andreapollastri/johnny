@@ -2,16 +2,20 @@
 
 namespace App\Services;
 
+use App\Operations\ZipWriter;
 use Aws\Result;
-use ZipStream\ZipStream;
 
+/**
+ * A ZIP sent to the browser while it is made, without touching the disk: for the folders too large
+ * for the server to prepare one (see App\Operations\Tasks\BuildZip).
+ */
 class BucketZipDownload
 {
     public function __construct(private GarageS3 $garage) {}
 
     public function stream(string $bucket, string $prefix, string $search, Result $page): void
     {
-        $zip = new ZipStream(defaultDeflateLevel: 1, sendHttpHeaders: false);
+        $zip = new ZipWriter;
         while (true) {
             foreach ($page['Contents'] ?? [] as $object) {
                 $key = $object['Key'];
@@ -19,19 +23,19 @@ class BucketZipDownload
                     continue;
                 }
 
-                $name = $this->archivePath(substr($key, strlen($prefix)));
+                $name = substr($key, strlen($prefix));
+                $modified = isset($object['LastModified']) ? $object['LastModified']->getTimestamp() : 0;
                 if (str_ends_with($key, '/')) {
-                    $zip->addDirectory($name);
+                    $zip->folder($name, $modified);
 
                     continue;
                 }
 
                 $result = $this->garage->streamObject($bucket, $key);
-                $stream = $result['Body'];
                 try {
-                    $zip->addFileFromPsr7Stream($name, $stream, exactSize: $result['ContentLength'] ?? null);
+                    $zip->file($name, $result['Body'], (int) $result['ContentLength'], $modified);
                 } finally {
-                    $stream->close();
+                    $result['Body']->close();
                 }
             }
 
@@ -41,21 +45,5 @@ class BucketZipDownload
             $page = $this->garage->recursivePage($bucket, $prefix.$search, $page['NextContinuationToken']);
         }
         $zip->finish();
-    }
-
-    // S3 keys can contain traversal segments or characters ZIP readers turn into separators.
-    private function archivePath(string $relative): string
-    {
-        $parts = explode('/', rtrim($relative, '/'));
-        foreach ($parts as &$part) {
-            $part = match ($part) {
-                '' => '%00',
-                '.' => '%2E',
-                '..' => '%2E%2E',
-                default => preg_replace_callback('/[\x00-\x1f\x7f%\\\\:*?"<>|]/', fn ($match) => rawurlencode($match[0]), $part),
-            };
-        }
-
-        return implode('/', $parts);
     }
 }

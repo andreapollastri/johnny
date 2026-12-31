@@ -299,6 +299,10 @@ class UpdatesTest extends TestCase
         $this->writeState(['target' => '1.2.0', 'update_available' => true]);
         $this->signIn();
 
-        $this->get('/settings')->assertOk()->assertSee('Updates — 1.2.0 is available')->assertSee('nav-dot', false);
+        $this->get('/settings')->assertOk()->assertSee('1.2.0 is available')->assertSee('nav-dot', false);
+
+        // Nothing to install, nothing to look at.
+        $this->writeState(['target' => '1.2.0', 'update_available' => false]);
+        $this->get('/settings')->assertOk()->assertDontSee('nav-dot', false);
     }
 }

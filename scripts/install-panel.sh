@@ -23,6 +23,8 @@ source "${_SCRIPT_DIR}/lib/johnny-panel-cron.sh"
 source "${_SCRIPT_DIR}/lib/johnny-php-repo.sh"
 # shellcheck source=lib/johnny-public-cache.sh
 source "${_SCRIPT_DIR}/lib/johnny-public-cache.sh"
+# shellcheck source=lib/johnny-worker.sh
+source "${_SCRIPT_DIR}/lib/johnny-worker.sh"
 
 # Never use: sudo -u www-data cmd >file  (redirect runs as root — see lib/johnny-wwwdata.sh).
 
@@ -131,6 +133,9 @@ if [[ -n "$SERVED_PHP" ]]; then
   bash "${REPO_ROOT}/scripts/switch-php.sh" "$REPO_ROOT" || true
   PHP_V="$(caddy_php_version)"
 fi
+
+# supervisor: the queue workers of long operations on buckets, on the PHP chosen above.
+ensure_worker "$PANEL_DIR"
 
 echo "Laravel panel installed at $PANEL_DIR, on PHP ${PHP_V}"
 echo "Next: configure Caddy/nginx (see config/caddy-panel.caddy.example) for $PANEL_DIR/public, with the socket /run/php/php${PHP_V}-fpm.sock"

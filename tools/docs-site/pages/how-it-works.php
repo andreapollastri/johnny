@@ -28,6 +28,7 @@ TXT, 'The pieces') ?>
   <div class="layer"><strong>The <code>johnny</code> CLI</strong><p><code>/usr/local/bin/johnny</code>: Garage’s own commands for buckets, keys and the layout, plus backup targets and the updater. See <a href="/docs/cli/">The CLI</a>.</p></div>
   <div class="layer"><strong>rclone</strong><p>Moves data: transfers and syncs started from the panel, and the nightly backup to SFTP servers. It runs on the server, so data goes from one side to the other without passing through a browser.</p></div>
   <div class="layer"><strong>cron</strong><p><code>/etc/cron.d/johnny-nightly</code> updates the server’s packages at 02:00, installs the newest build of Johnny at 02:30 and backs every bucket up at 03:00. <code>/etc/cron.d/johnny-panel</code> runs the panel’s scheduler every minute, for syncs and keys on all buckets.</p></div>
+  <div class="layer"><strong>supervisor</strong><p>Keeps two workers of the panel running (<code>johnny-worker</code>), for the <a href="/docs/buckets/#operations">operations in the background</a>: emptying a bucket, deleting folders, ZIPs. Every update restarts them on the new code; an operation under way goes on from where it was. Without them the scheduler does the work, one operation at a time.</p></div>
 </div>
 
 <h2 id="keys">The keys Johnny keeps</h2>
@@ -55,6 +56,7 @@ TXT, 'The pieces') ?>
 /var/lib/johnny/                 <span class="c"># Garage's data and metadata</span>
 /etc/cron.d/johnny-nightly       <span class="c"># 02:00 server · 02:30 Johnny · 03:00 backup</span>
 /etc/cron.d/johnny-panel         <span class="c"># the panel's scheduler, every minute</span>
+/etc/supervisor/conf.d/          <span class="c"># johnny-worker.conf: operations in the background</span>
 /etc/sudoers.d/johnny-panel      <span class="c"># what the panel may run</span>
 TXT, 'Files') ?>
 <p>Every file, with what it holds: <a href="/docs/configuration/#files">Configuration</a>.</p>

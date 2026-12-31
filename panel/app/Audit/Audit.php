@@ -44,8 +44,9 @@ final class Audit
             return null;
         }
 
-        foreach (['email', 'name', 'title', 'slug', 'url', 'host'] as $attribute) {
-            $value = $model->getAttribute($attribute);
+        foreach (['email', 'name', 'title', 'slug', 'url', 'host', 'bucket'] as $attribute) {
+            // Asked for by a name it does not have, a model may take one of its methods for a relation.
+            $value = $model->hasAttribute($attribute) ? $model->getAttribute($attribute) : null;
 
             if (is_string($value) && $value !== '') {
                 return mb_substr($value, 0, 255);

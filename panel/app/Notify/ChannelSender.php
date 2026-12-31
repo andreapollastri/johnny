@@ -37,7 +37,7 @@ class ChannelSender
             throw new RuntimeException('No address to send to.');
         }
 
-        $body = $alert->title."\n\n".($alert->body !== '' ? $alert->body."\n\n" : '').($alert->url ? $alert->url."\n\n" : '')
+        $body = $alert->title."\n\n".($alert->body !== '' ? $alert->body."\n\n" : '').($alert->link() ? $alert->link()."\n\n" : '')
             .'— '.config('app.name').', '.config('app.url');
 
         Mail::raw($body, fn ($message) => $message->to($to)->subject('['.config('app.name').'] '.$alert->title));
@@ -53,6 +53,7 @@ class ChannelSender
     {
         $payload = json_encode([
             ...$alert->toArray(),
+            'url' => $alert->link(),
             'app' => config('app.name'),
             'panel' => config('app.url'),
             'sent_at' => now()->toIso8601String(),
@@ -80,7 +81,7 @@ class ChannelSender
 
         $response = Http::timeout(self::TIMEOUT)->asJson()->post("https://api.telegram.org/bot{$token}/sendMessage", [
             'chat_id' => (string) ($settings['chat_id'] ?? ''),
-            'text' => mb_strimwidth($alert->line().($alert->url ? "\n".$alert->url : ''), 0, 4000, '…'),
+            'text' => mb_strimwidth($alert->line().($alert->link() ? "\n".$alert->link() : ''), 0, 4000, '…'),
             'disable_web_page_preview' => true,
         ]);
 
@@ -100,7 +101,7 @@ class ChannelSender
 
     private function text(Alert $alert, string $link): string
     {
-        return $alert->line().($alert->url ? ' '.sprintf($link, $alert->url) : '');
+        return $alert->line().($alert->link() ? ' '.sprintf($link, $alert->link()) : '');
     }
 
     private static function url(string $url): string

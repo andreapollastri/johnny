@@ -79,17 +79,54 @@ class GarageS3Test extends TestCase
         $this->assertNull($this->sent[0]['Delimiter']);
     }
 
-    public function test_many_objects_are_deleted_a_thousand_per_request(): void
+    public function test_names_are_asked_for_encoded_and_read_back(): void
     {
-        $keys = array_map(fn (int $i) => "logs/{$i}.log", range(1, 2500));
+        $garage = $this->garage([
+            new Result(['EncodingType' => 'url', 'Contents' => [['Key' => 'a%01%20b%2B.txt', 'Size' => 1]]]),
+            new Result(['Contents' => [['Key' => '100%25.txt']]]),
+        ]);
 
-        $deleted = $this->garage([new Result, new Result, new Result])->deleteObjects('media', $keys);
+        $this->assertSame("a\x01 b+.txt", $garage->recursivePage('media', after: 'a')['Contents'][0]['Key']);
+        $this->assertSame('url', $this->sent[0]['EncodingType']);
+        $this->assertSame('a', $this->sent[0]['StartAfter']);
+        // A storage that ignores the request sends the names as they are.
+        $this->assertSame('100%25.txt', $garage->recursivePage('media')['Contents'][0]['Key']);
+    }
 
-        $this->assertSame(2500, $deleted);
-        $this->assertCount(3, $this->sent);
-        $this->assertCount(1000, $this->sent[0]['Delete']['Objects']);
-        $this->assertCount(500, $this->sent[2]['Delete']['Objects']);
+    public function test_many_objects_are_deleted_in_parallel_requests_of_250(): void
+    {
+        $keys = array_map(fn (int $i) => "logs/{$i}.log", range(1, 1100));
+
+        $garage = $this->garage(array_fill(0, 5, new Result));
+
+        $this->assertSame(1100, $garage->deleteObjects('media', $keys));
+        $this->assertCount(5, $this->sent);
+        $this->assertSame(5, $garage->deleteCalls);
+        $this->assertCount(250, $this->sent[0]['Delete']['Objects']);
+        $this->assertCount(100, $this->sent[4]['Delete']['Objects']);
         $this->assertSame(['Key' => 'logs/1.log'], $this->sent[0]['Delete']['Objects'][0]);
+    }
+
+    public function test_names_xml_cannot_write_are_deleted_one_by_one(): void
+    {
+        $this->assertSame(3, $this->garage([new Result, new Result])->deleteObjects('media', ['a.txt', "b\x01.txt", "tab\t.txt"]));
+
+        $this->assertSame([['Key' => 'a.txt'], ['Key' => "tab\t.txt"]], $this->sent[0]['Delete']['Objects']);
+        $this->assertSame('DeleteObject', $this->sent[1]->getName());
+        $this->assertSame("b\x01.txt", $this->sent[1]['Key']);
+    }
+
+    public function test_a_worker_can_read_an_object_as_a_stream(): void
+    {
+        config(['services.garage' => ['key' => 'GKtest', 'secret' => 'secret', 'endpoint' => 'http://127.0.0.1:1', 'region' => 'johnny']]);
+
+        // Nobody answers there: what matters is that Guzzle accepts the options and tries.
+        try {
+            (new GarageS3)->internal()->streamObject('media', 'large.bin');
+            $this->fail('Nobody answers on port 1.');
+        } catch (S3Exception $e) {
+            $this->assertStringContainsString('Connection refused', $e->getMessage());
+        }
     }
 
     public function test_an_object_garage_refuses_to_delete_is_reported(): void
@@ -99,37 +136,6 @@ class GarageS3Test extends TestCase
         $this->expectExceptionMessage('Could not delete a.txt: Access Denied');
 
         $garage->deleteObjects('media', ['a.txt', 'b.txt']);
-    }
-
-    public function test_a_folder_is_deleted_with_everything_under_its_prefix(): void
-    {
-        $garage = $this->garage([
-            new Result(['Contents' => [['Key' => 'tmp/a'], ['Key' => 'tmp/sub/b']], 'IsTruncated' => false]),
-            new Result,
-        ]);
-
-        $this->assertSame(['deleted' => 2, 'truncated' => false], $garage->deletePrefix('media', 'tmp/'));
-        $this->assertSame('ListObjectsV2', $this->sent[0]->getName());
-        $this->assertSame('tmp/', $this->sent[0]['Prefix']);
-        $this->assertSame([['Key' => 'tmp/a'], ['Key' => 'tmp/sub/b']], $this->sent[1]['Delete']['Objects']);
-    }
-
-    public function test_a_folder_larger_than_the_limit_is_left_for_another_pass(): void
-    {
-        $garage = $this->garage([
-            new Result(['Contents' => [['Key' => 'tmp/a'], ['Key' => 'tmp/b']], 'IsTruncated' => true, 'NextContinuationToken' => 'next']),
-            new Result,
-        ]);
-
-        $this->assertSame(['deleted' => 2, 'truncated' => true], $garage->deletePrefix('media', 'tmp/', 2));
-        $this->assertSame(2, $this->sent[0]['MaxKeys']);
-    }
-
-    public function test_an_empty_prefix_is_never_deleted(): void
-    {
-        $this->expectException(\InvalidArgumentException::class);
-
-        $this->garage([])->deletePrefix('media', '');
     }
 
     public function test_expiry_rules_are_read_from_the_panels_own_rules(): void

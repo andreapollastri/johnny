@@ -71,6 +71,26 @@ class ApplyTest(unittest.TestCase):
         self.assertNotIn("docs", caddy)
         self.assertIn("import", self.read("etc/caddy/Caddyfile"))
 
+    def test_ready_made_pages_stand_in_for_the_missing_ones(self) -> None:
+        self.assertTrue(run(self.root, "apply", {"buckets": [
+            SITE, {"bucket": "docs", "index_document": "inizio.html", "error_document": "/errors/lost.html", "page_theme": "dark"},
+        ]})["ok"])
+        site, docs = self.read("etc/nginx/conf.d/johnny-public.conf").split("\nserver {")[2:]
+
+        # Without documents in the request (a panel not updated yet): the usual names.
+        for expected in ("location = / {", "location = /index.html {", "rewrite ^ /404.html? break;", "try_files /index-auto.html =404;", "try_files /404-auto.html =404;"):
+            self.assertIn(expected, site)
+        for expected in ("location = /inizio.html {", "rewrite ^ /errors/lost.html? break;", "try_files /index-dark.html =404;", "try_files /404-dark.html =404;"):
+            self.assertIn(expected, docs)
+        # The rule for html also holds for the first page; its address without a name has the times of the bucket.
+        self.assertIn("proxy_cache_valid 200 206 301 302 300s;", site.split("location = /index.html {")[1].split("}")[0])
+        self.assertIn("proxy_cache_valid 200 206 301 302 86400s;", site.split("location = / {")[1].split("}")[0])
+
+        pages = Path(self.root) / "var/lib/johnny-public/pages"
+        self.assertEqual(sorted(p.name for p in pages.iterdir()), sorted(f"{page}-{theme}.html" for page in ("index", "404") for theme in ("auto", "light", "dark")))
+        self.assertIn('<html lang="en" data-theme="dark">', (pages / "404-dark.html").read_text())
+        self.assertEqual((pages / "index-auto.html").stat().st_mode & 0o777, 0o644)
+
     def test_nothing_unchecked_gets_through(self) -> None:
         bad = [
             {"buckets": [{"bucket": "a b"}]},
@@ -79,6 +99,9 @@ class ApplyTest(unittest.TestCase):
             {"buckets": [{"bucket": "ok-bucket", "rules": [{"match": "prefix", "value": "/a; }", "cache_ttl": 1, "browser_ttl": 1}]}]},
             {"buckets": [{"bucket": "ok-bucket", "rules": [{"match": "extension", "value": "h$", "cache_ttl": 1, "browser_ttl": 1}]}]},
             {"buckets": [{"bucket": "ok-bucket", "cache_ttl": -1}]},
+            {"buckets": [{"bucket": "ok-bucket", "index_document": "a;b"}]},
+            {"buckets": [{"bucket": "ok-bucket", "error_document": "../../etc/passwd"}]},
+            {"buckets": [{"bucket": "ok-bucket", "page_theme": "pink"}]},
             {"buckets": [{"bucket": "ok-bucket"}, {"bucket": "ok-bucket"}]},
         ]
         for payload in bad:

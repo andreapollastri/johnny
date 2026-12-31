@@ -8,6 +8,8 @@ writes the web servers' side of it, and is the only part that runs as root:
     (127.0.0.1:3902), on 127.0.0.1:3920 only. One server and one cache zone per public bucket,
     reached as <bucket>.web.localhost (the default address, /_public/<bucket>/ on the S3 domain)
     and as its own domain. Anything else answers 404: a bucket nginx does not know is not public.
+  - /var/lib/johnny-public/pages: the ready-made first page and 404 page (scripts/public-pages),
+    which nginx serves for as long as a bucket has no index or error document of its own.
   - /etc/caddy/johnny-public.caddy: a Caddy site per custom domain, with its Let's Encrypt
     certificate, in front of that cache.
   - /var/lib/johnny-public/state.json: what was applied, and the certificate of each domain.
@@ -40,6 +42,9 @@ CADDY_SITES = ROOT / "etc/caddy/johnny-public.caddy"
 CADDYFILE = ROOT / "etc/caddy/Caddyfile"
 STATE = ROOT / "var/lib/johnny-public/state.json"
 CACHE = ROOT / "var/cache/johnny-public"
+PAGES = ROOT / "var/lib/johnny-public/pages"
+PAGES_SOURCE = Path(__file__).resolve().parent / "public-pages"
+THEMES = ("auto", "light", "dark")
 LISTEN = "127.0.0.1:3920"
 GARAGE_WEB = "127.0.0.1:3902"
 WEB_ROOT = "web.localhost"
@@ -105,6 +110,15 @@ def check(config: dict) -> list[dict]:
         size = item.get("max_size_mb", 1024)
         if not isinstance(size, int) or isinstance(size, bool) or not 16 <= size <= 1024 * 1024:
             fail("max_size_mb: 16 to 1048576.")
+        documents = {}
+        for name, default in (("index_document", "index.html"), ("error_document", "404.html")):
+            value = item.get(name) or default
+            if not isinstance(value, str) or not DOC.match(value) or ".." in value:
+                fail(f"{name}: a file like {default}.")
+            documents[name] = value.lstrip("/") or default
+        theme = item.get("page_theme") or "auto"
+        if theme not in THEMES:
+            fail("page_theme: " + ", ".join(THEMES) + ".")
         rules = []
         for rule in item.get("rules") or []:
             match = rule.get("match") if isinstance(rule, dict) else None
@@ -125,18 +139,20 @@ def check(config: dict) -> list[dict]:
             "browser_ttl": ttl(item.get("browser_ttl", 300), "browser_ttl"),
             "max_size_mb": size,
             "rules": rules,
+            **documents,
+            "page_theme": theme,
         })
     return out
 
 
-def location(cache_zone: str, host: str, cache_ttl: int, browser_ttl: int) -> str:
+def proxy(cache_zone: str, host: str, cache_ttl: int, key: str) -> str:
+    # What is not there is asked again soon: a page just uploaded takes the place of the ready-made one.
     cache = (
         f"        proxy_cache {cache_zone};\n"
         f"        proxy_cache_valid 200 206 301 302 {cache_ttl}s;\n"
-        "        proxy_cache_valid 404 60s;\n"
+        f"        proxy_cache_valid 404 {min(cache_ttl, 5)}s;\n"
         if cache_ttl > 0 else "        proxy_cache off;\n"
     )
-    control = f"public, max-age={browser_ttl}" if browser_ttl > 0 else "no-cache"
     return (
         f"        proxy_pass http://{GARAGE_WEB};\n"
         f"        proxy_set_header Host {host};\n"
@@ -144,15 +160,93 @@ def location(cache_zone: str, host: str, cache_ttl: int, browser_ttl: int) -> st
         "        proxy_hide_header Set-Cookie;\n"
         "        proxy_hide_header Cache-Control;\n"
         "        proxy_ignore_headers Cache-Control Expires Set-Cookie;\n"
+        "        proxy_intercept_errors on;\n"
         f"{cache}"
-        "        proxy_cache_key $request_uri;\n"
+        f"        proxy_cache_key {key};\n"
         "        proxy_cache_lock on;\n"
         "        proxy_cache_use_stale error timeout updating http_500 http_502 http_503 http_504;\n"
         "        proxy_cache_background_update on;\n"
+    )
+
+
+def headers(browser_ttl: int) -> str:
+    control = f"public, max-age={browser_ttl}" if browser_ttl > 0 else "no-cache"
+    return (
         "        add_header X-Cache $upstream_cache_status always;\n"
         f"        add_header Cache-Control \"{control}\" always;\n"
-        "        limit_except GET HEAD { deny all; }\n"
     )
+
+
+def location(where: str, bucket: dict, cache_ttl: int, browser_ttl: int, missing: str = "") -> str:
+    return (
+        f"    location {where} {{\n"
+        + proxy(zone(bucket["bucket"]), web_host(bucket), cache_ttl, "$request_uri")
+        + headers(browser_ttl)
+        + (f"        error_page 404 {missing};\n" if missing else "")
+        + "        limit_except GET HEAD { deny all; }\n"
+        "    }\n"
+    )
+
+
+def ready_page(name: str, file: str) -> str:
+    """A page of PAGES. Never kept by browsers: a page of the bucket can take its place at any time."""
+    return (
+        f"    location {name} {{\n"
+        f"        root {PAGES};\n"
+        "        types { }\n"
+        "        default_type \"text/html; charset=utf-8\";\n"
+        "        add_header Cache-Control \"no-cache\" always;\n"
+        f"        try_files /{file} =404;\n"
+        "    }\n"
+    )
+
+
+def web_host(bucket: dict) -> str:
+    return f"{bucket['bucket']}.{WEB_ROOT}"
+
+
+def ttls(bucket: dict, path: str) -> tuple[int, int]:
+    """The times nginx would pick for a path: the longest folder, then the first extension."""
+    folders = [r for r in bucket["rules"] if r["match"] == "prefix" and path.startswith(r["value"])]
+    kinds = [r for r in bucket["rules"] if r["match"] == "extension" and path.lower().endswith("." + r["value"])]
+    rule = max(folders, key=lambda r: len(r["value"])) if folders else (kinds[0] if kinds else bucket)
+    return rule["cache_ttl"], rule["browser_ttl"]
+
+
+def site(b: dict) -> str:
+    """The server of a bucket. What Garage does not have goes to the error document of the bucket
+    and, without one, to the ready-made page; the address of the bucket and its index document go
+    to the ready-made first page."""
+    names = " ".join([web_host(b)] + ([b["domain"]] if b["domain"] else []))
+    index, error = "/" + b["index_document"], "/" + b["error_document"]
+    parts = [
+        "server {\n"
+        f"    listen {LISTEN};\n"
+        f"    server_name {names};\n"
+        "    server_tokens off;\n"
+        "    client_max_body_size 0;\n"
+        "    recursive_error_pages on;\n"
+        "    error_page 404 @error_document;\n",
+    ]
+    for rule in b["rules"]:
+        where = f"^~ {rule['value']}" if rule["match"] == "prefix" else f"~* \\.{rule['value']}$"
+        parts.append(location(where, b, rule["cache_ttl"], rule["browser_ttl"]))
+    parts.append(location("/", b, b["cache_ttl"], b["browser_ttl"]))
+    parts.append(location("= /", b, *ttls(b, "/"), missing="=200 @ready_index"))
+    parts.append(location(f"= {index}", b, *ttls(b, index), missing="=200 @ready_index"))
+    # The conditions and the range of the visitor are about another file.
+    parts.append(
+        "    location @error_document {\n"
+        f"        rewrite ^ {error}? break;\n"
+        + proxy(zone(b["bucket"]), web_host(b), ttls(b, error)[0], error)
+        + "".join(f"        proxy_set_header {name} \"\";\n" for name in ("Range", "If-Range", "If-None-Match", "If-Modified-Since"))
+        + headers(0)
+        + "        error_page 404 @ready_error;\n"
+        "    }\n"
+    )
+    parts.append(ready_page("@ready_index", f"index-{b['page_theme']}.html"))
+    parts.append(ready_page("@ready_error", f"404-{b['page_theme']}.html"))
+    return "\n".join(parts) + "}"
 
 
 def nginx_conf(buckets: list[dict]) -> str:
@@ -172,14 +266,22 @@ def nginx_conf(buckets: list[dict]) -> str:
         "}",
     ]
     for b in buckets:
-        host = f"{b['bucket']}.{WEB_ROOT}"
-        names = " ".join([host] + ([b["domain"]] if b["domain"] else []))
-        lines += ["", "server {", f"    listen {LISTEN};", f"    server_name {names};", "    server_tokens off;", "    client_max_body_size 0;", ""]
-        for rule in b["rules"]:
-            where = f"^~ {rule['value']}" if rule["match"] == "prefix" else f"~* \\.{rule['value']}$"
-            lines += [f"    location {where} {{", location(zone(b["bucket"]), host, rule["cache_ttl"], rule["browser_ttl"]).rstrip("\n"), "    }", ""]
-        lines += ["    location / {", location(zone(b["bucket"]), host, b["cache_ttl"], b["browser_ttl"]).rstrip("\n"), "    }", "}"]
+        lines += ["", site(b)]
     return "\n".join(lines) + "\n"
+
+
+def write_pages() -> None:
+    """The ready-made pages, one file for each look."""
+    PAGES.mkdir(parents=True, exist_ok=True)
+    PAGES.chmod(0o755)
+    for page in ("index", "404"):
+        html = (PAGES_SOURCE / f"{page}.html").read_text(encoding="utf-8")
+        for theme in THEMES:
+            path = PAGES / f"{page}-{theme}.html"
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(html.replace('data-theme="auto"', f'data-theme="{theme}"', 1), encoding="utf-8")
+            tmp.chmod(0o644)
+            tmp.replace(path)
 
 
 def caddy_sites(buckets: list[dict]) -> str:
@@ -273,6 +375,7 @@ def cmd_apply() -> None:
     try:
         NGINX_CONF.parent.mkdir(parents=True, exist_ok=True)
         CADDY_SITES.parent.mkdir(parents=True, exist_ok=True)
+        write_pages()
         NGINX_CONF.write_text(nginx_conf(buckets))
         CADDY_SITES.write_text(caddy_sites(buckets))
         ensure_import()

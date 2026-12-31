@@ -9,6 +9,7 @@ final class Alert
 {
     /**
      * @param  array<string, scalar|null>  $context  details for webhooks (bucket, transfer id, version…)
+     * @param  ?int  $userId  the bell of this account only: what they asked for has ended
      */
     public function __construct(
         public readonly string $event,
@@ -17,7 +18,16 @@ final class Alert
         public readonly ?string $url = null,
         public readonly array $context = [],
         public readonly ?string $bucket = null,
+        public readonly ?int $userId = null,
     ) {}
+
+    /** The page to open, as whoever reads this outside the panel needs it: the whole address. */
+    public function link(): ?string
+    {
+        return $this->url !== null && str_starts_with($this->url, '/')
+            ? rtrim((string) config('app.url'), '/').$this->url
+            : $this->url;
+    }
 
     public function level(): string
     {

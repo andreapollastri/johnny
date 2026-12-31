@@ -5,6 +5,7 @@ namespace App\Mirror;
 use App\Activity\ActivitySettings;
 use App\Audit\Audit;
 use App\Models\BucketMirror;
+use App\Models\Operation;
 use App\Notify\Alert;
 use App\Notify\Notifier;
 use App\Services\JohnnyCliService;
@@ -89,6 +90,7 @@ class MirrorRunner
         $current = 'J:'.$mirror->mirror_bucket.'/'.self::CURRENT;
 
         // What the run will do, before doing it.
+        $listedAt = now();
         $from = $this->listing($source);
         $to = $this->listing($current);
         $deleted = count(array_diff_key($to, $from));
@@ -99,7 +101,14 @@ class MirrorRunner
             }
         }
         $added = count(array_diff_key($from, $to));
-        $touched = $deleted + $changed;
+
+        // Files deleted by emptying the bucket from the panel were deleted on purpose: they go to the
+        // history as always, but only the others can look like an attack.
+        $emptied = Operation::query()->where('type', Operation::EMPTY)->where('bucket', $mirror->bucket)
+            ->whereNotNull('started_at')->whereNull('mirrored_at')->get();
+        $asked = $emptied->contains(fn (Operation $operation) => $operation->isActive()) ? $deleted : min($deleted, (int) $emptied->sum('items_done'));
+        $unasked = $deleted - $asked;
+        $touched = $unasked + $changed;
 
         $suspicious = count($to) > 0 && $touched > 0 && (
             (count($from) === 0)
@@ -110,7 +119,7 @@ class MirrorRunner
             $share = (int) round($touched / count($to) * 100);
             $mirror->forceFill([
                 'frozen_at' => now(),
-                'frozen_reason' => "{$deleted} files deleted and {$changed} overwritten in {$mirror->bucket} ({$share}% of the copy) since the last run.",
+                'frozen_reason' => "{$unasked} files deleted and {$changed} overwritten in {$mirror->bucket} ({$share}% of the copy) since the last run.",
             ])->save();
             Audit::action('mirrors.frozen', $mirror, ['deleted' => $deleted, 'overwritten' => $changed, 'files' => count($to)]);
             Notifier::send(new Alert(
@@ -127,9 +136,9 @@ class MirrorRunner
             Notifier::once('activity.mirror.'.$mirror->id, 6 * 3600, new Alert(
                 'activity.deletions',
                 "Many files deleted or overwritten in {$mirror->bucket}",
-                sprintf('%d deleted and %d overwritten since the last mirror run, %d%% of the copy. Their previous versions are in the history of %s.', $deleted, $changed, (int) round($touched / count($to) * 100), $mirror->mirror_bucket),
+                sprintf('%d deleted and %d overwritten since the last mirror run, %d%% of the copy. Their previous versions are in the history of %s.', $unasked, $changed, (int) round($touched / count($to) * 100), $mirror->mirror_bucket),
                 route('buckets.show', $mirror->bucket, false),
-                ['deleted' => $deleted, 'overwritten' => $changed],
+                ['deleted' => $unasked, 'overwritten' => $changed],
             ));
         }
 
@@ -142,6 +151,9 @@ class MirrorRunner
         }
 
         $mirror->forceFill(['heartbeat_at' => now()])->save();
+        // Accounted for: from the next run, a deletion is again just a deletion.
+        Operation::query()->whereKey($emptied->filter(fn (Operation $operation) => $operation->finished_at?->lt($listedAt) ?? false)->modelKeys())
+            ->update(['mirrored_at' => now()]);
         $pruned = $mirror->isFrozen() ? 0 : $this->prune($mirror);
 
         return [

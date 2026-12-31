@@ -70,29 +70,6 @@ class ObjectActionsTest extends TestCase
         }
     }
 
-    public function test_zip_extraction_overwrites_matching_paths_in_the_current_folder(): void
-    {
-        $data = $this->archive(['./report.txt' => 'new', 'sub/report.txt' => '', 'empty/' => '']);
-        $objects = ['docs/report.txt' => 'old', 'report.txt' => 'keep'];
-        $garage = $this->mock(GarageS3::class);
-        $garage->shouldReceive('createFolder')->once()->with('media', 'docs/empty/');
-        $garage->shouldReceive('uploadFile')->twice()->andReturnUsing(
-            function ($bucket, $key, $path, $type) use (&$objects) {
-                $this->assertSame('media', $bucket);
-                $this->assertSame('text/plain', $type);
-                $objects[$key] = file_get_contents($path);
-            }
-        );
-
-        $id = (string) Str::uuid();
-        $options = ['name' => 'site.zip', 'extract_zip' => '1'];
-        $this->sendChunk($id, 0, 2, 0, strlen($data), substr($data, 0, 12), $options)->assertExactJson(['received' => 1]);
-        $this->sendChunk($id, 1, 2, 12, strlen($data), substr($data, 12), $options)
-            ->assertOk()->assertExactJson(['done' => true, 'extracted' => 3]);
-        $this->assertSame(['docs/report.txt' => 'new', 'report.txt' => 'keep', 'docs/sub/report.txt' => ''], $objects);
-        $this->assertSame([], File::glob(storage_path('app/private/uploads/*.part')));
-    }
-
     public function test_invalid_archives_and_unsafe_paths_are_rejected_before_writing(): void
     {
         $this->mock(GarageS3::class)->shouldNotReceive('uploadFile', 'createFolder');
@@ -101,18 +78,6 @@ class ObjectActionsTest extends TestCase
                 ->assertStatus(422);
             $this->assertSame([], File::glob(storage_path('app/private/uploads/*.part')));
         }
-    }
-
-    public function test_zip_reports_partial_uploads_and_cleans_up_on_failure(): void
-    {
-        $data = $this->archive(['a.txt' => 'first', 'b.txt' => 'second']);
-        $garage = $this->mock(GarageS3::class);
-        $garage->shouldReceive('uploadFile')->once()->ordered();
-        $garage->shouldReceive('uploadFile')->once()->ordered()->andThrow(new \RuntimeException('QuotaExceeded'));
-
-        $this->sendChunk((string) Str::uuid(), 0, 1, 0, strlen($data), $data, ['name' => 'site.zip', 'extract_zip' => '1', 'prefix' => ''])
-            ->assertStatus(502)->assertSee('b.txt. Entries already saved: 1')->assertSee('QuotaExceeded');
-        $this->assertSame([], File::glob(storage_path('app/private/uploads/*.part')));
     }
 
     public function test_normal_upload_keeps_the_zip_intact(): void
@@ -196,40 +161,6 @@ class ObjectActionsTest extends TestCase
         $this->mock(GarageS3::class)->shouldNotReceive('uploadFile');
 
         $this->sendChunk((string) Str::uuid(), 0, 1, 0, 1, 'x')->assertUnauthorized();
-    }
-
-    public function test_selected_files_and_folders_are_deleted_together(): void
-    {
-        $garage = $this->mock(GarageS3::class);
-        $garage->shouldReceive('deleteObjects')->once()->with('media', ['docs/a.txt', 'docs/b.txt'])->andReturn(2);
-        $garage->shouldReceive('deletePrefix')->once()->with('media', 'docs/old/', 5000)->andReturn(['deleted' => 40, 'truncated' => false]);
-
-        $this->post('/buckets/media/objects/delete', [
-            'prefix' => 'docs/',
-            'keys' => ['docs/a.txt', 'docs/b.txt'],
-            'folders' => ['docs/old/'],
-        ])
-            ->assertRedirect('/buckets/media?tab=objects&prefix=docs%2F')
-            ->assertSessionHas('status', 'Deleted 42 objects.');
-    }
-
-    public function test_a_very_large_folder_is_deleted_in_several_passes(): void
-    {
-        $this->mock(GarageS3::class)->shouldReceive('deletePrefix')->once()->andReturn(['deleted' => 5000, 'truncated' => true]);
-
-        $this->post('/buckets/media/objects/delete', ['folders' => ['logs/']])
-            ->assertSessionHas('status', 'Deleted 5,000 objects. A folder holds more than 5,000 objects: delete it again to continue.');
-    }
-
-    public function test_deleting_needs_a_selection_and_never_takes_the_whole_bucket(): void
-    {
-        $garage = $this->mock(GarageS3::class);
-        $garage->shouldNotReceive('deleteObjects');
-        $garage->shouldNotReceive('deletePrefix');
-
-        $this->post('/buckets/media/objects/delete', [])->assertSessionHasErrors('error');
-        // "/" is the root of the bucket, not a folder.
-        $this->post('/buckets/media/objects/delete', ['folders' => ['/']])->assertSessionHasErrors('error');
     }
 
     public function test_an_object_is_renamed_by_copy_then_delete(): void

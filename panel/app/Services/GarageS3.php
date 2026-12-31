@@ -4,7 +4,11 @@ namespace App\Services;
 
 use Aws\Exception\AwsException;
 use Aws\Result;
+use Aws\S3\MultipartUploader;
 use Aws\S3\S3Client;
+use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Promise\Utils;
+use GuzzleHttp\Psr7\MimeType;
 
 class GarageS3
 {
@@ -13,10 +17,43 @@ class GarageS3
 
     public const ABORT_UPLOADS_RULE = 'johnny-abort-uploads';
 
-    /** Keys per DeleteObjects request (the S3 maximum). */
-    private const DELETE_BATCH = 1000;
+    /** Keys per page of a listing (the S3 maximum). */
+    private const PAGE = 1000;
+
+    /** Keys per DeleteObjects request, and how many go at once: Garage deletes the keys of a request
+     * one after the other, so four requests of 250 take a third of the time of one of 1,000. */
+    private const DELETE_BATCH = 250;
+
+    private const DELETE_CONCURRENCY = 4;
+
+    /** Files over this size are uploaded in parts (the SDK's own threshold). */
+    private const MULTIPART_OVER = 16 * 1024 * 1024;
+
+    /** Seconds without a byte after which a worker gives up on a request. */
+    private const SILENCE = 200;
+
+    /** Delete requests sent by this object, for the alerts on unusual activity (they count calls). */
+    public int $deleteCalls = 0;
 
     private ?S3Client $client = null;
+
+    private ?string $endpoint = null;
+
+    private bool $background = false;
+
+    /**
+     * The same storage for the queue workers: through GARAGE_INTERNAL_ENDPOINT when there is one
+     * (no Caddy, no TLS), and never waiting for ever.
+     */
+    public function internal(): static
+    {
+        $internal = clone $this;
+        $internal->client = null;
+        $internal->endpoint = (string) config('services.garage.internal_endpoint') ?: null;
+        $internal->background = true;
+
+        return $internal;
+    }
 
     public function client(): S3Client
     {
@@ -26,7 +63,8 @@ class GarageS3
 
         $key = config('services.garage.key');
         $secret = config('services.garage.secret');
-        $endpoint = config('services.garage.endpoint');
+        // Share links need the public address; the background worker takes the local one when it is set.
+        $endpoint = $this->endpoint ?: config('services.garage.endpoint');
         $region = config('services.garage.region', 'johnny');
 
         if (! $key || ! $secret || ! $endpoint) {
@@ -42,7 +80,10 @@ class GarageS3
                 'secret' => $secret,
             ],
             'use_path_style_endpoint' => true,
-        ]);
+        ] + ($this->background ? [
+            // A worker must not wait for ever on a connection nobody answers any more.
+            'http' => ['connect_timeout' => 10, 'read_timeout' => self::SILENCE, 'curl' => [CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => self::SILENCE]],
+        ] : []));
 
         return $this->client;
     }
@@ -66,14 +107,19 @@ class GarageS3
         return $out;
     }
 
-    /** One recursive page, including empty folder markers. No delimiter or overall object limit. */
-    public function recursivePage(string $bucket, string $prefix = '', ?string $token = null): Result
+    /**
+     * One recursive page, including empty folder markers. No delimiter or overall object limit.
+     * It starts from a continuation token or, to walk a bucket whose keys are being deleted, after a key.
+     */
+    public function recursivePage(string $bucket, string $prefix = '', ?string $token = null, ?string $after = null): Result
     {
-        $params = ['Bucket' => $bucket, 'Prefix' => $prefix, 'MaxKeys' => self::DELETE_BATCH];
+        $params = ['Bucket' => $bucket, 'Prefix' => $prefix, 'MaxKeys' => self::PAGE];
         if ($token !== null) {
             $params['ContinuationToken'] = $token;
+        } elseif ($after !== null) {
+            $params['StartAfter'] = $after;
         }
-        $page = $this->client()->listObjectsV2($params);
+        $page = $this->list($params);
         if (! empty($page['IsTruncated']) && (empty($page['NextContinuationToken']) || $page['NextContinuationToken'] === $token)) {
             throw new \RuntimeException('Garage returned an incomplete listing.');
         }
@@ -81,10 +127,35 @@ class GarageS3
         return $page;
     }
 
-    /** Fetch a single body without buffering the object on the panel server. */
+    /**
+     * ListObjectsV2 with the names URL-encoded on the wire: a key can hold characters XML has no way
+     * to write (a control character, say), and one of them would make the whole page unreadable.
+     *
+     * @param  array<string, mixed>  $params
+     */
+    private function list(array $params): Result
+    {
+        $page = $this->client()->listObjectsV2($params + ['EncodingType' => 'url']);
+        if (($page['EncodingType'] ?? null) !== 'url') {
+            return $page;
+        }
+
+        foreach (['Contents' => 'Key', 'CommonPrefixes' => 'Prefix'] as $list => $name) {
+            if (! empty($page[$list])) {
+                $page[$list] = array_map(fn (array $entry) => [$name => rawurldecode((string) $entry[$name])] + $entry, $page[$list]);
+            }
+        }
+
+        return $page;
+    }
+
+    /**
+     * Fetch a single body without buffering the object on the panel server. PHP's own streams read it,
+     * not cURL, and Guzzle refuses the cURL options of internal(): read_timeout is there for both.
+     */
     public function streamObject(string $bucket, string $key): Result
     {
-        return $this->client()->getObject(['Bucket' => $bucket, 'Key' => $key, '@http' => ['stream' => true]]);
+        return $this->client()->getObject(['Bucket' => $bucket, 'Key' => $key, '@http' => ['stream' => true, 'curl' => []]]);
     }
 
     public function createBucket(string $name): void
@@ -114,7 +185,7 @@ class GarageS3
             $params['ContinuationToken'] = $continuationToken;
         }
 
-        $res = $this->client()->listObjectsV2($params);
+        $res = $this->list($params);
 
         $folders = [];
         foreach ($res['CommonPrefixes'] ?? [] as $cp) {
@@ -155,7 +226,7 @@ class GarageS3
                 $params['ContinuationToken'] = $token;
             }
 
-            $res = $this->client()->listObjectsV2($params);
+            $res = $this->list($params);
 
             foreach ($res['Contents'] ?? [] as $obj) {
                 $size += (int) ($obj['Size'] ?? 0);
@@ -185,6 +256,65 @@ class GarageS3
     }
 
     /**
+     * Several small objects at once, each from memory.
+     *
+     * @param  array<string, string>  $bodies  by key
+     */
+    public function putObjects(string $bucket, array $bodies): void
+    {
+        $puts = [];
+        foreach ($bodies as $key => $body) {
+            $puts[] = $this->client()->putObjectAsync(array_filter([
+                'Bucket' => $bucket, 'Key' => (string) $key, 'Body' => $body,
+                'ContentType' => str_ends_with((string) $key, '/') ? null : MimeType::fromFilename((string) $key),
+            ], fn ($value) => $value !== null));
+        }
+
+        // All of them end before the first error is thrown: none is left half way.
+        foreach (Utils::settle($puts)->wait() as $answer) {
+            if ($answer['state'] === 'rejected') {
+                throw $answer['reason'];
+            }
+        }
+    }
+
+    /** A small object, on its way: the promise gives its GetObject result. */
+    public function getObjectAsync(string $bucket, string $key): PromiseInterface
+    {
+        return $this->client()->getObjectAsync(['Bucket' => $bucket, 'Key' => $key]);
+    }
+
+    /**
+     * Size and date of a list of objects; those that do not exist (any more) are left out.
+     *
+     * @param  list<string>  $keys
+     * @return list<array{key: string, size: int, modified: int}>
+     */
+    public function headObjects(string $bucket, array $keys): array
+    {
+        $found = [];
+        foreach (array_chunk($keys, 8) as $some) {
+            $heads = array_map(fn (string $key) => $this->client()->headObjectAsync(['Bucket' => $bucket, 'Key' => $key]), $some);
+            foreach (Utils::settle($heads)->wait() as $i => $answer) {
+                if ($answer['state'] === 'rejected') {
+                    if ($answer['reason'] instanceof AwsException && $answer['reason']->getStatusCode() === 404) {
+                        continue;
+                    }
+
+                    throw $answer['reason'];
+                }
+                $found[] = [
+                    'key' => $some[$i],
+                    'size' => (int) ($answer['value']['ContentLength'] ?? 0),
+                    'modified' => isset($answer['value']['LastModified']) ? $answer['value']['LastModified']->getTimestamp() : 0,
+                ];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Zero-byte "folder/" marker so an empty folder shows up in listings.
      */
     public function createFolder(string $bucket, string $prefix): void
@@ -194,18 +324,42 @@ class GarageS3
 
     /**
      * Upload a file from disk; large files go up in parts (multipart) without loading them in memory.
+     * `$beforePart` is called as the parts of a large file leave: it can throw to stop there, and
+     * nothing of the unfinished upload stays in the bucket.
      */
-    public function uploadFile(string $bucket, string $key, string $path, ?string $contentType = null): void
+    public function uploadFile(string $bucket, string $key, string $path, ?string $contentType = null, ?\Closure $beforePart = null): void
     {
         $stream = fopen($path, 'rb');
         if ($stream === false) {
             throw new \RuntimeException("Cannot read {$path}.");
         }
 
+        $params = $contentType ? ['ContentType' => $contentType] : [];
+
         try {
-            $this->client()->upload($bucket, $key, $stream, 'private', [
-                'params' => $contentType ? ['ContentType' => $contentType] : [],
+            if ($beforePart === null || filesize($path) <= self::MULTIPART_OVER) {
+                $this->client()->upload($bucket, $key, $stream, 'private', ['params' => $params]);
+
+                return;
+            }
+
+            $uploader = new MultipartUploader($this->client(), $stream, [
+                'bucket' => $bucket,
+                'key' => $key,
+                'params' => $params,
+                'before_upload' => fn () => $beforePart(),
             ]);
+
+            try {
+                $uploader->upload();
+            } catch (\Throwable $e) {
+                $id = $uploader->getState()->getId();
+                if (! empty($id['UploadId'])) {
+                    rescue(fn () => $this->client()->abortMultipartUpload($id), report: false);
+                }
+
+                throw $e;
+            }
         } finally {
             if (is_resource($stream)) {
                 fclose($stream);
@@ -229,7 +383,7 @@ class GarageS3
                 $params['ContinuationToken'] = $token;
             }
 
-            $res = $this->client()->listObjectsV2($params);
+            $res = $this->list($params);
             foreach ($res['Contents'] ?? [] as $obj) {
                 // Folder markers (keys ending in /) are not files.
                 if (str_ends_with((string) $obj['Key'], '/')) {
@@ -314,6 +468,7 @@ class GarageS3
 
     public function deleteObject(string $bucket, string $key): void
     {
+        $this->deleteCalls++;
         $this->client()->deleteObject([
             'Bucket' => $bucket,
             'Key' => $key,
@@ -321,76 +476,93 @@ class GarageS3
     }
 
     /**
-     * Delete many objects, 1000 per request. Returns how many were deleted.
+     * Delete many objects, a few requests at a time. Returns how many were deleted.
      *
      * @param  list<string>  $keys
+     *
+     * @throws ObjectsNotDeleted
      */
     public function deleteObjects(string $bucket, array $keys): int
     {
+        $keys = array_values(array_unique($keys));
+        // DeleteObjects sends the names as XML: those XML cannot write are deleted one by one, by URL.
+        $byUrl = array_values(array_filter($keys, fn (string $key) => preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x{FFFE}\x{FFFF}]/u', $key) !== 0));
+        $batches = array_chunk($byUrl === [] ? $keys : array_values(array_diff($keys, $byUrl)), self::DELETE_BATCH);
+
         $deleted = 0;
+        $error = null;
 
-        foreach (array_chunk(array_values(array_unique($keys)), self::DELETE_BATCH) as $batch) {
-            $res = $this->client()->deleteObjects([
+        foreach (array_chunk($batches, self::DELETE_CONCURRENCY) as $round) {
+            $answers = Utils::settle(array_map(fn (array $batch) => $this->client()->deleteObjectsAsync([
                 'Bucket' => $bucket,
-                'Delete' => [
-                    'Objects' => array_map(fn (string $key) => ['Key' => $key], $batch),
-                    'Quiet' => true,
-                ],
-            ]);
+                'Delete' => ['Objects' => array_map(fn (string $key) => ['Key' => $key], $batch), 'Quiet' => true],
+            ]), $round))->wait();
+            $this->deleteCalls += count($round);
 
-            $failed = $res['Errors'] ?? [];
-            $deleted += count($batch) - count($failed);
+            foreach ($answers as $i => $answer) {
+                if ($answer['state'] === 'rejected') {
+                    $error ??= $answer['reason'];
 
-            if ($failed !== []) {
-                $first = $failed[0];
+                    continue;
+                }
 
-                throw new \RuntimeException(sprintf(
-                    'Could not delete %s: %s',
-                    $first['Key'] ?? 'an object',
-                    $first['Message'] ?? $first['Code'] ?? 'unknown error',
-                ));
+                $failed = $answer['value']['Errors'] ?? [];
+                $deleted += count($round[$i]) - count($failed);
+                if ($failed !== []) {
+                    $error ??= new \RuntimeException(sprintf(
+                        'Could not delete %s: %s',
+                        $failed[0]['Key'] ?? 'an object',
+                        $failed[0]['Message'] ?? $failed[0]['Code'] ?? 'unknown error',
+                    ));
+                }
             }
+
+            if ($error !== null) {
+                throw new ObjectsNotDeleted($deleted, $error);
+            }
+        }
+
+        foreach ($byUrl as $key) {
+            try {
+                $this->deleteObject($bucket, $key);
+            } catch (AwsException $e) {
+                throw new ObjectsNotDeleted($deleted, $e);
+            }
+            $deleted++;
         }
 
         return $deleted;
     }
 
     /**
-     * Delete everything under a "folder" (key prefix), up to $limit objects per call.
-     * `truncated` is true when the folder held more: call again to continue.
-     *
-     * @return array{deleted: int, truncated: bool}
+     * Drop the multipart uploads started before a moment and never completed: they hold disk space
+     * and no listing shows them. Returns how many went.
      */
-    public function deletePrefix(string $bucket, string $prefix, int $limit = 5000): array
+    public function abortUploads(string $bucket, int $before): int
     {
-        if ($prefix === '') {
-            throw new \InvalidArgumentException('Refusing to delete a whole bucket by prefix.');
-        }
-
-        $deleted = 0;
-        $token = null;
+        $aborted = 0;
+        $marker = [];
 
         do {
-            $params = [
-                'Bucket' => $bucket,
-                'Prefix' => $prefix,
-                'MaxKeys' => min(self::DELETE_BATCH, $limit - $deleted),
-            ];
-            if ($token) {
-                $params['ContinuationToken'] = $token;
+            $page = $this->client()->listMultipartUploads(['Bucket' => $bucket, 'EncodingType' => 'url'] + $marker);
+            $encoded = ($page['EncodingType'] ?? null) === 'url';
+            foreach ($page['Uploads'] ?? [] as $upload) {
+                if (isset($upload['Initiated']) && $upload['Initiated']->getTimestamp() <= $before) {
+                    $key = $encoded ? rawurldecode((string) $upload['Key']) : $upload['Key'];
+                    $this->client()->abortMultipartUpload(['Bucket' => $bucket, 'Key' => $key, 'UploadId' => $upload['UploadId']]);
+                    $aborted++;
+                }
             }
+            $nextKey = $page['NextKeyMarker'] ?? null;
+            $next = array_filter([
+                'KeyMarker' => $encoded && $nextKey !== null ? rawurldecode((string) $nextKey) : $nextKey,
+                'UploadIdMarker' => $page['NextUploadIdMarker'] ?? null,
+            ]);
+            $more = ! empty($page['IsTruncated']) && $next !== [] && $next !== $marker;
+            $marker = $next;
+        } while ($more);
 
-            $res = $this->client()->listObjectsV2($params);
-
-            $keys = array_column($res['Contents'] ?? [], 'Key');
-            if ($keys !== []) {
-                $deleted += $this->deleteObjects($bucket, $keys);
-            }
-
-            $token = ! empty($res['IsTruncated']) ? ($res['NextContinuationToken'] ?? null) : null;
-        } while ($token && $deleted < $limit);
-
-        return ['deleted' => $deleted, 'truncated' => $token !== null];
+        return $aborted;
     }
 
     /**

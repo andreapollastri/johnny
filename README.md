@@ -86,8 +86,9 @@ Point any S3 client at it — the AWS CLI and SDKs, Laravel's `s3` disk, rclone,
 | **Web panel** | Dashboard, file browser with previews and share links, bucket quotas / expiry / CORS, scoped access keys, transfers (optional) |
 | **Users and roles** | Admins, and users who see only the buckets assigned to them — in the panel and the API |
 | **Mirrored buckets** | A copy of a bucket no key can change, with the history of what was deleted or overwritten; frozen when a run looks like an attack |
-| **Public buckets** | Read by anyone over HTTPS on Johnny's address or a domain of yours (Let's Encrypt), with a cache on the server and in browsers, rules by folder or extension, and a purge; admins only |
+| **Public buckets** | Read by anyone over HTTPS on Johnny's address or a domain of yours (Let's Encrypt), with a cache on the server and in browsers, rules by folder or extension, a purge, and ready-made first and 404 pages until you upload yours; admins only |
 | **Usage charts** | Storage and S3 calls (reads, listings, writes, deletions) of every bucket over 24 hours, 3, 7 or 30 days, for everyone who can open it |
+| **Background operations** | Empty a bucket, delete folders, prepare and extract ZIPs on the server, with progress on every page, notifications, and no page to keep open |
 | **Audit log** | Sign-ins, attempts and every change, 365 days, CSV export, deleted accounts pseudonymised |
 | **Backup checks** | Is last night's backup there, big enough, recent, and does it open? On a schedule, with dated paths |
 | **Notifications** | Bell, email, signed webhooks, Slack, Discord, Telegram: failures, full disks, quotas, updates, sign-ins, mass deletions |
@@ -209,12 +210,13 @@ The optional Laravel panel is a quiet, keyboard-friendly interface to everything
 What the panel does, page by page:
 
 - **Dashboard** — stored data, disk space, largest buckets, latest transfers.
-- **Buckets → Objects** — folders, drag and drop of files and folders, resumable uploads in chunks (no `php.ini` limits to raise), previews (images, video, audio, PDF, text), rename/move, bulk delete, temporary share links (presigned URLs, up to 7 days), filter by name prefix.
+- **Buckets → Objects** — folders, drag and drop of files and folders, resumable uploads in chunks (no `php.ini` limits to raise), previews (images, video, audio, PDF, text), rename/move, bulk delete, download and extract ZIPs, temporary share links (presigned URLs, up to 7 days), filter by name prefix.
+- **Operations** — what runs in the background on the files: emptying a bucket (from its *Danger zone*), deleting folders, preparing and extracting ZIPs. Progress and *Stop* on every page, a notification at the end, the last 30 days in a list. They go on after a restart. Emptying from the panel says when it starts and ends, raises no alert and does not freeze the mirror.
 - **Buckets → Access keys** — create a key for one bucket, or grant an existing key a scope there.
 - **Buckets** — mirrors nested under their bucket with a brown *mirror* tag, public buckets with a blue tag; the `default` bucket is hidden unless **Settings → Buckets** shows it (it stays protected).
 - **Buckets → Usage** — for everyone who can open the bucket: stored size and objects (every five minutes), and the calls on the S3 API — reads, listings, writes, deletions — over the last 24 hours, 3, 7 or 30 days.
 - **Buckets → Settings** — in sections: *Usage and limits* (any size in GB, in steps of 0.25 — 0.75, 150, 2000 —, object count; admins), *Expiry* (delete after N days, abort incomplete multipart uploads, with what the rules do now in plain words and an example), *Browser access* (CORS) and the *Danger zone*.
-- **Buckets → Public** (admins) — anyone reads the files over HTTPS without a key: on `https://<s3 host>/_public/<bucket>/`, or on a domain of yours with a certificate from Let's Encrypt; index and error documents; a cache on the server and in browsers, by folder or extension, with a size cap; purge everything or some paths. Writing still needs a key and the list of files is never shown.
+- **Buckets → Public** (admins) — anyone reads the files over HTTPS without a key: on `https://<s3 host>/_public/<bucket>/`, or on a domain of yours with a certificate from Let's Encrypt; index and error documents, with ready-made pages (light or dark) for as long as they are not in the bucket; a cache on the server and in browsers, by folder or extension, with a size cap; purge everything or some paths. Writing still needs a key and the list of files is never shown.
 - **Buckets → Mirror** (admins) — copy the bucket into `<bucket>-mirror`, `current/` plus `history/<time>/` of what was deleted or overwritten, on rules (every day at 04:00, 7 days by default); only Johnny's own key writes there, every other key at most reads; a run that deletes or overwrites more than 25% of the files freezes the history until an admin unlocks it.
 - **Decrypt and download** — in the file browser, for `.enc` (OpenSSL), `.gpg`, `.age`, `.zip` and `.7z`: the password is typed once, used in memory by a run after the response, never stored; the clear copy waits an hour for whoever asked.
 - **Buckets → Connect** — ready-to-paste configuration for Laravel, AWS CLI, rclone, Python and Node.js.
@@ -238,7 +240,7 @@ If you chose to skip the panel during autoinstall, you can add it later:
 sudo bash scripts/install-panel.sh /opt/johnny https://panel.example.com
 ```
 
-The script installs the newest PHP-FPM the panel supports (8.6 today) and Composer, runs Laravel migrations and caches, and wires the Garage credentials from `/etc/johnny/credentials/default-s3.env` into `panel/.env`.
+The script installs the newest PHP-FPM the panel supports (8.6 today), Composer and supervisor (it runs the workers of the background operations), runs Laravel migrations and caches, and wires the Garage credentials from `/etc/johnny/credentials/default-s3.env` into `panel/.env`.
 
 See `config/caddy-panel.caddy.example` for the Caddy vhost configuration.
 
@@ -261,6 +263,10 @@ Besides the Laravel defaults, `panel/.env` supports:
 | `JOHNNY_RCLONE_BINARY` | `rclone` | rclone binary that runs transfers and syncs |
 | `JOHNNY_PHP_BINARY` | *(detected)* | PHP CLI that runs a transfer in the background; set it when the web server's PHP is not the one on the `PATH` |
 | `JOHNNY_TRANSFER_CONCURRENCY` | `2` | Transfers running at the same time; the others wait their turn |
+| `JOHNNY_ZIP_KEEP_HOURS` | `24` | How long a ZIP that is ready waits to be downloaded |
+| `JOHNNY_ZIP_MAX_ENTRIES` / `JOHNNY_ZIP_MAX_GB` | `100000` / `50` | What a ZIP to extract may hold: files, and GB once uncompressed |
+| `JOHNNY_ZIP_DISK_RESERVE_GB` | `2` | Disk space that preparing a ZIP always leaves free |
+| `JOHNNY_OPERATIONS_CONNECTION` | `operations` | Queue connection of the background operations; supervisor's workers read this one |
 | `JOHNNY_UPDATE_STATE` | `/var/lib/johnny-update/state.json` | State of the updater, read by the **Updates** page |
 | `JOHNNY_UPDATE_SUDO` | `true` | Run `johnny update …` through `sudo -n` (as root); `false` calls it directly |
 | `JOHNNY_VERSION_FILE` | `../VERSION` | Version shown as *Installed* on the **Updates** page |
@@ -827,6 +833,7 @@ sudo bash scripts/replicate-run.sh config/replication/media-to-eu.env
 | `/var/log/johnny-domains.log` | Log of the changes of domain |
 | `/etc/cron.d/johnny-nightly` | Cron schedule (server update 02:00, Johnny update 02:30, backup 03:00) |
 | `/etc/cron.d/johnny-panel` | The panel's scheduler, every minute: scheduled syncs, keys for all buckets, mirrors, backup checks, notifications and the alerts on unusual activity |
+| `/etc/supervisor/conf.d/johnny-worker.conf` | The two queue workers of the background operations, written by every update (log: `/var/log/johnny-worker.log`) |
 | `/var/lib/johnny-backup/state.json` | How the last nightly backup went (read by the panel for its notifications) |
 | `/etc/sudoers.d/johnny-panel` | What the panel may run: the Garage CLI as `johnny`, the update and domain commands as root |
 | `/etc/caddy/johnny.caddy` · `johnny-panel.caddy` | The Caddy sites of the S3 API and of the panel; their address is the domain (see [Changing the domains](#changing-the-domains)) |

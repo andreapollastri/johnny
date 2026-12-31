@@ -106,7 +106,8 @@ endpoint with the demo key, and copy one bucket into another.
 
 `demo/up.sh` also starts the panel's scheduler (`php artisan schedule:work`, stopped by `down.sh`), as
 cron does on a server: scheduled syncs, mirror runs, backup checks, the activity check and the usage
-charts run on their own.
+charts run on their own. A queue worker runs beside it, for the operations in the background: empty a
+bucket, delete a folder, download or extract a ZIP, and follow it from any page.
 
 ## The night a key is stolen
 

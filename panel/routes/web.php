@@ -20,6 +20,7 @@ use App\Http\Controllers\KeyController;
 use App\Http\Controllers\MirrorController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ObjectController;
+use App\Http\Controllers\OperationController;
 use App\Http\Controllers\PublicBucketController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SyncController;
@@ -153,6 +154,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Public buckets: anyone reads them over HTTPS, on Johnny's address or a domain of their own. For admins.
     Route::middleware(['admin', 'not-mirror'])->group(function (): void {
+        Route::get('/ready-pages/{page}', [PublicBucketController::class, 'preview'])->whereIn('page', ['index', 'error'])->name('public.preview');
         Route::put('/buckets/{bucket}/public', [PublicBucketController::class, 'update'])->name('public.update');
         Route::post('/buckets/{bucket}/public/purge', [PublicBucketController::class, 'purge'])->middleware('throttle:30,1')->name('public.purge');
         Route::delete('/buckets/{bucket}/public', [PublicBucketController::class, 'destroy'])->middleware('password.confirm')->name('public.destroy');
@@ -179,6 +181,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/buckets/{bucket}/objects', [ObjectController::class, 'store'])->middleware('not-mirror')->name('objects.store');
         Route::post('/buckets/{bucket}/objects/chunks', [ObjectController::class, 'chunk'])->middleware('not-mirror')->name('objects.chunk');
         Route::post('/buckets/{bucket}/folders', [ObjectController::class, 'storeFolder'])->middleware('not-mirror')->name('objects.folder');
+        Route::post('/buckets/{bucket}/objects/zip', [ObjectController::class, 'zip'])->middleware('throttle:60,1')->name('objects.zip');
         Route::get('/buckets/{bucket}/objects/archive', [ObjectController::class, 'archive'])->name('objects.archive');
         Route::get('/buckets/{bucket}/objects/download', [ObjectController::class, 'download'])->name('objects.download');
         Route::post('/buckets/{bucket}/objects/decrypt', [DecryptController::class, 'store'])->middleware('throttle:20,1')->name('objects.decrypt');
@@ -189,6 +192,15 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/buckets/{bucket}/objects/delete', [ObjectController::class, 'destroyMany'])->middleware('not-mirror')->name('objects.destroy-many');
         Route::delete('/buckets/{bucket}/objects', [ObjectController::class, 'destroy'])->middleware('not-mirror')->name('objects.destroy');
     });
+
+    // Long work on buckets, done in the background: emptying, deleting folders, ZIPs.
+    Route::get('/operations', [OperationController::class, 'index'])->name('operations.index');
+    Route::get('/operations/status', [OperationController::class, 'status'])->name('operations.status');
+    Route::get('/operations/{operation}/download', [OperationController::class, 'download'])->whereNumber('operation')->name('operations.download');
+    Route::post('/operations/{operation}/cancel', [OperationController::class, 'cancel'])->whereNumber('operation')->name('operations.cancel');
+    Route::post('/operations/{operation}/retry', [OperationController::class, 'retry'])->whereNumber('operation')->name('operations.retry');
+    Route::post('/operations/{operation}/dismiss', [OperationController::class, 'dismiss'])->whereNumber('operation')->name('operations.dismiss');
+    Route::delete('/operations/{operation}', [OperationController::class, 'destroy'])->whereNumber('operation')->name('operations.destroy');
 
     // Encrypted files opened for download, for whoever asked.
     Route::get('/decrypted/{file}', [DecryptController::class, 'show'])->whereUuid('file')->name('decrypted.show');

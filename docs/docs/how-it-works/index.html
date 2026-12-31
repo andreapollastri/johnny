@@ -39,7 +39,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="header-in">
-    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.5.5</span></a>
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.6.0</span></a>
     <nav class="main-nav" aria-label="Main">
       <a href="/docs/" aria-current="page">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/">What’s new</a>    </nav>
     <div class="header-actions">
@@ -84,6 +84,7 @@ browser    ──443──▶ │ Caddy ── panel.example.com ─▶ Laravel 
   <div class="layer"><strong>The <code>johnny</code> CLI</strong><p><code>/usr/local/bin/johnny</code>: Garage’s own commands for buckets, keys and the layout, plus backup targets and the updater. See <a href="/docs/cli/">The CLI</a>.</p></div>
   <div class="layer"><strong>rclone</strong><p>Moves data: transfers and syncs started from the panel, and the nightly backup to SFTP servers. It runs on the server, so data goes from one side to the other without passing through a browser.</p></div>
   <div class="layer"><strong>cron</strong><p><code>/etc/cron.d/johnny-nightly</code> updates the server’s packages at 02:00, installs the newest build of Johnny at 02:30 and backs every bucket up at 03:00. <code>/etc/cron.d/johnny-panel</code> runs the panel’s scheduler every minute, for syncs and keys on all buckets.</p></div>
+  <div class="layer"><strong>supervisor</strong><p>Keeps two workers of the panel running (<code>johnny-worker</code>), for the <a href="/docs/buckets/#operations">operations in the background</a>: emptying a bucket, deleting folders, ZIPs. Every update restarts them on the new code; an operation under way goes on from where it was. Without them the scheduler does the work, one operation at a time.</p></div>
 </div>
 <h2 id="keys">The keys Johnny keeps<a class="anchor" href="#keys" aria-label="Link to this section">#</a></h2>
 <p>The autoinstaller creates two keys and writes their credentials under <code>/etc/johnny/credentials/</code> (mode <code>700</code>, files <code>600</code>):</p>
@@ -103,6 +104,7 @@ browser    ──443──▶ │ Caddy ── panel.example.com ─▶ Laravel 
 /var/lib/johnny/                 <span class="c"># Garage's data and metadata</span>
 /etc/cron.d/johnny-nightly       <span class="c"># 02:00 server · 02:30 Johnny · 03:00 backup</span>
 /etc/cron.d/johnny-panel         <span class="c"># the panel's scheduler, every minute</span>
+/etc/supervisor/conf.d/          <span class="c"># johnny-worker.conf: operations in the background</span>
 /etc/sudoers.d/johnny-panel      <span class="c"># what the panel may run</span></code></pre></div><p>Every file, with what it holds: <a href="/docs/configuration/#files">Configuration</a>.</p>
 <h2 id="what-garage-does-not-do">What Garage does not do<a class="anchor" href="#what-garage-does-not-do" aria-label="Link to this section">#</a></h2>
 <p>Garage implements the S3 API that applications use every day: objects, multipart uploads, presigned URLs, <code>CopyObject</code>, <code>ListObjectsV2</code>, CORS, expiry rules (expiration and aborting unfinished uploads), Signature v4. Johnny serves it with <strong>path-style</strong> addresses — <code>https://s3.example.com/&lt;bucket&gt;/&lt;key&gt;</code> — so turn path-style on in your clients (<a href="/docs/connect/">Connect your apps</a>). A few parts of Amazon’s API are not there, and Johnny does not add them:</p>

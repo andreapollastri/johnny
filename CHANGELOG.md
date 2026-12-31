@@ -2,6 +2,50 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.6.0 — 2026-12-31
+
+Long work on buckets runs in the background: emptying a bucket, deleting folders, preparing and extracting ZIPs. It has a queue, workers that supervisor keeps running, a state you can see from every page and notifications. **Empty bucket** works on the buckets where it did not. Public buckets have a first page and a 404 page without uploading any. The panel's navigation is in order, with Settings last.
+
+**After the update:**
+
+- The update installs `supervisor` and starts two workers, `johnny-worker`. Where it cannot, the panel's scheduler does the same work, one operation at a time, and the next update (or `sudo johnny update ensure`) tries again.
+- Email, webhook, Slack, Discord and Telegram channels keep the events they had: tick the new ones, *Operations on files*, in **Settings → Notifications**. The bell of the panel has them already.
+- Buckets already public get the ready-made pages where they have no index or error document of their own. One without an error document now uses `404.html`, if it is there.
+
+### Operations in the background
+
+- **Empty bucket**, **deleting folders** or many files, **Download ZIP** and **Extract ZIP** start at once and go on without the page: close it, or go elsewhere in the panel. A box at the bottom of every page shows progress, speed and what is left, with **Stop**; the new **Operations** page lists those of the last 30 days.
+- They survive a restart of the server, of the workers and an update: the next worker goes on from where the last one was. When Garage does not answer they try again before giving up, and then say why.
+- **Emptying from the panel is announced**, once when it starts and once when it ends, to the admins and the users of the bucket. Those deletions were asked for: they raise no *unusual activity* alert and do not freeze the bucket's mirror, whose history keeps the files as always. Any other mass deletion still does both.
+- What is uploaded while a bucket is being emptied stays. For a public bucket the cache is emptied too.
+- Deleting is faster: 1,000 objects took 1.4 seconds and take 0.5, on a test server.
+- **Download ZIP** also works on a selection of files and folders. The ZIP is prepared on the server, downloads by itself when it is ready and stays there for 24 hours. Preparing it always leaves 2 GB of the disk free.
+- **Extract ZIP** takes up to 100,000 files and 50 GB, from 5,000 and 2 GiB. The limits are in `panel/.env`: see the README.
+
+### Ready-made pages for public buckets
+
+- Visitors of a public bucket without an `index.html`, or without the index document it declares, see a small page instead of an error; so do those who follow a link to a file that is not there, with the status 404. In English, light or dark, animated, with no name and no brand, and nothing loaded from other servers.
+- Nothing is written in the bucket. Upload a page with the name of the index or error document and it takes over within seconds.
+- **Buckets → Public** shows both, which of them visitors get now, and lets you choose light, dark or as the visitor's device. In the API: `page_theme` and `ready_pages`.
+
+### The panel
+
+- Settings is the last item of the menu, and the last tab of a bucket: Objects, Usage, Access keys, Connect, Public, Mirror, Settings.
+- The actions of the file browser are together above the list, on small screens too. The icon of the updates is there only when there is one.
+- `php artisan johnny:bucket-empty` shows its progress in the panel as well.
+
+### Fixed
+
+- **Empty bucket did nothing** when a file or folder name held a control character, which some S3 clients write: Garage's answer was not valid XML, and the first page of the list stopped everything. Those names can now be listed, deleted, downloaded and extracted. It also stopped when the page was closed, and answered *Objects remain* when something was being uploaded.
+- **ZIPs with empty files in them** came out damaged in 2.5.4 and 2.5.5: some programs refused the files after the first empty one.
+- **Files and folders whose name starts or ends with a space** could not be opened or deleted.
+- **Notifications** did not open the page they are about, and the messages of the channels had half an address.
+- **The audit log** did not record that a bucket was made public, changed or made private.
+- **`PUT /api/buckets/{bucket}/public`** without `error_document` removed it.
+- The link to the API documentation was shown to users who cannot open it.
+
+Two panel migrations: the table `operations` and the look of the ready-made pages in `public_buckets`. Johnny runs on PHP 8.6, or on 8.5 until the server has it.
+
 ## 2.5.5 — 2026-12-31
 
 Admins can **Force stop** a running transfer even if rclone ignores **Cancel transfer**. The API accepts `{"force": true}` on `POST /api/transfers/{transfer}/cancel`. Completed changes stay in place. Incomplete uploads may need manual cleanup. Future scheduled runs are unaffected.

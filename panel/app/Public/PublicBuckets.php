@@ -42,6 +42,7 @@ class PublicBuckets
             'rules.*.value' => ['required', 'string', 'max:200'],
             'rules.*.cache_ttl' => $ttl,
             'rules.*.browser_ttl' => $ttl,
+            'page_theme' => ['nullable', Rule::in(array_keys(ReadyPages::THEMES))],
         ];
     }
 
@@ -99,8 +100,9 @@ class PublicBuckets
         $new = ! $public->exists;
         $public->fill([
             'domain' => filled($settings['domain'] ?? null) ? strtolower(trim($settings['domain'])) : null,
-            'index_document' => $settings['index_document'] ?? 'index.html',
-            'error_document' => filled($settings['error_document'] ?? null) ? $settings['error_document'] : null,
+            'index_document' => $settings['index_document'] ?? PublicBucket::INDEX_DOCUMENT,
+            'error_document' => filled($settings['error_document'] ?? null) ? $settings['error_document'] : PublicBucket::ERROR_DOCUMENT,
+            'page_theme' => $settings['page_theme'] ?? $public->page_theme ?? 'auto',
             'cache_ttl' => (int) ($settings['cache_ttl'] ?? 3600),
             'browser_ttl' => (int) ($settings['browser_ttl'] ?? 300),
             'max_size_mb' => (int) ($settings['max_size_mb'] ?? 1024),
@@ -110,17 +112,22 @@ class PublicBuckets
         $website = $this->johnny->runJohnnyResult([
             'bucket', 'website', '--allow',
             '--index-document', $public->index_document,
-            ...($public->error_document ? ['--error-document', $public->error_document] : []),
+            '--error-document', $public->error_document,
             $bucket,
         ]);
         if (! $website->successful()) {
             throw ValidationException::withMessages(['public' => $this->johnny->errorDetail($website, 'Garage could not serve the bucket as a website.')]);
         }
 
+        $documents = ! $new && $public->isDirty(['index_document', 'error_document']);
         $public->forceFill(['status' => PublicBucket::PENDING, 'message' => null])->save();
         Audit::action($new ? 'buckets.made-public' : 'buckets.public-changed', $public, ['bucket' => $bucket, 'domain' => $public->domain]);
 
         $this->apply();
+        if ($documents) {
+            // The address of the bucket is another file now.
+            $this->purge($bucket);
+        }
 
         return $public->fresh();
     }
