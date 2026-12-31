@@ -27,6 +27,7 @@ The Mirror tab of a bucket shows what a mirror is and how it is made, and the S3
 
 ### Fixed
 
+- The icon of your account, top right, had the first letter of your email. It has the initials of your name: change it in **Settings**.
 - The docs said that a mirror takes the size of its bucket. It takes hardly any disk: Garage keeps equal data once. What was deleted or overwritten takes space until it expires.
 
 ### After the update

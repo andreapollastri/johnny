@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
@@ -53,6 +54,16 @@ class User extends Authenticatable implements PasskeyUser
     {
         // What the account did stays in the audit log; who it was does not (GDPR, art. 17).
         static::deleted(fn (User $user) => Audit::forget($user));
+    }
+
+    /** One or two letters for the icon of the account: of the first word of the name and of the last. */
+    public function initials(): string
+    {
+        // A name that is an email address counts up to the @.
+        $words = preg_split('/[^\p{L}\p{N}]+/u', Str::before((string) $this->name, '@'), -1, PREG_SPLIT_NO_EMPTY) ?: [(string) $this->email];
+        $ends = count($words) > 1 ? [$words[0], end($words)] : [$words[0]];
+
+        return Str::upper(implode('', array_map(fn (string $word): string => Str::substr($word, 0, 1), $ends)));
     }
 
     public function isAdmin(): bool
