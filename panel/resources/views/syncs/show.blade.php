@@ -75,6 +75,7 @@
             @csrf
             @method('PUT')
             @include('partials.interval-fields', ['minutes' => $sync->interval_minutes])
+            <p class="field field-hint">The time counts from the latest run: with “Every day”, the next one is a day after it.</p>
             <div class="field">
                 <label for="mode">How to copy</label>
                 <select id="mode" name="mode">

@@ -7,6 +7,7 @@ use App\Checks\PathPattern;
 use App\Http\Controllers\Controller;
 use App\Models\BackupCheck;
 use App\Services\JohnnyCliService;
+use App\Support\Retention;
 use App\Support\RuleSchedule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,11 @@ use Symfony\Component\Process\PhpExecutableFinder;
  */
 class BackupCheckController extends Controller
 {
+    /** A year. */
+    private const int MAX_AGE_HOURS = 8760;
+
+    private const array AGE_UNITS = ['hours', 'days', 'weeks'];
+
     public function __construct(private JohnnyCliService $johnny) {}
 
     public function index(): View
@@ -89,6 +95,7 @@ class BackupCheckController extends Controller
             'buckets' => $this->johnny->listAllBucketNamesFromGarage(),
             'every' => RuleSchedule::EVERY,
             'days' => RuleSchedule::DAYS,
+            'ageUnits' => self::AGE_UNITS,
             'variables' => PathPattern::VARIABLES,
         ]);
     }
@@ -98,6 +105,7 @@ class BackupCheckController extends Controller
      */
     private function validated(Request $request): array
     {
+        $request->merge(RuleSchedule::fromForm($request->only(['every', 'at', 'minute'])));
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'bucket' => ['required', 'string', Rule::in($this->johnny->listAllBucketNamesFromGarage())],
@@ -110,10 +118,16 @@ class BackupCheckController extends Controller
             'min_size' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'min_size_unit' => ['nullable', 'in:KB,MB,GB'],
             'min_files' => ['nullable', 'integer', 'min:1', 'max:10000000'],
-            'max_age_hours' => ['nullable', 'integer', 'min:1', 'max:8760'],
+            'max_age' => ['nullable', 'integer', 'min:1', function (string $attribute, mixed $value, \Closure $fail) use ($request) {
+                if ((Retention::hours($value, $request->input('max_age_unit', 'hours')) ?? 0) > self::MAX_AGE_HOURS) {
+                    $fail('A year at most.');
+                }
+            }],
+            'max_age_unit' => ['nullable', Rule::in(self::AGE_UNITS)],
             ...RuleSchedule::validation(''),
         ], [
             'bucket.in' => 'This bucket does not exist on Johnny.',
+            'at.*' => 'A time like 08:00; for every hour, a minute from 0 to 59.',
         ]);
 
         $unit = ['KB' => 1024, 'MB' => 1024 ** 2, 'GB' => 1024 ** 3][$validated['min_size_unit'] ?? 'MB'];
@@ -123,9 +137,9 @@ class BackupCheckController extends Controller
             'bucket' => $validated['bucket'],
             'path' => ltrim(trim($validated['path']), '/'),
             'day_offset' => (int) $validated['day_offset'],
-            'min_bytes' => $validated['min_size'] !== null ? (int) round((float) $validated['min_size'] * $unit) : null,
+            'min_bytes' => isset($validated['min_size']) ? (int) round((float) $validated['min_size'] * $unit) : null,
             'min_files' => $validated['min_files'] ?? null,
-            'max_age_hours' => $validated['max_age_hours'] ?? null,
+            'max_age_hours' => Retention::hours($validated['max_age'] ?? null, $validated['max_age_unit'] ?? 'hours'),
             'test_archive' => $request->boolean('test_archive'),
             'every' => $validated['every'],
             'at' => $validated['at'],

@@ -100,8 +100,8 @@ class MirrorController extends Controller
         $request->merge(['rules' => Mirrors::filledRows((array) $request->input('rules', []))]);
         $validated = $request->validate(Mirrors::validationRules(), [
             'rules.required' => 'Add at least one rule: how often, and how long its history is kept.',
-            'rules.*.keep_days.between' => 'History is kept from 1 to '.BucketMirror::MAX_KEEP_DAYS.' days.',
-            'rules.*.at.date_format' => 'A time like 04:00.',
+            'rules.*.keep_days.*' => 'Say how long to keep the history of each rule: from 1 day to 10 years.',
+            'rules.*.at.*' => 'A time like 04:00; for every hour, a minute from 0 to 59.',
         ]);
 
         return Mirrors::normalize($validated['rules']);

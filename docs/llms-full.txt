@@ -1,4 +1,4 @@
-# Johnny 2.6.2 — the documentation
+# Johnny 2.6.3 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -317,9 +317,9 @@ PathOne file (db/dump.sql.gz), a folder ending in / (all the files inside count)
 The date in the pathThe day of the check, the day before (a backup made before midnight), or a week before.
 At least this sizeOf the file, or of all the files of the folder or match.
 At least this many filesIn the folder or match.
-The newest file at most this oldIn hours.
+The newest file at most this oldIn hours, days or weeks: 26 hours for a backup of every night.
 The newest archive opensDownload it to a temporary file, read it to the end, delete it.
-How often, atEvery hour, 6 hours, 12 hours, day or week, at a time.
+WhenEvery hour, at a minute; every 6 or 12 hours, starting at a time; every day, at a time; every week, on a day. The form says at what times that is.
 
 A path alone checks that it exists. Run now runs a check at once.
 
@@ -1052,7 +1052,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own server: buckets, keys, mirrors no key can erase, backup checks, alerts, public buckets and an audit log, in a clean web panel with a JSON API. Open source, one script to install, nothing to rent.
 
-v2.6.2Public buckets, usage charts, mirrors no key can erase
+v2.6.3Public buckets, usage charts, mirrors no key can erase
  Your own S3on one server.
 
  Johnny turns a server of yours into S3-compatible object storage: Garage underneath, HTTPS, backups, mirrors and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — your tools keep working, your data stays in the country you pick, and nothing is billed per gigabyte.
@@ -1637,13 +1637,16 @@ Rules
 
 A rule says how often the mirror runs and how long the history of that run is kept. The default is every day at 04:00, history kept 7 days.
 
-How oftenAtKeep history
-Every hourminute :152 days
-Every 6 hours · 12 hoursfrom a timedays
-Every day04:007 days
-Every weekSunday, 05:0060 days
+How oftenIt asksFor example, keep the history
+Every hourThe minute: at 15, it runs at 00:15, 01:15, 02:15…2 days
+Every 6 hoursThe first time: from 04:00, also at 10:00, 16:00 and 22:007 days
+Every 12 hoursThe first time: from 04:00, also at 16:007 days
+Every dayThe time7 days
+Every weekThe day and the time2 months
 
-Up to six rules. A run called by several rules keeps its history for the longest of them: with a daily rule for 7 days and a weekly one for 60, Sunday’s run is kept two months. Times are in the panel’s time zone (APP_TIMEZONE, UTC by default). Leave the backups the time to finish: a backup at 02:00 is mirrored at 04:00.
+The history is kept for days, weeks or months, from 1 day to 10 years; a month is 30 days. It is how long you have to notice that a file is gone, and to take it back.
+
+Up to six rules. A run called by several rules keeps its history for the longest of them: with a daily rule for 7 days and a weekly one for 2 months, Sunday’s run is kept two months. Times are in the panel’s time zone (APP_TIMEZONE, UTC by default); if yours is another one, the page says what time that is where you are. Leave the backups the time to finish: a backup at 02:00 is mirrored at 04:00.
 
 Run now starts a run at once; turning the mirror on makes the first copy straight away. All of it is in the API too: /api/buckets/{bucket}/mirror.
 
@@ -2196,7 +2199,7 @@ You can restart a cancelled or failed transfer. Files already copied are skipped
 
 Scheduled syncs
 
-A transfer with Keep in sync starts now, then repeats on its own; each run moves only what changed. The interval: every minute, 5, 15 or 30 minutes, every hour, 6 or 12 hours, every day, every week — or any number of minutes, hours or days.
+A transfer with Keep in sync starts now, then repeats on its own; each run moves only what changed. The time counts from there: with Every day, it runs each day at about the time it was started. The interval: every minute, 5, 15 or 30 minutes, every hour, 6 or 12 hours, every day, every week — or any number of minutes, hours or days.
 
  Runs of the same sync never overlap: a run still going when the next is due is not doubled, the next starts when it ends.
 
@@ -2398,6 +2401,9 @@ Since 2.6.1, deleting a bucket empties and deletes its mirror in the background,
 
  A mirror you can see being made
 Since 2.6.2, the Mirror tab draws what will be created before you turn it on, follows each copy file by file, and opens the latest history. See Turn it on.
+
+ Schedules that say what they do
+Since 2.6.3, a rule asks only what its frequency needs — for every hour, the minute — and says at what times it runs. History is kept for days, weeks or months. See Rules.
 
  The S3 domain says how to connect
 Since 2.6.2, open it in a browser: the endpoint ready to copy, the region, the addressing, and a link to the guide.

@@ -59,8 +59,8 @@ return [
 <p>You can restart a cancelled or failed transfer. Files already copied are skipped. Two transfers run at the same time by default (<code>JOHNNY_TRANSFER_CONCURRENCY</code>); the others wait their turn.</p>
 
 <h2 id="syncs">Scheduled syncs</h2>
-<?= shot('sync', 'The sync Johnny: db-backups, out to R2 archive every 5 minutes, with Pause and Run now, its schedule, its settings and its latest five runs') ?>
-<p>A transfer with <strong>Keep in sync</strong> starts now, then repeats on its own; each run moves only what changed. The interval: every minute, 5, 15 or 30 minutes, every hour, 6 or 12 hours, every day, every week — or any number of minutes, hours or days.</p>
+<?= shot('sync', 'The sync Johnny: db-backups, out to R2 archive every 15 minutes, with Pause and Run now, its schedule, its settings and its latest five runs') ?>
+<p>A transfer with <strong>Keep in sync</strong> starts now, then repeats on its own; each run moves only what changed. The time counts from there: with <em>Every day</em>, it runs each day at about the time it was started. The interval: every minute, 5, 15 or 30 minutes, every hour, 6 or 12 hours, every day, every week — or any number of minutes, hours or days.</p>
 <ul>
   <li>Runs of the same sync <strong>never overlap</strong>: a run still going when the next is due is not doubled, the next starts when it ends.</li>
   <li>A sync’s page shows its schedule and its latest runs — the newest 30 are kept — and lets you <strong>run it now</strong>, <strong>pause</strong> and resume it, change its interval or its mode, or delete it. Deleting a sync leaves the files already copied where they are, on both sides.</li>

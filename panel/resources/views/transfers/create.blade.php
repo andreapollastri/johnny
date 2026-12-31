@@ -139,7 +139,7 @@
         </fieldset>
         <div class="form-grid mt-3" data-show-if="schedule=repeat" @if ($chosenSchedule !== 'repeat') hidden @endif>
             @include('partials.interval-fields')
-            <p class="field-hint field-wide">A run that is still going when the next one is due is not doubled: the next starts when it ends. Pause, change or delete the sync at any time from Transfers.</p>
+            <p class="field-hint field-wide">The time counts from now: with “Every day”, it runs each day at about this time. A run that is still going when the next one is due is not doubled: the next starts when it ends. Pause, change or delete the sync at any time from Transfers.</p>
         </div>
     </section>
 

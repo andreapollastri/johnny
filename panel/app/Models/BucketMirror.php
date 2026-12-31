@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Mirror\MirrorProgress;
+use App\Support\Retention;
 use App\Support\RuleSchedule;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -212,20 +213,25 @@ class BucketMirror extends Model
     }
 
     /**
-     * "7 days", or "7 to 60 days" when the rules differ.
+     * "7 days", or "7 days to 2 months" when the rules differ.
      *
      * @param  list<array{every: string, at: string, day: int, keep_days: int}>  $rules
      */
     public static function describeKeep(array $rules): string
     {
         $days = array_map(fn (array $rule) => (int) $rule['keep_days'], $rules) ?: [0];
-        [$least, $most] = [min($days), max($days)];
+        [$least, $most] = [Retention::split(min($days) * 24), Retention::split(max($days) * 24)];
+        $words = Retention::words(max($days) * 24);
 
-        return ($least === $most ? $most : "{$least} to {$most}").($most === 1 ? ' day' : ' days');
+        return match (true) {
+            $least === $most => $words,
+            $least[1] === $most[1] => $least[0].' to '.$words,
+            default => Retention::words(min($days) * 24).' to '.$words,
+        };
     }
 
     public static function describeRule(array $rule): string
     {
-        return RuleSchedule::describe($rule).', history kept '.$rule['keep_days'].' '.($rule['keep_days'] === 1 ? 'day' : 'days');
+        return RuleSchedule::describe($rule).', history kept '.Retention::words((int) $rule['keep_days'] * 24);
     }
 }

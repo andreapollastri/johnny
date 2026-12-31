@@ -8,6 +8,7 @@ use App\Models\Operation;
 use App\Models\User;
 use App\Operations\Operations;
 use App\Services\JohnnyCliService;
+use App\Support\Retention;
 use App\Support\RuleSchedule;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Validation\ValidationException;
@@ -170,14 +171,22 @@ class Mirrors
     }
 
     /**
-     * The form sends empty rows too: keep the filled ones, typed.
+     * The form sends empty rows too: keep the ones with a frequency, as the API would send them. The
+     * minute of an hourly rule becomes its time, a number and a unit become days.
      *
      * @param  array<int, mixed>  $rows
      * @return list<array<string, mixed>>
      */
     public static function filledRows(array $rows): array
     {
-        return array_values(array_filter($rows, fn ($row) => is_array($row) && filled($row['every'] ?? null) && filled($row['keep_days'] ?? null)));
+        return array_values(array_map(function (array $row): array {
+            if (array_key_exists('keep', $row)) {
+                $hours = Retention::hours($row['keep'], $row['unit'] ?? 'days');
+                $row['keep_days'] = $hours === null ? null : (int) ceil($hours / 24);
+            }
+
+            return RuleSchedule::fromForm($row);
+        }, array_filter($rows, fn ($row) => is_array($row) && filled($row['every'] ?? null))));
     }
 
     /**

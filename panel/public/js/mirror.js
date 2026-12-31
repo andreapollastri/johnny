@@ -1,5 +1,5 @@
 /* Johnny panel — the Mirror tab of a bucket: the rules as they are typed, said in words where the page
-   explains what they do, and the run under way. Needs app.js. */
+   explains what they do, and the run under way. Needs app.js and schedule.js. */
 (function () {
     'use strict';
 
@@ -24,6 +24,21 @@
         }
     }
 
+    /** [number, unit] in words: "1 day", "2 months". */
+    function time(keep) { return keep[0] + ' ' + (keep[0] === 1 ? keep[1].slice(0, -1) : keep[1]); }
+
+    /** From the shortest to the longest, like App\Models\BucketMirror::describeKeep(). */
+    function range(rules) {
+        rules = rules.slice().sort(function (a, b) { return a.days - b.days; });
+        var least = rules[0];
+        var most = rules[rules.length - 1];
+        if (least.days === most.days) return time(most.keep);
+
+        return (least.keep[1] === most.keep[1] ? least.keep[0] : time(least.keep)) + ' to ' + time(most.keep);
+    }
+
+    var DAYS = { days: 1, weeks: 7, months: 30 };
+
     var form = doc.querySelector('[data-mirror-form]');
     var edited = false;
 
@@ -39,28 +54,29 @@
             var rules = list.map(function (row) {
                 var every = row.querySelector('[data-every]').value;
                 var day = row.querySelector('[data-day] select');
-                row.querySelector('[data-day]').hidden = every !== 'weekly';
-                row.querySelector('[data-at-word]').textContent = every === '6h' || every === '12h' ? 'from' : 'at';
+                var at = row.querySelector('[data-time] input');
+                var minute = row.querySelector('[data-minute] input');
+                var hourly = every === 'hourly';
+                // What the frequency does not need is not sent, nor checked: css/app.css hides it.
+                at.disabled = hourly;
+                minute.disabled = !hourly;
                 row.querySelector('[data-mirror-remove]').hidden = list.length < 2;
+                var when = hourly ? Johnny.schedule.atMinute(minute.value) : at.value;
+                var times = row.querySelector('[data-times]');
+                times.textContent = Johnny.schedule.times(every, when);
+                times.hidden = times.textContent === '';
+                var keep = [parseInt(row.querySelector('[data-keep]').value, 10), row.querySelector('[data-unit]').value];
 
-                return {
-                    every: every,
-                    at: row.querySelector('input[type="time"]').value,
-                    day: day.options[day.selectedIndex].text,
-                    keep: parseInt(row.querySelector('input[type="number"]').value, 10)
-                };
-            }).filter(function (rule) { return rule.every && rule.at && rule.keep > 0; });
+                return { every: every, at: when, day: day.options[day.selectedIndex].text, keep: keep, days: keep[0] * DAYS[keep[1]] };
+            }).filter(function (rule) { return rule.every && rule.at && rule.days > 0; });
             add.hidden = list.length >= parseInt(box.getAttribute('data-max'), 10);
             if (rules.length === 0) return;
 
+            var first = rules.filter(function (rule) { return rule.every !== 'hourly'; })[0];
+            form.querySelector('[data-local]').textContent = first ? Johnny.schedule.local(first.at, parseInt(box.getAttribute('data-offset'), 10)) : '';
             // Only where the page says what will be: once the mirror is on, the drawing shows the saved rules.
-            var days = rules.map(function (rule) { return rule.keep; });
-            var least = Math.min.apply(null, days);
-            var most = Math.max.apply(null, days);
             form.querySelectorAll('[data-mirror-when]').forEach(function (node) { node.textContent = words(rules.map(describe)); });
-            form.querySelectorAll('[data-mirror-keep]').forEach(function (node) {
-                node.textContent = (least === most ? most : least + ' to ' + most) + (most === 1 ? ' day' : ' days');
-            });
+            form.querySelectorAll('[data-mirror-keep]').forEach(function (node) { node.textContent = range(rules); });
         };
 
         add.addEventListener('click', function () {
