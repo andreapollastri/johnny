@@ -1879,7 +1879,16 @@ paths:
     post:
       tags: [Transfers]
       summary: Cancel a transfer
-      description: A waiting transfer is cancelled at once; a running one stops within a few seconds. Files already copied stay.
+      description: A waiting transfer is cancelled at once. For a running transfer, force sends SIGKILL on the next runner check, even after normal cancellation. Completed changes stay in place.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                force:
+                  type: boolean
+                  default: false
       responses:
         '200':
           description: Cancelled, or asked to stop (`cancelling` is true)
@@ -1896,6 +1905,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
 
   /api/transfers/{transfer}/retry:
     parameters:

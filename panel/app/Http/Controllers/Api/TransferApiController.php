@@ -78,13 +78,14 @@ class TransferApiController extends Controller
         return response()->json(['data' => $transfer->refresh()->toApi(withLog: true)]);
     }
 
-    public function cancel(Transfer $transfer): JsonResponse
+    public function cancel(Request $request, Transfer $transfer): JsonResponse
     {
         if (! $transfer->isActive()) {
             return response()->json(['message' => 'This transfer has already finished.'], 409);
         }
 
-        $this->planner->cancel($transfer);
+        $request->validate(['force' => ['sometimes', 'boolean']]);
+        $this->planner->cancel($transfer, $request->boolean('force'));
 
         return response()->json(['data' => $transfer->refresh()->toApi()]);
     }

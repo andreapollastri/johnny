@@ -90,7 +90,7 @@ class TransferRunner
                 }
                 throw new \RuntimeException('Mirror buckets cannot be transferred.');
             }
-            if ($this->cancellationRequested($transfer)) {
+            if ($this->requestedSignal($transfer) !== null) {
                 $this->finish($transfer, Transfer::CANCELLED, 'Cancelled. '.$this->summary($transfer, $progress));
 
                 return;
@@ -128,7 +128,7 @@ class TransferRunner
         $env = $command['env'] + ['AWS_CA_BUNDLE' => false, 'AWS_PROFILE' => false, 'AWS_ACCESS_KEY_ID' => false, 'AWS_SECRET_ACCESS_KEY' => false, 'AWS_SESSION_TOKEN' => false];
         $process = Process::forever()->env($env)->start($command['argv']);
 
-        $cancelled = false;
+        $sentSignal = null;
         $savedAt = 0.0;
 
         while ($process->running()) {
@@ -138,9 +138,11 @@ class TransferRunner
                 $this->save($transfer, $progress);
                 $savedAt = microtime(true);
 
-                if (! $cancelled && $this->cancellationRequested($transfer)) {
-                    $cancelled = true;
-                    $process->signal(15);
+                // Keep polling after SIGTERM so a stuck transfer can be escalated to SIGKILL.
+                $signal = $this->requestedSignal($transfer);
+                if ($signal !== null && $signal !== $sentSignal) {
+                    $process->signal($signal);
+                    $sentSignal = $signal;
                 }
             }
 
@@ -154,8 +156,12 @@ class TransferRunner
         $progress->finish();
         $this->save($transfer, $progress);
 
-        if ($cancelled) {
-            $this->finish($transfer, Transfer::CANCELLED, 'Cancelled. '.$this->summary($transfer, $progress));
+        if ($sentSignal !== null) {
+            $message = $sentSignal === 9 ? 'Force stopped.' : 'Cancelled.';
+            if ($progress->transfers > 0) {
+                $message .= ' '.$this->summary($transfer, $progress);
+            }
+            $this->finish($transfer, Transfer::CANCELLED, $message);
         }
 
         return $result->successful() ? null : $this->failure($result->exitCode(), $progress);
@@ -206,9 +212,12 @@ class TransferRunner
         ])->save();
     }
 
-    private function cancellationRequested(Transfer $transfer): bool
+    private function requestedSignal(Transfer $transfer): ?int
     {
-        return Transfer::query()->whereKey($transfer->getKey())->whereNotNull('cancel_requested_at')->exists();
+        $request = Transfer::query()->whereKey($transfer->getKey())
+            ->whereNotNull('cancel_requested_at')->first(['force_stop_requested_at']);
+
+        return $request === null ? null : ($request->force_stop_requested_at ? 9 : 15);
     }
 
     private function finish(Transfer $transfer, string $status, string $message): void

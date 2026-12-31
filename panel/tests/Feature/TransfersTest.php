@@ -330,6 +330,12 @@ class TransfersTest extends TestCase
         $this->assertSame(Transfer::CANCELLED, $waiting->refresh()->status);
         $this->assertSame(Transfer::RUNNING, $running->refresh()->status);
         $this->assertNotNull($running->cancel_requested_at);
+        $this->assertNull($running->force_stop_requested_at);
+
+        $this->get("/transfers/{$running->id}")->assertOk()->assertSee('Force stop');
+        $this->post("/transfers/{$running->id}/cancel", ['force' => '1'])->assertRedirect("/transfers/{$running->id}");
+        $this->assertNotNull($running->refresh()->force_stop_requested_at);
+        $this->assertSame(Transfer::RUNNING, $running->status);
     }
 
     public function test_a_dry_run_can_be_run_for_real(): void

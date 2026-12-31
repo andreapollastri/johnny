@@ -6,7 +6,9 @@ use App\Models\BucketMirror;
 use App\Models\Transfer;
 use App\Services\JohnnyCliService;
 use App\Services\Transfers\SyncScheduler;
+use App\Services\Transfers\TransferPlanner;
 use App\Services\Transfers\TransferRunner;
+use Illuminate\Contracts\Process\InvokedProcess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Process;
@@ -152,6 +154,33 @@ class TransferRunnerTest extends TestCase
         $transfer->refresh();
         $this->assertSame(Transfer::CANCELLED, $transfer->status);
         $this->assertStringStartsWith('Cancelled.', (string) $transfer->message);
+    }
+
+    public function test_force_stop_escalates_when_rclone_ignores_normal_cancellation(): void
+    {
+        $transfer = $this->makeTransfer($this->makeConnection());
+        $planner = app(TransferPlanner::class);
+        $result = Process::result(exitCode: 137);
+        $process = $this->mock(InvokedProcess::class);
+        $process->shouldReceive('running')->andReturn(true, true, true, false);
+        $process->shouldReceive('latestOutput', 'latestErrorOutput')->andReturn('');
+        $process->shouldReceive('signal')->with(15)->once()->ordered()->andReturnUsing(function () use ($transfer, $planner) {
+            $planner->cancel($transfer->fresh(), true);
+        });
+        $process->shouldReceive('signal')->with(9)->once()->ordered();
+        $process->shouldReceive('wait')->once()->ordered()->andReturn($result);
+        Process::shouldReceive('forever->env->start')->once()->andReturnUsing(function () use ($transfer, $planner, $process) {
+            $planner->cancel($transfer->fresh());
+
+            return $process;
+        });
+
+        $this->runner()->run($transfer);
+
+        $this->assertSame(Transfer::CANCELLED, $transfer->refresh()->status);
+        $this->assertStringStartsWith('Force stopped.', $transfer->message);
+        $this->assertNull($transfer->pid);
+        $this->assertNotNull($transfer->finished_at);
     }
 
     public function test_only_a_waiting_transfer_is_run(): void

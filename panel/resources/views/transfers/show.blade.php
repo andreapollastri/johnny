@@ -40,6 +40,11 @@
                 @csrf
                 <button type="submit" class="btn btn-danger" @disabled($transfer->cancel_requested_at !== null)>Cancel transfer</button>
             </form>
+            <form method="POST" action="{{ route('transfers.cancel', $transfer) }}" class="inline-form" data-force-stop @if ($transfer->status !== Transfer::RUNNING) hidden @endif data-confirm="Stop rclone without waiting for cleanup? Completed changes stay in place. Incomplete uploads may need manual cleanup." data-confirm-title="Force stop transfer" data-confirm-label="Force stop" data-confirm-danger>
+                @csrf
+                <input type="hidden" name="force" value="1">
+                <button type="submit" class="btn btn-danger" @disabled($transfer->force_stop_requested_at !== null)>Force stop</button>
+            </form>
         @else
             @if ($transfer->dry_run && $transfer->status === Transfer::COMPLETED)
                 <form method="POST" action="{{ route('transfers.retry', $transfer) }}" class="inline-form">
