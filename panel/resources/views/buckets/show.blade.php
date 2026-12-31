@@ -25,12 +25,25 @@
         @if ($mirrorOf)
             <span class="badge badge-mirror">mirror of {{ $mirrorOf }}</span>
         @elseif ($mirror)
-            <span @class(['badge', 'badge-warn' => $mirror->isFrozen(), 'badge-ok' => ! $mirror->isFrozen()])>{{ $mirror->isFrozen() ? 'mirror frozen' : 'mirrored' }}</span>
+            <span @class(['badge', 'badge-muted' => $removing, 'badge-warn' => ! $removing && $mirror->isFrozen(), 'badge-ok' => ! $removing && ! $mirror->isFrozen()])>{{ $removing ? 'mirror off' : ($mirror->isFrozen() ? 'mirror frozen' : 'mirrored') }}</span>
         @endif
     </h1>
 </div>
 
-@if ($mirrorOf)
+@if ($mirrorOf && $removing && $isAdmin)
+    @include('buckets.partials.mirror-removal', ['mirrorBucket' => $bucket])
+@elseif ($isOrphan && $isAdmin)
+    <div class="flash flash-info op-live" role="note">
+        <span>The mirror of <strong>{{ $mirrorOf }}</strong>, a bucket that is not there any more. Its copy is kept until an admin deletes it: take what you need first.</span>
+        <form method="POST" action="{{ route('mirrors.destroy', $mirrorOf) }}" class="inline-form"
+              data-confirm-title="Delete {{ $bucket }}?" data-confirm-label="Delete the mirror" data-confirm-danger data-confirm-type="{{ $bucket }}"
+              data-confirm="It is emptied and deleted, with its copy and all its history, in the background. {{ $mirrorOf }} is gone already: this is the only copy left here. This cannot be undone.">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="btn btn-danger btn-sm">Delete the mirror</button>
+        </form>
+    </div>
+@elseif ($mirrorOf)
     <div class="flash flash-info" role="note">
         <span>A copy of <a href="{{ route('buckets.show', ['bucket' => $mirrorOf, 'tab' => 'mirror']) }}">{{ $mirrorOf }}</a> kept by Johnny: <code>current/</code> is the latest copy, <code>history/</code> the files deleted or overwritten since. Nobody can change or delete it; keys can only read it. It goes away when the mirror of {{ $mirrorOf }} is turned off, or {{ $mirrorOf }} is deleted.</span>
     </div>

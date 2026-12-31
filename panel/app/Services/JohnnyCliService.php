@@ -368,6 +368,14 @@ class JohnnyCliService
         return $this->parseGarageBucketList($result->output());
     }
 
+    /** Whether Garage says that there is no such bucket: false when it does not answer. */
+    public function bucketIsGone(string $bucket): bool
+    {
+        $result = $this->runJohnnyResult(['bucket', 'list']);
+
+        return $result->successful() && ! in_array($bucket, $this->parseGarageBucketList($result->output()), true);
+    }
+
     /**
      * Parse `johnny bucket list` / `garage bucket list` stdout.
      * Garage 2.x: ID (16 hex) TAB Created TAB Global aliases TAB Local aliases.

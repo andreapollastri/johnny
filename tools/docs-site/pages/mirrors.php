@@ -28,7 +28,7 @@ TXT, 'bash') ?>
   <li>The mirror is written by its own key, <code>johnny-mirror</code>, made by the panel, kept encrypted in its database and never shown. It reads the mirrored bucket and writes the mirror, and nothing else.</li>
   <li><strong>Every other key at most reads.</strong> Admins can attach read-only keys to a mirror; a key for all buckets gets read only there, the panel’s own key too. Write permissions are refused by the panel, the API and the CLI wrapper the panel uses.</li>
   <li>In the panel a mirror is read only: no upload, rename, delete, size limit, expiry rule, CORS or deletion of the bucket, and transfers cannot import into it. Users never see mirrors, even if one was assigned to them.</li>
-  <li>The mirror is deleted only when an admin <strong>turns it off</strong> (behind <em>confirm it is you</em>) or the mirrored bucket is deleted.</li>
+  <li>The mirror is deleted only when an admin <strong>turns it off</strong> (behind <em>confirm it is you</em>) or deletes the mirrored bucket from the panel or the API: see <a href="#delete">Deleting a mirror</a>.</li>
 </ul>
 
 <h2 id="rules">Rules</h2>
@@ -53,6 +53,16 @@ TXT, 'bash') ?>
 rclone copy johnny:site-backups-mirror/history/20261212T040000Z-keep7d/ johnny:site-backups/
 TXT, 'bash') ?>
 <p>A file in <code>history/&lt;time&gt;/</code> is the version that run removed from <code>current/</code>: the newest copy before a deletion is in the first history folder after it.</p>
+
+<h2 id="delete">Deleting a mirror</h2>
+<p>A mirror goes in two ways: an admin deletes its bucket, or presses <em>Turn off</em> in the <em>Mirror</em> tab. Both ask to type a name, and say so when the mirror is <a href="#freeze">frozen</a>: what it holds may be the only copy left.</p>
+<ul>
+  <li><strong>An empty mirror goes at once.</strong> One with files is emptied first — the copy, the history, the unfinished uploads — and then its bucket is deleted. It is an <a href="/docs/buckets/#operations">operation in the background</a>, with its progress on every page and a notification at the end; it goes on after a restart.</li>
+  <li><strong>A run under way stops by itself</strong> within seconds, and no other starts.</li>
+  <li><strong>Stop</strong> keeps what is not deleted yet, to be read or downloaded: the mirror copies nothing any more, and nothing deletes it until you press <em>Try again</em>. The same when it fails, with the reason.</li>
+  <li>The deletions were asked for: they send no <a href="/docs/notifications/#activity">alert on unusual activity</a>.</li>
+  <li><strong>A bucket deleted from somewhere else keeps its mirror</strong> — with an S3 client, or on the command line of the server: a stolen key must not take the copy away. The page of the mirror says that its bucket is gone, and lets an admin delete it.</li>
+</ul>
 
 <h2 id="space">Space</h2>
 <p>A mirror has no size limit and takes the size of the bucket, plus the changes kept in history. A mirror does not replace an off-site copy — it lives on the same disk: keep the <a href="/docs/backups/">nightly backup</a> for that.</p>

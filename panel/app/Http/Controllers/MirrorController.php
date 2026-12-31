@@ -67,13 +67,16 @@ class MirrorController extends Controller
         return $this->back($bucket)->with('status', 'Mirror unlocked: its history expires again as the rules say.');
     }
 
-    public function destroy(string $bucket): RedirectResponse
+    public function destroy(Request $request, string $bucket): RedirectResponse
     {
         $mirror = $this->mirror($bucket);
         Audit::action('mirrors.disabled', $mirror);
-        $this->mirrors->disable($mirror);
+        $status = $this->mirrors->disable($mirror, $request->user()) === null
+            ? "{$mirror->mirror_bucket} is deleted."
+            : "{$mirror->mirror_bucket} and its history are being deleted, in the background.";
 
-        return $this->back($bucket)->with('status', "Mirror off: {$mirror->mirror_bucket} and its history are being deleted.");
+        // The bucket itself may be gone already: then only its mirror was left.
+        return ($this->johnny->bucketIsGone($bucket) ? redirect()->route('buckets.index') : $this->back($bucket))->with('status', $status);
     }
 
     private function mirror(string $bucket): BucketMirror

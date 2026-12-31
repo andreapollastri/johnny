@@ -95,7 +95,7 @@ class MirrorApiController extends Controller
         return response()->json(['data' => self::present($mirror->fresh())]);
     }
 
-    public function destroy(string $bucket): JsonResponse
+    public function destroy(Request $request, string $bucket): JsonResponse
     {
         $mirror = $this->mirror($bucket);
         if ($mirror instanceof JsonResponse) {
@@ -103,9 +103,10 @@ class MirrorApiController extends Controller
         }
 
         Audit::action('mirrors.disabled', $mirror, ['via' => 'api']);
-        $this->mirrors->disable($mirror);
 
-        return response()->json(['message' => "{$mirror->mirror_bucket} and its history are being deleted."], 202);
+        return response()->json(['message' => $this->mirrors->disable($mirror, $request->user()) === null
+            ? "{$mirror->mirror_bucket} is deleted."
+            : "{$mirror->mirror_bucket} and its history are being deleted."], 202);
     }
 
     private function mirror(string $bucket): BucketMirror|JsonResponse

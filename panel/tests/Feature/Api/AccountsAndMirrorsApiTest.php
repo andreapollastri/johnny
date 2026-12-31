@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Api;
 
+use App\Jobs\RunOperation;
 use App\Models\BucketMirror;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\FakesJohnnyCli;
 use Tests\TestCase;
@@ -93,8 +95,15 @@ class AccountsAndMirrorsApiTest extends TestCase
         $this->postJson('/api/buckets/media-mirror/mirror')->assertStatus(409);
         $this->putJson('/api/buckets/media-mirror/quotas', ['max_size_gb' => 1, 'max_objects' => null])->assertStatus(409);
 
-        $this->deleteJson('/api/buckets/media/mirror')->assertStatus(202);
-        $this->assertSame(BucketMirror::REMOVING, BucketMirror::query()->sole()->status);
+        // It has files: emptied by a worker, and there until then.
+        Queue::fake();
+        $this->fakeJohnny([
+            'bucket list' => $this->fixture('bucket-list')."aa11bb22cc33dd44  2026-12-12  media-mirror    \n",
+            'bucket delete' => Process::result(errorOutput: 'Error: Bucket media-mirror is not empty', exitCode: 1),
+        ]);
+        $this->deleteJson('/api/buckets/media/mirror')->assertStatus(202)->assertJsonPath('message', 'media-mirror and its history are being deleted.');
+        Queue::assertPushed(RunOperation::class, 1);
+        $this->getJson('/api/buckets/media/mirror')->assertOk()->assertJsonPath('data.status', 'removing');
         $this->postJson('/api/buckets/media/mirror/run')->assertStatus(409);
     }
 

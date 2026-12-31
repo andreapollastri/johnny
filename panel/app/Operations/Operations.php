@@ -8,6 +8,7 @@ use App\Models\BucketMirror;
 use App\Models\Operation;
 use App\Models\User;
 use App\Services\JohnnyCliService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
@@ -38,6 +39,18 @@ class Operations
 
             // What is uploaded from now on stays.
             return $active ?? $this->start(Operation::EMPTY, $bucket, ['before' => now()->getTimestamp()], $user, $dispatch);
+        });
+    }
+
+    /** Empty a mirror and delete its bucket. Asking again returns the one under way. */
+    public function deleteMirror(BucketMirror $mirror, ?User $user): Operation
+    {
+        $bucket = $mirror->mirror_bucket;
+
+        return Cache::lock('johnny.operations.mirror.'.$bucket, 10)->block(5, function () use ($mirror, $bucket, $user): Operation {
+            $active = Operation::query()->active()->where('type', Operation::MIRROR)->where('bucket', $bucket)->whereNull('cancel_requested_at')->first();
+
+            return $active ?? $this->start(Operation::MIRROR, $bucket, ['of' => $mirror->bucket], $user);
         });
     }
 
@@ -176,7 +189,20 @@ class Operations
             $operation->update(['expires_at' => null]);
         });
 
-        Operation::query()->whereNotNull('finished_at')->where('finished_at', '<', now()->subDays(self::KEEP_DAYS))->get()->each->delete();
+        Operation::query()->whereNotNull('finished_at')->where('finished_at', '<', now()->subDays(self::KEEP_DAYS))
+            ->whereNotIn('id', $this->unfinishedMirrors()->select('id'))->get()->each->delete();
+    }
+
+    /**
+     * Mirrors whose deletion failed or was stopped, and are still there: the entry stays in the list,
+     * since "Try again" is the way to finish. Nothing starts them again by itself.
+     *
+     * @return Builder<Operation>
+     */
+    public function unfinishedMirrors(): Builder
+    {
+        return Operation::query()->where('type', Operation::MIRROR)->whereIn('status', [Operation::FAILED, Operation::CANCELLED])
+            ->whereIn('bucket', BucketMirror::query()->where('status', BucketMirror::REMOVING)->select('mirror_bucket'));
     }
 
     /** The bucket is gone: so are the copies of its files waiting to be downloaded. */

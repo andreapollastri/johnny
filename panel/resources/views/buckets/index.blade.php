@@ -90,7 +90,9 @@
                         @endif
                         @if (isset($mirrorOf[$b['name']]))
                             <span class="badge badge-mirror" title="A read-only copy of {{ $mirrorOf[$b['name']] }}, kept by Johnny">mirror</span>
-                            @if ($frozen[$b['name']] ?? false)
+                            @if ($removing[$b['name']] ?? false)
+                                <span class="badge badge-muted" title="See Operations">to be deleted</span>
+                            @elseif ($frozen[$b['name']] ?? false)
                                 <span class="badge badge-warn" title="The history is kept until an admin unlocks it">frozen</span>
                             @endif
                         @endif
@@ -106,7 +108,7 @@
                             @unless (! $isAdmin || in_array($b['name'], $protectedBuckets, true) || isset($mirrorOf[$b['name']]))
                                 <form method="POST" action="{{ route('buckets.destroy', $b['name']) }}" class="inline-form"
                                       data-confirm-title="Delete {{ $b['name'] }}?" data-confirm-label="Delete the bucket" data-confirm-danger data-confirm-type="{{ $b['name'] }}"
-                                      data-confirm="The bucket must be empty. Its keys keep existing; they only lose this bucket.{{ isset($mirrored[$b['name']]) ? ' Its mirror, '.$mirrored[$b['name']].', is deleted with it, history included.' : '' }}">
+                                      data-confirm="The bucket must be empty. Its keys keep existing; they only lose this bucket.{{ isset($mirrored[$b['name']]) ? ' Its mirror, '.$mirrored[$b['name']].', goes with it: copy and history are deleted in the background.'.(($frozen[$mirrored[$b['name']]] ?? false) ? ' That mirror is frozen, because many files went at once: check that you do not need them.' : '') : '' }}">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="btn btn-danger btn-sm">Delete</button>

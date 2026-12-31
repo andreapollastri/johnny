@@ -18,7 +18,7 @@ return [
     ['', 'An update failed', 'Yes'],
     ['', 'A <a href="/docs/backup-checks/">backup check</a> did not pass', 'Yes'],
     ['', 'A <a href="/docs/mirrors/">mirror</a> run failed', 'Yes'],
-    ['', 'An operation on files failed: emptying, deleting, a ZIP', 'Yes'],
+    ['', 'An operation on files failed: emptying, deleting, a mirror, a ZIP', 'Yes'],
     ['Operations on files', 'A bucket is being emptied from the panel · was emptied, or the operation was stopped', 'Yes'],
     ['', 'A folder was deleted, a ZIP is ready or was extracted — in the bell, only for the person who asked', 'Yes'],
     ['Space and quotas', 'The disk is almost full (90%)', 'Yes'],

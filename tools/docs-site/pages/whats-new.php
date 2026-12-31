@@ -14,6 +14,7 @@ return [
 <div class="defs">
   <dl><dt>Operations in the background</dt><dd>Emptying a bucket, deleting folders, preparing and extracting ZIPs run on the server, with their progress on every page, a page of their own and notifications. Close the browser: they go on, across restarts and updates too. See <a href="/docs/buckets/#operations">Operations</a>.</dd></dl>
   <dl><dt>Empty bucket, for every bucket</dt><dd>It stopped on names with control characters, and when the page was closed. Now it says when it starts and when it ends, raises no alarm and does not freeze the mirror. See <a href="/docs/buckets/#empty">Empty a bucket</a>.</dd></dl>
+  <dl><dt>A bucket takes its mirror with it</dt><dd>Since 2.6.1, deleting a bucket empties and deletes its mirror in the background, with progress, a notification at the end and <em>Try again</em> if something goes wrong. See <a href="/docs/mirrors/#delete">Deleting a mirror</a>.</dd></dl>
   <dl><dt>Larger ZIPs, and of a selection</dt><dd>Extract up to 100,000 files and 50 GB; download the files and folders you tick.</dd></dl>
   <dl><dt>Ready-made pages for public buckets</dt><dd>A first page and a 404 page, light or dark, for as long as the bucket has none of its own. See <a href="/docs/public-buckets/#ready-made">Ready-made pages</a>.</dd></dl>
   <dl><dt>A tidier panel</dt><dd>Settings last, in the bar and in every bucket, and the tools of the file browser together.</dd></dl>

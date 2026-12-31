@@ -13,6 +13,7 @@ use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 
 /**
@@ -32,6 +33,13 @@ class MirrorRunner
 
     public const CURRENT = 'current';
 
+    /** Seconds between two looks at a run under way, and without one before it counts as dead. */
+    private const int LOOK_EVERY = 5;
+
+    private const int SILENCE_SECONDS = 120;
+
+    private ?BucketMirror $running = null;
+
     public function __construct(
         private JohnnyCliService $johnny,
         private MirrorKey $key,
@@ -42,29 +50,33 @@ class MirrorRunner
      */
     public function run(BucketMirror $mirror, int $keepDays): bool
     {
-        $lock = Cache::lock('johnny.mirror.'.$mirror->id, 86400);
+        $lock = Cache::lock(self::lockName($mirror), 86400);
         if (! $lock->get()) {
             return false; // already running
         }
 
-        $mirror->forceFill(['status' => BucketMirror::RUNNING, 'started_at' => now(), 'heartbeat_at' => now(), 'message' => null])->save();
-
         try {
+            if (! $this->record($mirror, ['status' => BucketMirror::RUNNING, 'started_at' => now(), 'heartbeat_at' => now(), 'message' => null])) {
+                return false; // being deleted
+            }
+            $this->running = $mirror;
             $stats = $this->sync($mirror, $keepDays);
 
-            $mirror->forceFill([
+            $this->record($mirror, [
                 'status' => BucketMirror::OK,
                 'finished_at' => now(),
                 'heartbeat_at' => now(),
                 'stats' => $stats,
                 'message' => $this->summary($stats, $mirror->isFrozen()),
-            ])->save();
+            ]);
 
             Notifier::clear('mirror.failed.'.$mirror->id);
 
             return true;
         } catch (\Throwable $e) {
-            $mirror->forceFill(['status' => BucketMirror::FAILED, 'finished_at' => now(), 'message' => mb_substr($e->getMessage(), 0, 2000)])->save();
+            if (! $this->record($mirror, ['status' => BucketMirror::FAILED, 'finished_at' => now(), 'message' => mb_substr($e->getMessage(), 0, 2000)])) {
+                return false; // stopped, because the mirror is being deleted
+            }
 
             Notifier::once('mirror.failed.'.$mirror->id, 6 * 3600, new Alert(
                 'mirror.failed',
@@ -75,6 +87,7 @@ class MirrorRunner
 
             return false;
         } finally {
+            $this->running = null;
             $lock->release();
         }
     }
@@ -150,7 +163,6 @@ class MirrorRunner
             throw new RuntimeException('rclone sync: '.$this->errorOf($result));
         }
 
-        $mirror->forceFill(['heartbeat_at' => now()])->save();
         // Accounted for: from the next run, a deletion is again just a deletion.
         Operation::query()->whereKey($emptied->filter(fn (Operation $operation) => $operation->finished_at?->lt($listedAt) ?? false)->modelKeys())
             ->update(['mirrored_at' => now()]);
@@ -229,27 +241,39 @@ class MirrorRunner
         return $folders;
     }
 
-    /**
-     * Empty the mirror bucket and delete it: when the mirror is turned off, or its bucket deleted.
-     */
-    public function remove(BucketMirror $mirror): void
+    /** Whether a run is writing to the mirror now: it holds the lock, and was heard of lately. */
+    public function isCopying(BucketMirror $mirror): bool
     {
-        $this->key->credentials();
+        $lock = Cache::lock(self::lockName($mirror), 10);
+        if ($lock->get()) {
+            $lock->release();
 
-        if (in_array($mirror->mirror_bucket, $this->johnny->listAllBucketNamesFromGarage(), true)) {
-            $purge = $this->rclone(['purge', 'J:'.$mirror->mirror_bucket]);
-            // purge also removes the bucket; when it could not, delete it from the CLI.
-            if (in_array($mirror->mirror_bucket, $this->johnny->listAllBucketNamesFromGarage(), true)) {
-                $result = $this->johnny->deleteBucket($mirror->mirror_bucket);
-                if (! $result->successful()) {
-                    throw new RuntimeException($purge->successful()
-                        ? $this->johnny->errorDetail($result, "The bucket {$mirror->mirror_bucket} could not be deleted.")
-                        : 'rclone purge: '.$this->errorOf($purge));
-                }
-            }
+            return false;
         }
 
-        $mirror->delete();
+        // A run killed with the server leaves its lock behind.
+        return $mirror->refresh()->heartbeat_at?->gt(now()->subSeconds(self::SILENCE_SECONDS)) ?? false;
+    }
+
+    private static function lockName(BucketMirror $mirror): string
+    {
+        return 'johnny.mirror.'.$mirror->id;
+    }
+
+    /**
+     * Write how the run goes, unless the mirror is being deleted meanwhile (or is gone).
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function record(BucketMirror $mirror, array $values): bool
+    {
+        $mirror->forceFill($values);
+        $written = BucketMirror::query()->whereKey($mirror->id)->where('status', '!=', BucketMirror::REMOVING);
+        // MySQL counts the rows that changed: without a change, ask.
+        $ok = $written->clone()->update($mirror->getDirty()) > 0 || $written->exists();
+        $mirror->syncOriginal();
+
+        return $ok;
     }
 
     /**
@@ -282,10 +306,11 @@ class MirrorRunner
      */
     private function rclone(array $args): ProcessResult
     {
+        $this->goOn();
         $credentials = $this->key->credentials();
         $prefix = 'RCLONE_CONFIG_J_';
 
-        return Process::forever()->env([
+        $process = Process::forever()->env([
             $prefix.'TYPE' => 's3',
             $prefix.'PROVIDER' => 'Other',
             $prefix.'ENV_AUTH' => 'false',
@@ -300,7 +325,33 @@ class MirrorRunner
             'AWS_ACCESS_KEY_ID' => false,
             'AWS_SECRET_ACCESS_KEY' => false,
             'AWS_SESSION_TOKEN' => false,
-        ])->run([(string) config('services.johnny.transfers.rclone', 'rclone'), ...$args]);
+        ])->start([(string) config('services.johnny.transfers.rclone', 'rclone'), ...$args]);
+
+        $lookedAt = microtime(true);
+        while ($process->running()) {
+            // A long listing is read as fast as it comes.
+            Sleep::for($process->latestOutput() === '' ? 100 : 1)->milliseconds();
+            if (microtime(true) - $lookedAt >= self::LOOK_EVERY) {
+                $lookedAt = microtime(true);
+                try {
+                    $this->goOn();
+                } catch (RuntimeException $e) {
+                    $process->signal(SIGTERM);
+                    $process->wait();
+                    throw $e;
+                }
+            }
+        }
+
+        return $process->wait();
+    }
+
+    /** The run is alive; it ends here when the mirror is being deleted meanwhile. */
+    private function goOn(): void
+    {
+        if ($this->running !== null && ! $this->record($this->running, ['heartbeat_at' => now()])) {
+            throw new RuntimeException('Stopped: the mirror is being deleted.');
+        }
     }
 
     private function errorOf(ProcessResult $result): string

@@ -41,16 +41,22 @@ class GarageS3
 
     private bool $background = false;
 
+    /** @var array{id: string, secret: string}|null null for the panel's own key */
+    private ?array $credentials = null;
+
     /**
      * The same storage for the queue workers: through GARAGE_INTERNAL_ENDPOINT when there is one
      * (no Caddy, no TLS), and never waiting for ever.
+     *
+     * @param  array{id: string, secret: string}|null  $credentials  another key than the panel's
      */
-    public function internal(): static
+    public function internal(?array $credentials = null): static
     {
         $internal = clone $this;
         $internal->client = null;
         $internal->endpoint = (string) config('services.garage.internal_endpoint') ?: null;
         $internal->background = true;
+        $internal->credentials = $credentials;
 
         return $internal;
     }
@@ -61,8 +67,8 @@ class GarageS3
             return $this->client;
         }
 
-        $key = config('services.garage.key');
-        $secret = config('services.garage.secret');
+        $key = $this->credentials['id'] ?? config('services.garage.key');
+        $secret = $this->credentials['secret'] ?? config('services.garage.secret');
         // Share links need the public address; the background worker takes the local one when it is set.
         $endpoint = $this->endpoint ?: config('services.garage.endpoint');
         $region = config('services.garage.region', 'johnny');
