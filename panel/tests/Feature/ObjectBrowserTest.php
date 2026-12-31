@@ -37,7 +37,7 @@ class ObjectBrowserTest extends TestCase
             ->assertSee('cover.jpg')
             ->assertSee('2.29 MB')
             ->assertSee('Parent folder')
-            ->assertSee('/buckets/media/objects/archive?prefix=photos%2F', false)
+            ->assertSee('action="'.route('objects.zip', 'media').'"', false)
             ->assertSee('token=tok-2', false);
     }
 

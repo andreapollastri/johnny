@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Mirror\MirrorRunner;
 use App\Models\BucketMirror;
+use App\Models\Operation;
 use App\Models\User;
 use App\Notifications\PanelAlert;
 use App\Services\GarageS3;
@@ -255,6 +256,54 @@ class MirrorTest extends TestCase
         app(MirrorRunner::class)->run($mirror, 7);
 
         $this->assertTrue($mirror->fresh()->isFrozen());
+    }
+
+    public function test_a_bucket_emptied_from_the_panel_does_not_freeze_its_mirror(): void
+    {
+        Carbon::setTestNow('2026-12-12 04:00:30');
+        $copy = array_fill_keys(array_map(fn ($i) => "f{$i}.zip", range(1, 200)), 10);
+        $listings = fn (array $from, array $to) => [
+            'rclone lsjson -R --files-only --no-mimetype --fast-list J:media' => self::lsjson($from),
+            'rclone lsjson -R --files-only --no-mimetype --fast-list J:media-mirror/current' => self::lsjson($to),
+        ];
+        $emptied = Operation::query()->forceCreate([
+            'type' => Operation::EMPTY, 'bucket' => 'media', 'status' => Operation::COMPLETED, 'items_done' => 200,
+            'started_at' => '2026-12-11 18:00:00', 'finished_at' => '2026-12-11 18:01:00',
+        ]);
+        $mirror = $this->mirror();
+
+        // The files go to the history as always: no freeze, no alert.
+        $this->fakeCli($listings([], $copy));
+        app(MirrorRunner::class)->run($mirror, 7);
+        $this->assertFalse($mirror->refresh()->isFrozen());
+        $this->assertSame(0, $this->admin->notifications()->count());
+        Process::assertRan(fn (PendingProcess $p) => str_starts_with(implode(' ', (array) $p->command), 'rclone sync J:media J:media-mirror/current'));
+        $this->assertNotNull($emptied->refresh()->mirrored_at);
+
+        // It covers that run only: the same thing again, not asked for, is what the freeze is there for.
+        $this->travel(1)->days();
+        $this->fakeCli($listings([], $copy));
+        app(MirrorRunner::class)->run($mirror, 7);
+        $this->assertTrue($mirror->refresh()->isFrozen());
+    }
+
+    public function test_an_emptying_does_not_cover_other_deletions(): void
+    {
+        $copy = array_fill_keys(array_map(fn ($i) => "f{$i}.zip", range(1, 200)), 10);
+        Operation::query()->forceCreate([
+            'type' => Operation::EMPTY, 'bucket' => 'media', 'status' => Operation::CANCELLED, 'items_done' => 20,
+            'started_at' => now()->subHour(), 'finished_at' => now()->subHour(),
+        ]);
+        $this->fakeCli([
+            'rclone lsjson -R --files-only --no-mimetype --fast-list J:media' => self::lsjson(['f1.zip' => 10]),
+            'rclone lsjson -R --files-only --no-mimetype --fast-list J:media-mirror/current' => self::lsjson($copy),
+        ]);
+        $mirror = $this->mirror();
+
+        app(MirrorRunner::class)->run($mirror, 7);
+
+        $this->assertTrue($mirror->refresh()->isFrozen());
+        $this->assertStringContainsString('179 files deleted', $mirror->frozen_reason);
     }
 
     public function test_a_failed_run_is_reported(): void

@@ -128,12 +128,12 @@
 
             return sendChunk(form, function (loaded) {
                 show(item, offset + Math.min(loaded, blob.size));
-            }).then(function () {
+            }).then(function (answer) {
                 offset += blob.size;
                 index += 1;
                 show(item, offset);
 
-                return index < total ? step() : null;
+                return index < total ? step() : answer;
             });
         }
 
@@ -143,7 +143,7 @@
     function show(item, sent) {
         var percent = item.file.size ? Math.min(100, Math.round(sent / item.file.size * 100)) : 100;
         item.fill.style.width = percent + '%';
-        item.state.textContent = item.extract && sent === item.file.size ? 'extracting…' : percent + '% of ' + formatBytes(item.file.size);
+        item.state.textContent = item.extract && sent === item.file.size ? 'checking the ZIP…' : percent + '% of ' + formatBytes(item.file.size);
     }
 
     function next() {
@@ -165,12 +165,13 @@
         uploading = true;
         updateTitle();
         item.state.textContent = 'starting';
-        upload(item).then(function () {
+        upload(item).then(function (answer) {
+            if (answer && answer.operation) Johnny.operations.track(answer.operation);
             finished += 1;
             item.row.classList.add('is-done');
             item.bar.classList.add('is-done');
             item.fill.style.width = '100%';
-            item.state.textContent = item.extract ? 'extracted' : 'uploaded';
+            item.state.textContent = item.extract ? 'uploaded, now being extracted' : 'uploaded';
         }).catch(function (error) {
             failed += 1;
             item.row.classList.add('is-error');
@@ -306,13 +307,32 @@
             if (event.target === checkAll) checks().forEach(function (box) { box.checked = checkAll.checked; });
             refreshSelection();
         });
-        doc.addEventListener('click', function (event) {
-            if (!event.target.closest('[data-fm-clear]')) return;
+        var clearSelection = function () {
             checks().forEach(function (box) { box.checked = false; });
             refreshSelection();
+        };
+        doc.addEventListener('click', function (event) {
+            if (event.target.closest('[data-fm-clear]')) clearSelection();
+            var zip = event.target.closest('[data-fm-zip]');
+            if (!zip) return;
+            var picked = { prefix: prefix, keys: [], folders: [] };
+            checks().forEach(function (box) {
+                if (box.checked) picked[box.name === 'folders[]' ? 'folders' : 'keys'].push(box.value);
+            });
+            Johnny.operations.start(fm.getAttribute('data-zip-url'), picked, zip).then(clearSelection, function () { /* said already */ });
         });
         refreshSelection();
     }
+
+    // An operation on this bucket ended: show what is there now, unless something is being done here.
+    doc.addEventListener('johnny:operation-ended', function (event) {
+        var operation = event.detail;
+        if (operation.bucket !== bucket || operation.type === 'zip') return;
+        var busy = uploading || queue.length || doc.querySelector('dialog[open], .fm-check:checked, .drawer:not([hidden])')
+            || /^(INPUT|TEXTAREA|SELECT)$/.test((doc.activeElement || {}).tagName || '');
+        if (busy) Johnny.toast('The files of this bucket changed. Reload the page to see them.');
+        else window.location.reload();
+    });
 
     // ===== Details panel =======================================================
     var drawer = doc.getElementById('fm-drawer');

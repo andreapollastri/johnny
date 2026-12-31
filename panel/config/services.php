@@ -83,8 +83,22 @@ return [
             'sudo' => (bool) env('JOHNNY_DOMAINS_SUDO', true),
         ],
 
+        // Long work on buckets, on the `operations` queue: emptying a bucket, deleting folders, making
+        // and extracting ZIPs. Supervisor keeps its workers running (scripts/lib/johnny-worker.sh);
+        // without them the scheduler does the work, one operation at a time.
+        'operations' => [
+            'connection' => env('JOHNNY_OPERATIONS_CONNECTION', 'operations'),
+            // How long a finished ZIP waits to be downloaded.
+            'zip_keep_hours' => (int) env('JOHNNY_ZIP_KEEP_HOURS', 24),
+            // What an uploaded ZIP may hold.
+            'zip_max_entries' => (int) env('JOHNNY_ZIP_MAX_ENTRIES', 100000),
+            'zip_max_bytes' => (int) env('JOHNNY_ZIP_MAX_GB', 50) * 1024 ** 3,
+            // Disk space the ZIPs always leave free: Garage writes on the same disk.
+            'disk_reserve' => (int) env('JOHNNY_ZIP_DISK_RESERVE_GB', 2) * 1024 ** 3,
+        ],
+
         // Imports and exports: each transfer is one rclone process, started by `artisan johnny:transfer`
-        // as a detached process of the PHP-FPM user. No queue worker is needed.
+        // as a detached process of the PHP-FPM user, not by the queue workers.
         'transfers' => [
             'rclone' => env('JOHNNY_RCLONE_BINARY', 'rclone'),
             // PHP CLI binary that runs artisan; empty: found next to the running PHP.

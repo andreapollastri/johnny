@@ -172,9 +172,13 @@ if [[ -n "$CURRENT" ]]; then
   fi
 fi
 
-# 5. The `php` command (cron, artisan, composer) and the panel's caches.
+# 5. The `php` command (cron, artisan, composer, the queue workers) and the panel's caches.
 update-alternatives --set php "/usr/bin/php${TARGET}" >/dev/null 2>&1 || true
 run_wwwdata php "${PANEL_DIR}/artisan" config:cache >/dev/null 2>&1 || true
+# The queue workers are still on the old one.
+# shellcheck source=lib/johnny-worker.sh
+source "${REPO_ROOT}/scripts/lib/johnny-worker.sh"
+restart_worker
 
 # 6. The old php-fpm stops, unless another web server of this machine still talks to it; its
 # packages stay.

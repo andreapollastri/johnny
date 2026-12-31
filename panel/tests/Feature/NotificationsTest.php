@@ -15,6 +15,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 /**
@@ -77,6 +78,28 @@ class NotificationsTest extends TestCase
 
         $other = User::factory()->create();
         $this->actingAs($other)->get("/notifications/{$full->id}")->assertNotFound();
+    }
+
+    public function test_a_link_inside_the_panel_opens_its_page_and_travels_whole(): void
+    {
+        config(['app.url' => 'https://panel.example.org']);
+        URL::forceRootUrl('https://panel.example.org');
+        Http::fake(['*' => Http::response('ok')]);
+        $this->channel('webhook', ['url' => 'https://hooks.example.org/johnny'])->forceFill(['events' => ['bucket.emptied']])->save();
+        $user = User::factory()->asUser(['media'])->create();
+
+        Notifier::send(new Alert('bucket.emptied', 'media was emptied', '', '/buckets/media', [], 'media'));
+        Notifier::send(new Alert('operation.completed', 'Ready', '', '//evil.example/', [], null, $user->id));
+
+        Http::assertSent(fn ($request) => str_contains($request->body(), 'https:\\/\\/panel.example.org\\/buckets\\/media') || str_contains($request->body(), 'https://panel.example.org/buckets/media'));
+        $bell = fn (User $who) => $who->notifications()->get()->pluck('data.title')->sort()->values()->all();
+        $this->assertSame(['media was emptied'], $bell($this->admin));
+        $this->assertSame(['Ready', 'media was emptied'], $bell($user));
+
+        $this->actingAs($user);
+        $open = fn (string $title) => $this->get('/notifications/'.$user->notifications()->get()->firstWhere('data.title', $title)->id);
+        $open('media was emptied')->assertRedirect('/buckets/media');
+        $open('Ready')->assertRedirect('/notifications');
     }
 
     public function test_channels_get_the_events_they_want(): void

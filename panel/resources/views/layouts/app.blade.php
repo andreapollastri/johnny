@@ -27,21 +27,27 @@
     $isAdmin = auth()->user()->isAdmin();
     $updateAvailable = $isAdmin ? app(\App\Services\JohnnyUpdates::class)->available() : null;
     $activeTransfers = $isAdmin ? \App\Support\Nav::activeTransfers() : 0;
+    $activeOperations = \App\Support\Nav::activeOperations(auth()->user());
     $paletteItems = [
         ['label' => 'Dashboard', 'kind' => 'Page', 'url' => route('dashboard')],
         ['label' => 'Buckets', 'kind' => 'Page', 'url' => route('buckets.index')],
         ['label' => 'Access keys', 'kind' => 'Page', 'url' => route('keys.index')],
         ['label' => 'Transfers', 'kind' => 'Page', 'url' => route('transfers.index'), 'admin' => true],
-        ['label' => 'Updates', 'kind' => 'Page', 'url' => route('updates.show'), 'admin' => true],
-        ['label' => 'Settings', 'kind' => 'Page', 'url' => route('settings.show')],
-        ['label' => 'API docs', 'kind' => 'Page', 'url' => route('api.docs'), 'admin' => true],
+        ['label' => 'Operations', 'kind' => 'Page', 'url' => route('operations.index')],
+        ['label' => 'Notifications', 'kind' => 'Page', 'url' => route('notifications.index')],
         ['label' => 'Create a bucket', 'kind' => 'Action', 'url' => route('buckets.index').'#create', 'admin' => true],
         ['label' => 'Create an access key', 'kind' => 'Action', 'url' => route('keys.index').'#create'],
         ['label' => 'Import or export a bucket', 'kind' => 'Action', 'url' => route('transfers.create'), 'admin' => true],
         ['label' => 'Switch between light and dark', 'kind' => 'Action', 'action' => 'theme'],
-        ['label' => 'Users', 'kind' => 'Page', 'url' => route('users.index'), 'admin' => true],
-        ['label' => 'Backup checks', 'kind' => 'Page', 'url' => route('backup-checks.index'), 'admin' => true],
-        ['label' => 'Notifications', 'kind' => 'Page', 'url' => route('notifications.index')],
+        ['label' => 'API docs', 'kind' => 'Page', 'url' => route('api.docs'), 'admin' => true],
+        ['label' => 'Settings', 'kind' => 'Page', 'url' => route('settings.show')],
+        ['label' => 'Users', 'kind' => 'Settings', 'url' => route('users.index'), 'admin' => true],
+        ['label' => 'Audit log', 'kind' => 'Settings', 'url' => route('audit.index'), 'admin' => true],
+        ['label' => 'Where notifications go', 'kind' => 'Settings', 'url' => route('notification-channels.index'), 'admin' => true],
+        ['label' => 'Backup checks', 'kind' => 'Settings', 'url' => route('backup-checks.index'), 'admin' => true],
+        ['label' => 'Email', 'kind' => 'Settings', 'url' => route('email-settings.show'), 'admin' => true],
+        ['label' => 'Domains', 'kind' => 'Settings', 'url' => route('domains.show'), 'admin' => true],
+        ['label' => 'Updates', 'kind' => 'Settings', 'url' => route('updates.show'), 'admin' => true],
     ];
     $paletteItems = array_values(array_filter($paletteItems, fn ($item) => $isAdmin || ! ($item['admin'] ?? false)));
 @endphp
@@ -68,6 +74,11 @@
                     @endif
                 </a>
                 @endif
+                <a href="{{ route('operations.index') }}" @class(['nav-link', 'is-active' => request()->routeIs('operations.*')])>
+                    Operations
+                    <span class="nav-count" data-ops-count title="Running or waiting" @if ($activeOperations === 0) hidden @endif>{{ $activeOperations }}</span>
+                </a>
+                <a href="{{ route('settings.show') }}" @class(['nav-link', 'is-active' => request()->routeIs('settings.*', 'users.*', 'sso.*', 'audit.*', 'notification-channels.*', 'backup-checks.*', 'bucket-preferences.*', 'email-settings.*', 'domains.*', 'updates.*')])>Settings</a>
             </nav>
 
             <div class="bar-tools">
@@ -76,12 +87,10 @@
                     <span>Jump to…</span>
                     <kbd>Ctrl K</kbd>
                 </button>
-                @if ($isAdmin)
-                <a href="{{ route('updates.show') }}" @class(['icon-btn', 'is-active' => request()->routeIs('updates.*')]) title="{{ $updateAvailable ? 'Updates — '.$updateAvailable.' is available' : 'Updates' }}" aria-label="Updates">
+                @if ($updateAvailable)
+                <a href="{{ route('updates.show') }}" @class(['icon-btn', 'is-active' => request()->routeIs('updates.*')]) title="{{ $updateAvailable }} is available" aria-label="Update to {{ $updateAvailable }}">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="16 12 12 8 8 12"/><line x1="12" y1="16" x2="12" y2="8"/></svg>
-                    @if ($updateAvailable)
-                        <span class="nav-dot"></span>
-                    @endif
+                    <span class="nav-dot"></span>
                 </a>
                 @endif
                 @php($unreadNotifications = auth()->user()->unreadNotifications()->count())
@@ -101,12 +110,8 @@
                         <div class="menu-label">{{ auth()->user()->email }}</div>
                         <a href="{{ route('settings.show') }}" class="menu-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg> Settings</a>
                         @if ($isAdmin)
-                        <a href="{{ route('audit.index') }}" class="menu-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 12h-5M15 8h-5M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg> Audit log</a>
-                        @endif
-                        @if ($isAdmin)
-                        <a href="{{ route('updates.show') }}" class="menu-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="16 12 12 8 8 12"/><line x1="12" y1="16" x2="12" y2="8"/></svg> Updates</a>
-                        @endif
                         <a href="{{ route('api.docs') }}" class="menu-item" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> API docs</a>
+                        @endif
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <button type="submit" class="menu-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Log out</button>
@@ -160,7 +165,12 @@
 </dialog>
 <script type="application/json" id="palette-data">@json($paletteItems)</script>
 
-<div class="toasts" id="toasts" aria-live="polite"></div>
+{{-- Bottom right, on every page: messages, and the operations of this person (js/operations.js). --}}
+<div class="corner">
+    <section class="ops" id="ops" data-status-url="{{ route('operations.status') }}" data-base-url="{{ route('operations.index') }}" aria-label="Operations" @if (request()->routeIs('operations.index')) data-quiet @endif hidden></section>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+</div>
+<script type="application/json" id="ops-data">@json(\App\Http\Controllers\OperationController::recent(auth()->user())->map->toStatus()->values())</script>
 @else
 {{-- The door: the form on one side, an abstract composition in Johnny's colours on the other (from 1024px) — the sign-in of every product of the family looks like this. --}}
 <div class="door">
@@ -181,6 +191,9 @@
 @endauth
 
 <script src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}" defer></script>
+@auth
+<script src="{{ asset('js/operations.js') }}?v={{ filemtime(public_path('js/operations.js')) }}" defer></script>
+@endauth
 <script src="{{ asset('js/passkeys.js') }}?v={{ filemtime(public_path('js/passkeys.js')) }}" defer></script>
 @stack('scripts')
 </body>

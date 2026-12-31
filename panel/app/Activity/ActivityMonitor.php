@@ -4,6 +4,7 @@ namespace App\Activity;
 
 use App\Metrics\BucketMetrics;
 use App\Models\BucketMirror;
+use App\Models\Operation;
 use App\Notify\Alert;
 use App\Notify\Notifier;
 use App\Services\JohnnyCliService;
@@ -20,6 +21,9 @@ class ActivityMonitor
 {
     /** Samples are kept this long. */
     public const KEEP_HOURS = 48;
+
+    /** Garage's counters follow the deletions of an emptied bucket after a moment. */
+    private const SETTLE_SECONDS = 120;
 
     /** The same alert is not repeated for this long. */
     public const QUIET_SECONDS = 6 * 3600;
@@ -82,6 +86,18 @@ class ActivityMonitor
     private function bucketDrop(string $bucket, int $objects, int $bytes, array $settings, Carbon $now): ?Alert
     {
         $since = $now->copy()->subMinutes($settings['window']);
+
+        // Emptied from the panel: those deletions were asked for (and announced), so what the bucket
+        // held before says nothing any more. The comparison starts again from there.
+        $emptying = Operation::query()->where('type', Operation::EMPTY)->where('bucket', $bucket)->whereNotNull('started_at');
+        if ($emptying->clone()->active()->exists()) {
+            return null;
+        }
+        $emptied = $emptying->max('finished_at');
+        if ($emptied !== null) {
+            $since = $since->max(Carbon::parse($emptied)->addSeconds(self::SETTLE_SECONDS));
+        }
+
         $peak = DB::table('activity_samples')
             ->where('scope', 'bucket:'.$bucket)
             ->where('taken_at', '>=', $since)
@@ -131,7 +147,9 @@ class ActivityMonitor
         }
 
         $alerts = [];
-        $deletes = $counters['deletes'] - (int) $oldest->deletes;
+        // Without the calls the panel made to empty a bucket.
+        $deletes = $counters['deletes'] - (int) $oldest->deletes
+            - (int) DB::table('activity_samples')->where('scope', PanelDeletes::SCOPE)->where('taken_at', '>=', $oldest->taken_at)->sum('deletes');
         $writes = $counters['writes'] - (int) $oldest->writes;
 
         // A counter that went down means Garage restarted: nothing to compare.

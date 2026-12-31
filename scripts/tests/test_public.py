@@ -88,11 +88,13 @@ class ApplyTest(unittest.TestCase):
     def test_purge_by_path_or_all(self) -> None:
         run(self.root, "apply", {"buckets": [SITE]})
         cache = Path(self.root) / "var/cache/johnny-public/site-assets"
-        for name, key in (("a", "/index.html"), ("b", "/assets/app.css?v=2"), ("c", "/img/logo.png")):
+        for name, key in (("a", "/index.html"), ("b", "/assets/app.css?v=2"), ("c", "/img/logo.png"), ("d", "/?x=1")):
             path = cache / "1" / "ab" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"\x00" * 40 + f"\nKEY: {key}\nHTTP/1.1 200 OK\n".encode())
 
+        self.assertEqual(run(self.root, "purge", {"bucket": "site-assets", "exact": ["/"]})["removed"], 1)
+        self.assertFalse(run(self.root, "purge", {"bucket": "site-assets", "exact": "/"})["ok"])
         self.assertEqual(run(self.root, "purge", {"bucket": "site-assets", "paths": ["/index.html", "/assets/"]})["removed"], 2)
         self.assertEqual(run(self.root, "purge", {"bucket": "site-assets"})["removed"], 1)
         self.assertFalse(run(self.root, "purge", {"bucket": "../etc"})["ok"])

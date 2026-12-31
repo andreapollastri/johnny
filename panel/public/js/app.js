@@ -220,6 +220,9 @@
             if (this.disabled) return;
             var form = pendingForm;
             var submitter = pendingSubmitter;
+            // data-confirm-field="name": what was typed is sent too, for the server to check.
+            var field = form && form.getAttribute('data-confirm-field');
+            if (field) form.elements[field].value = confirmDialog.querySelector('.confirm-type input').value.trim();
             pendingForm = pendingSubmitter = null;
             confirmDialog.close();
             if (!form) return;
@@ -298,6 +301,18 @@
     doc.addEventListener('change', function (event) {
         var form = event.target.closest('form');
         if (form && form.querySelector('[data-show-if]')) applyConditions(form);
+    });
+
+    // --- Ready-made pages of a public bucket: the previews take the look that is chosen ---
+    doc.addEventListener('change', function (event) {
+        if (!event.target.matches('[data-ready-theme]')) return;
+        var theme = event.target.value;
+        doc.querySelectorAll('[data-ready-pages] iframe').forEach(function (frame) {
+            frame.srcdoc = frame.srcdoc.replace(/data-theme="\w+"/, 'data-theme="' + theme + '"');
+        });
+        doc.querySelectorAll('[data-ready-link]').forEach(function (link) {
+            link.href = link.href.replace(/theme=\w+/, 'theme=' + theme);
+        });
     });
 
     // --- Command palette (Ctrl/⌘ K) ---------------------------------------------

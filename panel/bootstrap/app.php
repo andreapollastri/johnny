@@ -19,6 +19,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Changes made through the panel to buckets, keys and objects: the audit log.
         $middleware->web(append: [AuditActions::class]);
 
+        // The name of an object may begin or end with a space: trimmed, it is another object.
+        $middleware->trimStrings(except: ['key', 'keys.*', 'folders.*', 'prefix']);
+
         // admin: for admins only. bucket: the bucket of the route is one the user may use.
         $middleware->alias([
             'admin' => EnsureAdmin::class,

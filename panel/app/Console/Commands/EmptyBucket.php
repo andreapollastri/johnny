@@ -2,7 +2,10 @@
 
 namespace App\Console\Commands;
 
-use App\Services\BucketEmptier;
+use App\Models\Operation;
+use App\Operations\Failure;
+use App\Operations\OperationRunner;
+use App\Operations\Operations;
 use Illuminate\Console\Command;
 
 class EmptyBucket extends Command
@@ -11,7 +14,7 @@ class EmptyBucket extends Command
 
     protected $description = 'Permanently delete all objects and folders while keeping the bucket';
 
-    public function handle(BucketEmptier $emptier): int
+    public function handle(Operations $operations, OperationRunner $runner): int
     {
         $bucket = $this->argument('bucket');
         if (! $this->option('force') && $this->ask("Type {$bucket} to permanently delete all its objects") !== $bucket) {
@@ -20,20 +23,39 @@ class EmptyBucket extends Command
             return self::FAILURE;
         }
 
-        $total = 0;
+        // The same operation as in the panel, visible there while it runs, but done by this command.
         try {
-            do {
-                $batch = $emptier->batch($bucket);
-                $total += $batch['deleted'];
-            } while (! $batch['empty']);
-        } catch (\Throwable $e) {
-            $this->error('Stopped. Check the bucket before retrying. '.$e->getMessage());
+            $operation = $operations->emptyBucket($bucket, null, dispatch: false);
+        } catch (Failure $e) {
+            $this->error($e->getMessage());
 
             return self::FAILURE;
         }
 
-        $this->info("Bucket {$bucket} is empty. Deleted {$total} objects.");
+        $this->trap(fn () => [SIGINT, SIGTERM], fn () => $operations->cancel($operation));
+        if ($operation->wasRecentlyCreated || $operation->status === Operation::QUEUED) {
+            $runner->run($operation->id);
+        }
 
-        return self::SUCCESS;
+        return $this->report($operation->refresh());
+    }
+
+    private function report(Operation $operation): int
+    {
+        if ($operation->status === Operation::COMPLETED) {
+            $this->info("Bucket {$operation->bucket} is empty. {$operation->message}");
+
+            return self::SUCCESS;
+        }
+
+        if ($operation->isActive()) {
+            $this->warn('The panel is emptying this bucket in the background: follow it in Operations. '.$operation->message);
+
+            return self::SUCCESS;
+        }
+
+        $this->error('Stopped. Check the bucket before retrying. '.$operation->message);
+
+        return self::FAILURE;
     }
 }

@@ -35,10 +35,11 @@
 # One update, in order:
 #   1. fetch the build into the checkout; a tag's VERSION must match it
 #   2. back up the panel database (/var/backups/johnny, the newest 5 kept)
-#   3. maintenance mode on the panel
+#   3. maintenance mode on the panel, its queue workers stopped
 #   4. git checkout --force --detach <the build>
 #   5. its install steps (scripts/update.sh): scripts to /usr/local/share/johnny,
 #      the panel (composer, migrate, caches), numbered migrations, system keys
+#      (supervisor starts the queue workers again)
 #   6. maintenance off, PHP-FPM reloaded, health check (the panel answers, garage status)
 # A failure from step 4 on checks the previous commit out again, restores the
 # database, and runs its install steps again.
@@ -259,6 +260,13 @@ php_fpm_units() { systemctl list-units --type=service --state=active --no-legend
 reload_php_fpm() {
     local u
     for u in $(php_fpm_units); do systemctl reload "$u" 2>/dev/null || systemctl restart "$u" || say "$u did not restart"; done
+}
+
+# The queue workers of the panel (scripts/lib/johnny-worker.sh): stopped, they leave what they are
+# doing at a safe point and carry on from there.
+worker() { # worker stop|start|restart
+    [ -z "$ROOT" ] && [ -f /etc/supervisor/conf.d/johnny-worker.conf ] && command -v supervisorctl >/dev/null 2>&1 || return 0
+    supervisorctl "$1" 'johnny-worker:*' >/dev/null 2>&1 || true
 }
 
 # ---- the panel's database: SQLite (the default), MySQL/MariaDB or PostgreSQL, from panel/.env
@@ -549,6 +557,7 @@ cmd_apply() {
             install_tree || say "the install steps of $from failed: run sudo johnny update ensure"
             reload_php_fpm
         fi
+        worker start
         if [ "$down" = 1 ]; then artisan up || true; fi
         finish_state failed "$1"
         exit 1
@@ -576,6 +585,7 @@ cmd_apply() {
 
     # 3. maintenance
     if panel_installed; then artisan down --retry=15 && down=1 || true; fi
+    worker stop
 
     # 4. the code
     say "checking out $TARGET_LABEL (${commit:0:12})"
@@ -662,6 +672,7 @@ restart_services() { # restart_services all|CHANGES_FILE — PHP-FPM, Caddy, Gar
     local u
     if [ "$1" = all ] || grep -qE '^php[0-9.]*-' "$1"; then
         for u in $(php_fpm_units); do say "restarting $u"; systemctl restart "$u" || say "$u did not restart"; done
+        worker restart
     fi
     if [ "$1" = all ] || grep -qE '^caddy ' "$1"; then say "restarting caddy"; systemctl restart caddy || say "caddy did not restart"; fi
     if [ "$1" = all ] || grep -qE '^garage ' "$1"; then say "restarting johnny-garage"; systemctl restart johnny-garage || say "johnny-garage did not restart"; fi

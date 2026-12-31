@@ -36,18 +36,25 @@
     </div>
 @endif
 
+@if ($emptying)
+    <div class="flash flash-info op-live" role="status" data-operation="{{ $emptying->id }}" data-reload>
+        <span class="spinner" aria-hidden="true"></span>
+        <span><strong>{{ $bucket }} is being emptied.</strong> <span data-op="progress">{{ $emptying->progressLine() }}</span>. What is uploaded from now on stays. You can leave this page.@if ($emptying->isVisibleTo(auth()->user())) <a href="{{ route('operations.index') }}">Follow it in Operations</a>.@endif</span>
+    </div>
+@endif
+
 <nav class="tabs" aria-label="Bucket">
     <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'objects']) }}" @class(['tab', 'is-active' => $tab === 'objects'])>Objects</a>
     <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'usage']) }}" @class(['tab', 'is-active' => $tab === 'usage'])>Usage</a>
     <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'keys']) }}" @class(['tab', 'is-active' => $tab === 'keys'])>Access keys</a>
-    <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'settings']) }}" @class(['tab', 'is-active' => $tab === 'settings'])>Settings</a>
+    <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'connect']) }}" @class(['tab', 'is-active' => $tab === 'connect'])>Connect</a>
     @if ($isAdmin && ! $mirrorOf && ! $isProtected)
         <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'public']) }}" @class(['tab', 'is-active' => $tab === 'public'])>Public @if ($public)<span class="tab-dot" aria-label="on"></span>@endif</a>
     @endif
     @if ($isAdmin && ! $mirrorOf)
         <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'mirror']) }}" @class(['tab', 'is-active' => $tab === 'mirror'])>Mirror</a>
     @endif
-    <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'connect']) }}" @class(['tab', 'is-active' => $tab === 'connect'])>Connect</a>
+    <a href="{{ route('buckets.show', ['bucket' => $bucket, 'tab' => 'settings']) }}" @class(['tab', 'is-active' => $tab === 'settings'])>Settings</a>
 </nav>
 
 @if ($tab === 'objects')
@@ -73,6 +80,7 @@
             data-folder-url="{{ $folderUrl($prefix) }}"
             data-chunk-url="{{ $mirrorOf ? '' : route('objects.chunk', $bucket) }}"
             data-chunk-bytes="{{ $chunkBytes }}"
+            data-zip-url="{{ route('objects.zip', $bucket) }}"
             data-info-url="{{ route('objects.info', $bucket) }}"
             data-share-url="{{ route('objects.share', $bucket) }}">
 
@@ -102,16 +110,20 @@
                         <input type="search" name="q" value="{{ $search }}" class="input-sm" placeholder="Names starting with…" aria-label="Show names that start with">
                     </form>
                     <button type="button" class="btn btn-sm" data-toggle="#fm-new-folder" aria-expanded="false" data-fm-write>New folder</button>
+                    <form method="POST" action="{{ route('objects.zip', $bucket) }}" class="inline-form" data-start-operation>
+                        @csrf
+                        <input type="hidden" name="prefix" value="{{ $prefix }}">
+                        <input type="hidden" name="q" value="{{ $search }}">
+                        <button type="submit" class="btn btn-sm" @disabled($isEmpty) title="{{ $search !== '' ? 'Everything here that starts with “'.$search.'”' : ($prefix ? 'This folder' : 'The whole bucket') }}, subfolders included, as one ZIP. It is prepared in the background.">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            Download ZIP
+                        </button>
+                    </form>
                     <button type="button" class="btn btn-sm" data-dialog-open="#fm-zip" data-fm-write>Extract ZIP</button>
                     <button type="button" class="btn btn-primary btn-sm" data-fm-upload data-fm-write>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                         Upload
                     </button>
-                    <a class="btn btn-sm" href="{{ route('objects.archive', ['bucket' => $bucket, 'prefix' => $prefix, 'q' => $search]) }}"
-                       title="Download all matching files and subfolders on every page as a ZIP">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        Download
-                    </a>
                     <input type="file" id="fm-files" multiple hidden aria-label="Files to upload">
                 </div>
             </div>
@@ -210,7 +222,8 @@
                     <div class="fm-select-bar" id="fm-select-bar" hidden>
                         <span id="fm-select-count">0 selected</span>
                         <button type="button" class="btn btn-sm" data-fm-clear>Clear</button>
-                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                        <button type="button" class="btn btn-sm" data-fm-zip>Download ZIP</button>
+                        <button type="submit" class="btn btn-danger btn-sm" data-fm-write>Delete</button>
                     </div>
                 </form>
 
@@ -269,11 +282,11 @@
             <form method="dialog" id="fm-zip-form">
                 <div class="dialog-body">
                     <h2 class="dialog-title" id="fm-zip-title">Upload and extract ZIP</h2>
-                    <p class="text-sm">Extract into <strong>{{ $bucket }}/{{ $prefix }}</strong> and keep the folder structure. Files with matching paths will be overwritten. The ZIP itself won’t be saved.</p>
+                    <p class="text-sm">Extract into <strong>{{ $bucket }}/{{ $prefix }}</strong> and keep the folder structure. Files with matching paths will be overwritten. The ZIP itself won’t be saved. Once it is uploaded it is extracted in the background: you can leave the page.</p>
                     <div class="field mt-3">
                         <label for="fm-archives">ZIP files</label>
                         <input type="file" id="fm-archives" accept=".zip,application/zip" multiple required>
-                        <p class="field-hint">Up to 5,000 entries and 2 GiB extracted per archive. No passwords.</p>
+                        <p class="field-hint">Up to {{ number_format(config('services.johnny.operations.zip_max_entries')) }} entries and {{ Format::bytes(config('services.johnny.operations.zip_max_bytes')) }} extracted per archive. No passwords.</p>
                     </div>
                 </div>
                 <div class="dialog-actions">

@@ -177,6 +177,17 @@ fi
 # Its first tick, now: the pages that check the scheduler see it alive from the first minute.
 artisan johnny:syncs:run >/dev/null 2>&1 || true
 
+# A queue worker, as supervisor runs them on a server: emptying, deleting folders, ZIPs.
+if ! is_running "$STATE/worker.pid"; then
+  log "Starting a queue worker"
+  (
+    cd "$PANEL_DIR"
+    APP_ENV=demo nohup php artisan queue:work operations --queue=operations --name=supervisor --sleep=1 --tries=1 --timeout=0 \
+      >"$STATE/logs/worker.log" 2>&1 </dev/null &
+    echo $! >"$STATE/worker.pid"
+  )
+fi
+
 cat <<EOF
 
   Johnny demo is up.

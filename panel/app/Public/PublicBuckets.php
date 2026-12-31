@@ -6,6 +6,7 @@ use App\Audit\Audit;
 use App\Models\BucketMirror;
 use App\Models\PublicBucket;
 use App\Services\JohnnyCliService;
+use Aws\Exception\AwsException;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -18,7 +19,7 @@ use RuntimeException;
  */
 class PublicBuckets
 {
-    public function __construct(private JohnnyCliService $johnny) {}
+    public function __construct(private JohnnyCliService $johnny, private ReadyPages $pages) {}
 
     /**
      * Validation rules for the settings of a public bucket, as the form and the API send them.
@@ -42,6 +43,11 @@ class PublicBuckets
             'rules.*.value' => ['required', 'string', 'max:200'],
             'rules.*.cache_ttl' => $ttl,
             'rules.*.browser_ttl' => $ttl,
+            // Ready-made pages: what is not sent stays as it is.
+            'pages' => ['nullable', 'array:index,error,theme'],
+            'pages.index' => ['boolean'],
+            'pages.error' => ['boolean'],
+            'pages.theme' => [Rule::in(array_keys(ReadyPages::THEMES))],
         ];
     }
 
@@ -97,6 +103,14 @@ class PublicBuckets
 
         $public = PublicBucket::query()->firstOrNew(['bucket' => $bucket]);
         $new = ! $public->exists;
+        $pages = $settings['pages'] ?? [];
+        if (($pages['error'] ?? false) && blank($settings['error_document'] ?? null)) {
+            $settings['error_document'] = ReadyPages::ERROR_DOCUMENT;
+        }
+        if (($pages['error'] ?? false) && $settings['error_document'] === ($settings['index_document'] ?? 'index.html')) {
+            throw ValidationException::withMessages(['error_document' => 'The ready-made 404 page needs a name of its own, like '.ReadyPages::ERROR_DOCUMENT.'.']);
+        }
+        $documents = array_filter([$public->index_document, $public->error_document]);
         $public->fill([
             'domain' => filled($settings['domain'] ?? null) ? strtolower(trim($settings['domain'])) : null,
             'index_document' => $settings['index_document'] ?? 'index.html',
@@ -121,6 +135,12 @@ class PublicBuckets
         Audit::action($new ? 'buckets.made-public' : 'buckets.public-changed', $public, ['bucket' => $bucket, 'domain' => $public->domain]);
 
         $this->apply();
+        try {
+            $this->purgeExactly($bucket, $this->pages->save($public, $pages, array_values($documents)));
+        } catch (AwsException $e) {
+            report($e);
+            throw ValidationException::withMessages(['pages' => 'Saved, but the ready-made pages could not be written: '.($e->getAwsErrorMessage() ?: 'Garage did not answer.')]);
+        }
 
         return $public->fresh();
     }
@@ -129,6 +149,7 @@ class PublicBuckets
     {
         $this->johnny->runJohnnyResult(['bucket', 'website', '--deny', $public->bucket]);
         Audit::action('buckets.made-private', $public, ['bucket' => $public->bucket]);
+        $this->pages->remove($public);
         $public->delete();
         $this->apply();
     }
@@ -172,6 +193,18 @@ class PublicBuckets
         Audit::action('buckets.cache-purged', null, ['bucket' => $bucket, 'paths' => $paths]);
 
         return $this->root(['purge'], json_encode(['bucket' => $bucket, 'paths' => $paths], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+    }
+
+    /**
+     * Forget single addresses: `/` is the address of the first page here, not the whole cache.
+     *
+     * @param  list<string>  $paths
+     */
+    private function purgeExactly(string $bucket, array $paths): void
+    {
+        if ($paths !== []) {
+            $this->root(['purge'], json_encode(['bucket' => $bucket, 'exact' => $paths], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+        }
     }
 
     /** @return array<string, mixed> what is applied, and the certificate of each domain */

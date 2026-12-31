@@ -44,6 +44,18 @@ return [
             'after_commit' => false,
         ],
 
+        // Long work on buckets (app/Operations): its own queue in the same table, read by the workers
+        // supervisor keeps running (scripts/lib/johnny-worker.sh). An operation can last hours: a job
+        // is delivered twice only after days, and a dead worker is noticed from its heartbeat instead.
+        'operations' => [
+            'driver' => 'database',
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => env('DB_QUEUE_TABLE', 'jobs'),
+            'queue' => 'operations',
+            'retry_after' => 7 * 86400,
+            'after_commit' => false,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),

@@ -2,15 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Models\AuditLog;
 use App\Models\BucketMirror;
 use App\Models\PublicBucket;
 use App\Models\User;
+use App\Public\ReadyPages;
 use App\Services\GarageS3;
+use Aws\CommandInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Process;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\FakesJohnnyCli;
+use Tests\Support\FakeGarage;
 use Tests\TestCase;
 
 /**
@@ -146,5 +150,128 @@ class PublicBucketsTest extends TestCase
 
         $this->assertSame('failed', PublicBucket::query()->sole()->status);
         $this->get('/buckets/media?tab=public')->assertSee('nginx refused the configuration: bad');
+    }
+
+    /** A PUT of the Public tab, on a storage that keeps what it is given. */
+    private function savePages(array $pages, array $settings = []): void
+    {
+        $this->put('/buckets/media/public', $settings + ['index_document' => 'index.html', 'error_document' => '', 'cache_ttl' => 3600, 'browser_ttl' => 300, 'max_size_mb' => 1024, 'pages' => $pages])
+            ->assertSessionHasNoErrors()->assertRedirect('/buckets/media?tab=public');
+    }
+
+    private function storage(): FakeGarage
+    {
+        $garage = new FakeGarage;
+        $this->app->instance(GarageS3::class, $garage);
+
+        return $garage;
+    }
+
+    public function test_ready_made_pages_are_written_changed_and_taken_away(): void
+    {
+        $garage = $this->storage();
+        $this->actingAs($this->admin);
+        $this->get('/buckets/media?tab=public')->assertOk()->assertSee('Ready-made pages')->assertSee('A 404 page');
+        $this->assertSame([], $garage->keys());
+
+        $this->savePages(['index' => '1', 'error' => '1', 'theme' => 'dark']);
+        $this->assertEqualsCanonicalizing(['404.html', 'index.html'], $garage->keys());
+        $this->assertSame('404.html', PublicBucket::query()->sole()->error_document);
+        $this->assertJohnnyRan(['bucket', 'website', '--allow', '--index-document', 'index.html', '--error-document', '404.html', 'media']);
+        $this->assertSame(['bucket' => 'media', 'exact' => ['/', '/index.html', '/404.html']], $this->rootInput('purge'));
+        $page = $garage->objects['404.html'];
+        $this->assertSame('text/html; charset=utf-8', $page['type']);
+        $this->assertStringContainsString('data-theme="dark"', $page['body']);
+        $this->get('/buckets/media?tab=public')->assertSee('name="pages[index]" value="1" checked', false)->assertSee('<option value="dark" selected', false);
+
+        // Another name, another look: the page moves, and the old one does not stay behind.
+        $this->savePages(['index' => '1', 'error' => '0', 'theme' => 'auto'], ['index_document' => 'home.html', 'error_document' => '404.html']);
+        $this->assertSame(['home.html'], $garage->keys());
+        $this->assertStringContainsString('data-theme="auto"', $garage->objects['home.html']['body']);
+
+        $this->withSession(['auth.password_confirmed_at' => time()])->delete('/buckets/media/public')->assertRedirect();
+        $this->assertSame([], $garage->keys());
+    }
+
+    public function test_a_page_of_the_user_is_never_touched(): void
+    {
+        $garage = $this->storage()->put('index.html', '<h1>Mine</h1>')->put('404.html', 'mine too');
+        $this->actingAs($this->admin);
+        $this->get('/buckets/media?tab=public')->assertSee('is a file of yours: it stays');
+
+        $this->savePages(['index' => '1', 'error' => '1', 'theme' => 'auto']);
+        $this->savePages(['index' => '0', 'error' => '0', 'theme' => 'auto'], ['error_document' => '404.html']);
+        $this->withSession(['auth.password_confirmed_at' => time()])->delete('/buckets/media/public');
+
+        $this->assertSame(['<h1>Mine</h1>', 'mine too'], [$garage->objects['index.html']['body'], $garage->objects['404.html']['body']]);
+        $this->assertCount(2, $garage->objects);
+    }
+
+    public function test_one_file_for_every_address_is_the_first_page(): void
+    {
+        $garage = $this->storage();
+        $this->actingAs($this->admin);
+        $one = ['index_document' => 'index.html', 'error_document' => 'index.html'];
+
+        $this->savePages(['index' => '1', 'error' => '0', 'theme' => 'auto'], $one);
+        $this->savePages(['index' => '1', 'error' => '0', 'theme' => 'light'], $one);
+        $this->assertSame(['index.html'], $garage->keys());
+
+        $this->put('/buckets/media/public', $one + ['cache_ttl' => 1, 'browser_ttl' => 1, 'max_size_mb' => 16, 'pages' => ['error' => '1']])->assertSessionHasErrors('error_document');
+    }
+
+    public function test_the_ready_made_pages_stand_on_their_own(): void
+    {
+        foreach (['index', 'error'] as $page) {
+            foreach (['auto', 'light', 'dark'] as $theme) {
+                $html = app(ReadyPages::class)->html($page, $theme);
+                $this->assertStringStartsWith('<!doctype html>', $html);
+                $this->assertStringContainsString("<html lang=\"en\" data-theme=\"{$theme}\">", $html);
+                $this->assertSame(0, preg_match('~\b(s3|johnny|garage)\b~i', $html), 'No name and no brand.');
+                // Nothing loaded: the only address in it is the namespace of the icon.
+                $this->assertSame(['http://www.w3.org/2000/svg'], array_values(array_unique(preg_match_all('~https?://[^\s\'")]+~', $html, $found) ? $found[0] : [])));
+                $this->assertDoesNotMatchRegularExpression('~<(link|img|script)[^>]+(src|href)="(?!data:|#)~', $html);
+            }
+        }
+
+        $this->actingAs($this->admin);
+        $this->get('/ready-pages/error?theme=light')->assertOk()->assertSee('data-theme="light"', false)->assertHeader('Content-Security-Policy');
+        $this->get('/ready-pages/error?theme=%22%3E')->assertOk()->assertSee('data-theme="auto"', false);
+        $this->get('/ready-pages/other')->assertNotFound();
+        $this->actingAs(User::factory()->asUser(['media'])->create())->get('/ready-pages/index')->assertForbidden();
+    }
+
+    public function test_the_api_writes_the_pages_and_keeps_what_is_not_sent(): void
+    {
+        $garage = $this->storage();
+        Sanctum::actingAs($this->admin);
+
+        $this->putJson('/api/buckets/media/public', ['pages' => ['error' => true]])->assertCreated()
+            ->assertJsonPath('data.error_document', '404.html')->assertJsonPath('data.pages', ['index' => 'none', 'error' => 'ready', 'theme' => 'auto']);
+        $this->putJson('/api/buckets/media/public', ['cache_ttl' => 60])->assertOk()
+            ->assertJsonPath('data.error_document', '404.html')->assertJsonPath('data.pages.error', 'ready');
+        $garage->put('index.html', 'mine');
+        $this->putJson('/api/buckets/media/public', ['pages' => ['index' => true, 'error' => false]])->assertOk()
+            ->assertJsonPath('data.pages', ['index' => 'own', 'error' => 'none', 'theme' => 'auto']);
+        $this->assertSame(['index.html'], $garage->keys());
+        $this->putJson('/api/buckets/media/public', ['pages' => ['theme' => 'pink']])->assertStatus(422);
+        $this->putJson('/api/buckets/media/public', ['pages' => ['about' => true]])->assertStatus(422);
+
+        // Garage refuses the page (a full bucket): the settings are saved, and it is said.
+        $garage->before = function (CommandInterface $command): void {
+            if ($command->getName() === 'PutObject') {
+                throw FakeGarage::error($command, 'QuotaExceeded', 403);
+            }
+        };
+        $this->putJson('/api/buckets/media/public', ['pages' => ['error' => true]])->assertStatus(422)->assertJsonValidationErrors('pages');
+    }
+
+    public function test_what_happens_to_a_public_bucket_is_in_the_audit_log(): void
+    {
+        $this->storage();
+        $this->actingAs($this->admin);
+        $this->savePages([]);
+
+        $this->assertSame('media', AuditLog::query()->where('event', 'buckets.made-public')->sole()->subject_label);
     }
 }

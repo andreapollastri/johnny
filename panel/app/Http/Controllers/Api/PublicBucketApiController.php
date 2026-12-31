@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\PublicBucket;
 use App\Public\PublicBuckets;
+use App\Public\ReadyPages;
 use App\Services\JohnnyCliService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ class PublicBucketApiController extends Controller
     public function __construct(
         private PublicBuckets $publics,
         private JohnnyCliService $johnny,
+        private ReadyPages $pages,
     ) {}
 
     public function index(): JsonResponse
@@ -34,7 +36,7 @@ class PublicBucketApiController extends Controller
 
         $state = $this->publics->status();
 
-        return response()->json(['data' => self::present($public) + ['certificate' => $public->domain ? ($state['certificates'][$public->domain] ?? 'pending') : null]]);
+        return response()->json(['data' => self::present($public) + ['pages' => $this->pages->state($bucket, $public), 'certificate' => $public->domain ? ($state['certificates'][$public->domain] ?? 'pending') : null]]);
     }
 
     /**
@@ -54,14 +56,16 @@ class PublicBucketApiController extends Controller
             'max_size_mb' => $request->input('max_size_mb', $current?->max_size_mb ?? 1024),
             'rules' => PublicBuckets::cleanRules((array) $request->input('rules', $current?->rules ?? [])),
         ]);
-        if (! $request->exists('domain')) {
-            $request->merge(['domain' => $current?->domain]);
+        foreach (['domain', 'error_document'] as $field) {
+            if (! $request->exists($field)) {
+                $request->merge([$field => $current?->{$field}]);
+            }
         }
         $validated = $request->validate(PublicBuckets::rules($current));
 
         $public = $this->publics->save($bucket, $validated);
 
-        return response()->json(['data' => self::present($public)], $current ? 200 : 201);
+        return response()->json(['data' => self::present($public) + ['pages' => $this->pages->state($bucket, $public)]], $current ? 200 : 201);
     }
 
     /**

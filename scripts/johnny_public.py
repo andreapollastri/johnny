@@ -333,7 +333,10 @@ def cmd_status() -> None:
 
 
 def cmd_purge() -> None:
-    """{"bucket": "site", "paths": ["/index.html", "/assets/"]}: those, or everything without paths."""
+    """{"bucket": "site", "paths": ["/index.html", "/assets/"]}: those, or everything without paths.
+
+    "exact": ["/"] are single addresses: there `/` is the first page and nothing else.
+    """
     try:
         request = json.loads(sys.stdin.read() or "{}")
     except ValueError:
@@ -342,8 +345,10 @@ def cmd_purge() -> None:
     if not isinstance(bucket, str) or not BUCKET.match(bucket):
         fail("Not a bucket name.")
     paths = request.get("paths") or []
-    if not isinstance(paths, list) or len(paths) > 200 or not all(isinstance(p, str) and p.startswith("/") and len(p) <= 1024 for p in paths):
-        fail("paths: up to 200, each starting with /.")
+    exact = request.get("exact") or []
+    for given in (paths, exact):
+        if not isinstance(given, list) or len(given) > 200 or not all(isinstance(p, str) and p.startswith("/") and len(p) <= 1024 for p in given):
+            fail("paths: up to 200, each starting with /.")
 
     directory = CACHE / bucket
     removed = 0
@@ -351,7 +356,7 @@ def cmd_purge() -> None:
         for file in directory.rglob("*"):
             if not file.is_file():
                 continue
-            if paths and not matches(file, paths):
+            if (paths or exact) and not matches(file, paths, exact):
                 continue
             try:
                 file.unlink()
@@ -361,7 +366,7 @@ def cmd_purge() -> None:
     print(json.dumps({"ok": True, "bucket": bucket, "removed": removed}))
 
 
-def matches(file: Path, paths: list[str]) -> bool:
+def matches(file: Path, paths: list[str], exact: list[str]) -> bool:
     """The KEY line nginx writes at the top of each cache file: the request URI."""
     try:
         with file.open("rb") as handle:
@@ -372,6 +377,8 @@ def matches(file: Path, paths: list[str]) -> bool:
     if not found:
         return False
     key = found.group(1).decode("utf-8", "replace").split("?", 1)[0]
+    if key in exact:
+        return True
     for path in paths:
         if path.endswith("/") or path.endswith("*"):
             if key.startswith(path.rstrip("*")):

@@ -1,5 +1,6 @@
 {{-- The Public tab of a bucket (admins): its address, its domain and certificate, its cache. --}}
 @use('App\Models\PublicBucket')
+@use('App\Public\ReadyPages')
 
 @php
     $rows = old('rules', $public?->rules ?? []);
@@ -73,6 +74,48 @@
         <div class="field">
             <label for="public-error">Error document <span class="muted text-sm">— optional</span></label>
             <input type="text" id="public-error" name="error_document" class="input-mono" value="{{ old('error_document', $public?->error_document) }}" maxlength="200" placeholder="404.html">
+            <p class="field-hint">Served, with the status 404, for what is not there.</p>
+            @error('error_document') <p class="field-error">{{ $message }}</p> @enderror
+        </div>
+    </div>
+
+    @php($theme = old('pages.theme', $readyPages['theme']))
+    <h3 class="mt-3">Ready-made pages</h3>
+    <p class="field-hint">For a bucket that is not a website: two small pages, with no name and no brand, that Johnny writes in it. They load nothing from anywhere, and a page of yours is never replaced.</p>
+    @error('pages') <p class="field-error">{{ $message }}</p> @enderror
+    <div class="ready-pages" data-ready-pages>
+        @foreach ([
+            ReadyPages::INDEX => ['A first page', $public?->index_document ?? 'index.html', 'At the address of the bucket: the list of files is never shown, and this says so.'],
+            ReadyPages::ERROR => ['A 404 page', $public?->error_document ?? ReadyPages::ERROR_DOCUMENT, 'For links to files that are not there.'],
+        ] as $page => [$label, $document, $hint])
+            @php($own = $readyPages[$page] === ReadyPages::OWN)
+            <div @class(['ready-page', 'is-own' => $own])>
+                <div class="ready-page-frame">
+                    <iframe srcdoc="{{ app(ReadyPages::class)->html($page, $theme) }}" title="{{ $label }}, a preview" sandbox="allow-scripts" loading="lazy" tabindex="-1"></iframe>
+                </div>
+                <div class="ready-page-text">
+                    <input type="hidden" name="pages[{{ $page }}]" value="0" @disabled($own)>
+                    <label class="check"><input type="checkbox" name="pages[{{ $page }}]" value="1" @checked(! $own && old("pages.{$page}", $readyPages[$page] === ReadyPages::READY)) @disabled($own)> {{ $label }}</label>
+                    <p class="field-hint">
+                        @if ($own)
+                            <code>{{ $document }}</code> is a file of yours: it stays. Delete or rename it to use this page.
+                        @else
+                            {{ $hint }}
+                        @endif
+                        <a href="{{ route('public.preview', ['page' => $page, 'theme' => $theme]) }}" target="_blank" rel="noopener" data-ready-link>See it</a>
+                    </p>
+                </div>
+            </div>
+        @endforeach
+    </div>
+    <div class="form-grid">
+        <div class="field">
+            <label for="public-theme">Their look</label>
+            <select id="public-theme" name="pages[theme]" data-ready-theme>
+                @foreach (ReadyPages::THEMES as $value => $label)
+                    <option value="{{ $value }}" @selected($value === $theme)>{{ $label }}</option>
+                @endforeach
+            </select>
         </div>
     </div>
 
