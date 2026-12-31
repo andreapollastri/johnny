@@ -141,7 +141,7 @@ return [
         <div class="flow" aria-label="What happens underneath">
           <div class="flow-label">Your apps</div>
           <div class="flow-row"><code>S3 client</code><span class="flow-step"><span class="flow-arrow" aria-hidden="true"></span><code>Caddy :443</code></span><span class="flow-step"><span class="flow-arrow" aria-hidden="true"></span><code class="cmd-primary">Garage :3900</code></span><span class="flow-step"><span class="flow-arrow" aria-hidden="true"></span><code>disk</code></span></div>
-          <p class="flow-note">Caddy terminates TLS with a Let’s Encrypt certificate and hands signed S3 requests to Garage on the same server. A browser without credentials gets a friendly 404 instead of an XML error.</p>
+          <p class="flow-note">Caddy terminates TLS with a Let’s Encrypt certificate and hands signed S3 requests to Garage on the same server. A browser without credentials gets a page that says how to connect, instead of an XML error.</p>
           <div class="flow-label">The panel</div>
           <div class="flow-row"><code>browser</code><span class="flow-step"><span class="flow-arrow" aria-hidden="true"></span><code>Laravel</code></span><span class="flow-step"><span class="flow-arrow" aria-hidden="true"></span><code class="cmd-primary">johnny CLI</code></span><span class="flow-step"><span class="flow-arrow" aria-hidden="true"></span><code>Garage</code></span></div>
           <p class="flow-note">Buckets, keys and permissions go through the <code>johnny</code> CLI, objects through the S3 API, transfers through rclone in the background.</p>
@@ -261,7 +261,7 @@ return [
       </div>
       <div class="feature-media reveal">
         <div class="shot-stack">
-          <?= shot('mirror', 'The Mirror tab of db-backups: up to date, 8 files copied, the rules — every day kept 7 days, every week kept 60 days — and the danger zone to turn it off', ['bare' => true]) ?>
+          <?= shot('mirror', 'The Mirror tab of db-backups: up to date, a drawing of the bucket copied every day into db-backups-mirror, with the latest copy and the history, where to get files back, and the rules', ['bare' => true]) ?>
           <?= shot('backup-checks', 'Backup checks: Postgres dumps pass, the folder of this month’s invoices is missing, a Redis snapshot does not open', ['bare' => true, 'url' => false]) ?>
         </div>
         <div class="media-note" style="right:-20px;bottom:-84px" aria-hidden="true">a stolen key stops here<?= scribble(1) ?></div>

@@ -147,6 +147,7 @@ class MirrorApiController extends Controller
             'status' => $mirror->isRunning() ? BucketMirror::RUNNING : $mirror->status,
             'message' => $mirror->message,
             'stats' => $mirror->stats,
+            'progress' => $mirror->isRunning() ? $mirror->progress : null,
             'last_run_at' => $mirror->finished_at?->toIso8601String(),
             'next_run_at' => $mirror->status === BucketMirror::REMOVING ? null : $mirror->nextRunAt()?->toIso8601String(),
             'frozen' => $mirror->isFrozen(),

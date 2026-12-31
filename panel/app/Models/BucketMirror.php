@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Mirror\MirrorProgress;
 use App\Support\RuleSchedule;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -26,11 +27,12 @@ use Illuminate\Support\Carbon;
  * @property ?Carbon $finished_at
  * @property ?Carbon $heartbeat_at
  * @property ?string $message
- * @property ?array<string, int|float> $stats
+ * @property ?array<string, int|float|list<string>> $stats
+ * @property ?array<string, int|string> $progress
  * @property ?Carbon $frozen_at
  * @property ?string $frozen_reason
  */
-#[Fillable(['bucket', 'mirror_bucket', 'rules', 'status', 'last_due_at', 'started_at', 'finished_at', 'heartbeat_at', 'message', 'stats', 'frozen_at', 'frozen_reason'])]
+#[Fillable(['bucket', 'mirror_bucket', 'rules', 'status', 'last_due_at', 'started_at', 'finished_at', 'heartbeat_at', 'message', 'stats', 'progress', 'frozen_at', 'frozen_reason'])]
 class BucketMirror extends Model
 {
     public const SUFFIX = '-mirror';
@@ -66,6 +68,9 @@ class BucketMirror extends Model
     /** A running mirror silent for this long lost its process. */
     public const STALE_AFTER_SECONDS = 900;
 
+    /** How long a run that was asked for may take to say it is there. */
+    private const int STARTING_SECONDS = 60;
+
     /** @var array<string, string>|null mirror bucket => bucket, for this request */
     private static ?array $names = null;
 
@@ -74,6 +79,7 @@ class BucketMirror extends Model
         return [
             'rules' => 'array',
             'stats' => 'array',
+            'progress' => 'array',
             'last_due_at' => 'datetime',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
@@ -133,6 +139,37 @@ class BucketMirror extends Model
             && $this->heartbeat_at->gt(now()->subSeconds(self::STALE_AFTER_SECONDS));
     }
 
+    /** A run was asked for a moment ago: its process is on its way. */
+    public function isStarting(): bool
+    {
+        return ! $this->isRunning() && $this->status !== self::REMOVING
+            && ($this->progress['step'] ?? null) === MirrorProgress::STARTING
+            && (int) ($this->progress['at'] ?? 0) > now()->subSeconds(self::STARTING_SECONDS)->getTimestamp();
+    }
+
+    /**
+     * What a run that was just asked for leaves on the row, until it takes over. Not the heartbeat:
+     * a run that was cut short would look alive, and the new one would not start.
+     *
+     * @return array{progress: array{step: string, at: int}}
+     */
+    public static function starting(): array
+    {
+        return ['progress' => ['step' => MirrorProgress::STARTING, 'at' => now()->getTimestamp()]];
+    }
+
+    /** A run that never said how it ended: its process went away, with the server perhaps. */
+    public function isInterrupted(): bool
+    {
+        return $this->status === self::RUNNING && ! $this->isRunning();
+    }
+
+    /** Whether a run went well once: from then on the mirror has a copy. */
+    public function hasCopy(): bool
+    {
+        return $this->stats !== null;
+    }
+
     public static function cronOf(array $rule): string
     {
         return RuleSchedule::cron($rule);
@@ -162,6 +199,29 @@ class BucketMirror extends Model
         }
 
         return $next;
+    }
+
+    /**
+     * "every day at 04:00 and every Sunday at 05:00". js/mirror.js says the same while the rules are typed.
+     *
+     * @param  list<array{every: string, at: string, day: int, keep_days: int}>  $rules
+     */
+    public static function describeWhen(array $rules): string
+    {
+        return collect($rules)->map(fn (array $rule) => RuleSchedule::describe($rule))->unique()->join(', ', ' and ');
+    }
+
+    /**
+     * "7 days", or "7 to 60 days" when the rules differ.
+     *
+     * @param  list<array{every: string, at: string, day: int, keep_days: int}>  $rules
+     */
+    public static function describeKeep(array $rules): string
+    {
+        $days = array_map(fn (array $rule) => (int) $rule['keep_days'], $rules) ?: [0];
+        [$least, $most] = [min($days), max($days)];
+
+        return ($least === $most ? $most : "{$least} to {$most}").($most === 1 ? ' day' : ' days');
     }
 
     public static function describeRule(array $rule): string

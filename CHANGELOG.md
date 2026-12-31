@@ -2,6 +2,38 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.6.2 — 2026-12-31
+
+The Mirror tab of a bucket shows what a mirror is and how it is made, and the S3 domain says how to connect.
+
+### Mirrors
+
+- **Before you turn it on**, a drawing: your bucket, when it is copied, and the new bucket that will hold the latest copy in `current/` and what was deleted or overwritten in `history/`. Below it, what happens when you press the button, step by step, with the files and the size of the first copy.
+- **The first copy can be followed**, and so can every other run: which step it is at, how many files and how much of them. It goes on in the background if you leave the page.
+- **Once it is on**, a sentence says when the last copy was, what it did and when the next one is; the same drawing has the files and the size, with links into the mirror.
+- **Get files back**: the copy as it was at the last run, and the latest runs that kept something, each with the day it expires.
+- The rules read as sentences. Add and remove them; the day shows up for weekly ones only, and the drawing follows while you type.
+- A bucket that cannot be mirrored says why before you try: a name too long, or a bucket that already has the name of the mirror.
+- A run cut short, by a restart for example, says so. Before, the page said that it was waiting for the first run.
+- API: a mirror has `progress` while it runs, and `stats.latest`, the newest folders of its history.
+
+### The page of the S3 domain
+
+- Whoever opens the S3 domain in a browser finds the three settings to connect with, the endpoint ready to copy, and a link to the guide. Small and quiet, light or dark; it loads nothing from other servers. On the address of a private file, it says that the file is private.
+
+### Ready-made pages of public buckets
+
+- The first page and the 404 page have a new look, the same as the page of the S3 domain: a thin line that moves slowly, a sentence, nothing else. Buckets that show them get the new ones with the update.
+
+### Fixed
+
+- The icon of your account, top right, had the first letter of your email. It has the initials of your name: change it in **Settings**.
+- The docs said that a mirror takes the size of its bucket. It takes hardly any disk: Garage keeps equal data once. What was deleted or overwritten takes space until it expires.
+
+### After the update
+
+- Nothing to do. The update replaces `/var/www/johnny-static/404.html`: if you had changed it by hand, change it again.
+
 ## 2.6.1 — 2026-12-31
 
 Deleting a bucket takes its mirror with it, for certain: a mirror with files in it is emptied in the background and then deleted, and you can see it happen.

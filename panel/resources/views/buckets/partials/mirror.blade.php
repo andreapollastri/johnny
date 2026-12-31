@@ -1,11 +1,18 @@
+@use('App\Mirror\MirrorProgress')
+@use('App\Mirror\MirrorRunner')
 @use('App\Models\BucketMirror')
 @use('App\Support\Format')
 
 {{-- ===== Mirror (admins) ===== --}}
 @php
-    $rows = old('rules', $mirror?->rules ?? BucketMirror::DEFAULT_RULES);
-    // The rules there are, and one empty row to add another.
-    $rows = array_values(array_pad(array_values((array) $rows), min(BucketMirror::MAX_RULES, count((array) $rows) + 1), []));
+    $rows = array_values((array) old('rules', $mirror?->rules ?? BucketMirror::DEFAULT_RULES)) ?: BucketMirror::DEFAULT_RULES;
+    $rules = $mirror?->rules ?: BucketMirror::DEFAULT_RULES;
+    $name = BucketMirror::mirrorNameFor($bucket);
+    $tz = config('app.timezone');
+    $on = fn (\Illuminate\Support\Carbon $time) => $time->copy()->timezone($tz)->calendar(null, [
+        'sameDay' => '[today at] HH:mm', 'nextDay' => '[tomorrow at] HH:mm', 'lastDay' => '[yesterday at] HH:mm',
+        'nextWeek' => 'dddd [at] HH:mm', 'lastWeek' => 'D MMM YYYY [at] HH:mm', 'sameElse' => 'D MMM YYYY [at] HH:mm',
+    ]);
 @endphp
 
 @if ($mirror && $mirror->isFrozen() && ! $removing)
@@ -18,20 +25,47 @@
     </div>
 @endif
 
-@if (! $mirror)
+@if (! $mirror && $mirrorBlocker)
+    <section class="card">
+        <h2>Mirror this bucket</h2>
+        <p class="card-sub">A second copy of <strong>{{ $bucket }}</strong> on this server, that no access key can change.</p>
+        <p class="notice">{{ $mirrorBlocker }}</p>
+    </section>
+@elseif (! $mirror)
     <section class="card">
         <h2>Mirror this bucket</h2>
         <p class="card-sub">
-            Johnny copies <strong>{{ $bucket }}</strong> into <code>{{ BucketMirror::mirrorNameFor($bucket) }}</code> on a schedule.
-            <code>current/</code> holds the latest copy; whatever a run would delete or overwrite there is moved to <code>history/</code> first and kept for the days of the rule.
-            No access key can write to the mirror, not even one that reaches all buckets: if the server that backs up here is broken into and its key is used to empty <strong>{{ $bucket }}</strong>, the mirror still has the files.
+            A second copy of <strong>{{ $bucket }}</strong> on this server, that no access key can change. If a stolen key, a bug or a mistake deletes files here, they are still in the mirror.
         </p>
-        <p class="field-hint">A run that deletes or overwrites more than a quarter of the files freezes the history: nothing expires until an admin unlocks it, and the admins are notified.</p>
-        <form method="POST" action="{{ route('mirrors.store', $bucket) }}">
+        <form method="POST" action="{{ route('mirrors.store', $bucket) }}" data-mirror-form>
             @csrf
-            @include('buckets.partials.mirror-rules', ['rows' => $rows])
+            @include('buckets.partials.mirror-map')
+
+            <h3 class="mirror-title">When it copies</h3>
+            @include('buckets.partials.mirror-rules')
+
+            <h3 class="mirror-title">What happens when you turn it on</h3>
+            <ol class="steps">
+                <li>
+                    <strong>Johnny creates {{ $name }}</strong>
+                    <span>A new bucket next to this one. A key that only Johnny has writes to it, and is never shown.</span>
+                </li>
+                <li>
+                    <strong>Everything is copied, now</strong>
+                    <span>@if ($usage['objects'] > 0){{ number_format($usage['objects']) }} {{ $usage['objects'] === 1 ? 'file' : 'files' }}, {{ Format::bytes((int) $usage['size'], 1) }}, in the background: you can follow it here, or close the page. @elseif ($usage['objects'] === 0)The bucket is empty: the files you add are copied from the next run. @else In the background: you can follow it here, or close the page. @endif It takes hardly any disk, because Garage keeps equal data once.</span>
+                </li>
+                <li>
+                    <strong>Then it goes on by itself, <span data-mirror-when>{{ BucketMirror::describeWhen($rules) }}</span></strong>
+                    <span>Each run copies only what is new or changed.</span>
+                </li>
+                <li>
+                    <strong>What you delete or overwrite stays <span data-mirror-keep>{{ BucketMirror::describeKeep($rules) }}</span></strong>
+                    <span>The run moves the old version into <code>history/</code> first. If more than a quarter of the files go at once, nothing expires until an admin has looked, and you are told.</span>
+                </li>
+            </ol>
             <div class="form-actions">
                 <button type="submit" class="btn btn-primary">Turn on the mirror</button>
+                <span class="muted text-sm">{{ $bucket }} is not touched. You can turn the mirror off whenever you want.</span>
             </div>
         </form>
     </section>
@@ -39,58 +73,86 @@
     @include('buckets.partials.mirror-removal', ['mirrorBucket' => $mirror->mirror_bucket])
 @else
     @php
-        $stats = $mirror->stats ?? [];
         $next = $mirror->nextRunAt();
+        $live = MirrorProgress::of($mirror);
         $state = match (true) {
-            $mirror->isRunning() => ['running', 'badge-muted'],
+            $live['active'] => [$mirror->hasCopy() ? 'copying' : 'first copy', 'badge-muted'],
+            $mirror->isInterrupted() => ['cut short', 'badge-warn'],
             $mirror->status === BucketMirror::FAILED => ['failed', 'badge-err'],
+            $mirror->isFrozen() => ['frozen', 'badge-warn'],
             $mirror->status === BucketMirror::OK => ['up to date', 'badge-ok'],
             default => ['waiting for the first run', 'badge-muted'],
         };
+        $latest = array_filter(array_map(fn ($folder) => MirrorRunner::datesOf((string) $folder) === null ? null : ['folder' => $folder, ...MirrorRunner::datesOf((string) $folder)], $mirror->stats['latest'] ?? []));
     @endphp
     <section class="card">
         <div class="card-head">
             <h2>Mirror <span class="badge {{ $state[1] }}">{{ $state[0] }}</span></h2>
             <form method="POST" action="{{ route('mirrors.run', $bucket) }}" class="inline-form">
                 @csrf
-                <button type="submit" class="btn btn-sm" @disabled($mirror->isRunning())>Run now</button>
+                <button type="submit" class="btn btn-sm" @disabled($live['active'])>Run now</button>
             </form>
         </div>
-        <dl class="kv mirror-facts">
-            <dt>Mirror bucket</dt>
-            <dd><a href="{{ route('buckets.show', $mirror->mirror_bucket) }}"><code>{{ $mirror->mirror_bucket }}</code></a></dd>
-            <dt>Last run</dt>
-            <dd>
-                @if ($mirror->finished_at)
-                    {{ $mirror->finished_at->diffForHumans() }} <span class="muted text-sm">({{ $mirror->finished_at->format('Y-m-d H:i') }})</span>
-                @elseif ($mirror->isRunning())
-                    started {{ $mirror->started_at?->diffForHumans() }}
-                @else
-                    not yet
+
+        @if ($live['active'])
+            @php $steps = MirrorProgress::steps($mirror); $at = array_search($live['step'], array_keys($steps), true); @endphp
+            <div class="mirror-live" role="status" data-mirror-live="{{ route('mirrors.status', $bucket) }}">
+                <ol class="mirror-steps">
+                    @foreach ($steps as $step => $label)
+                        <li data-step="{{ $step }}" @class(['is-done' => $at !== false && $loop->index < $at, 'is-now' => $at === $loop->index])>{{ $label }}</li>
+                    @endforeach
+                </ol>
+                <span @class(['progress', 'is-indeterminate' => $live['percent'] === null]) data-mirror-bar><span class="progress-fill" style="width: {{ $live['percent'] ?? 35 }}%"></span></span>
+                <p><span data-mirror-line>{{ $live['line'] }}</span> <span class="muted">It goes on in the background: you can leave this page.</span></p>
+            </div>
+        @else
+            <p class="mirror-now">
+                @if ($mirror->isInterrupted())
+                    <span class="text-danger">The run that started {{ $mirror->started_at?->diffForHumans() }} was cut short, by a restart of the server perhaps.</span> The next one picks up from there.
+                @elseif ($mirror->status === BucketMirror::FAILED)
+                    <span class="text-danger">The last run failed: {{ $mirror->message }}</span>
+                    @if ($mirror->hasCopy()) The copy of before is still there. @endif
+                @elseif ($mirror->finished_at)
+                    Copied <strong title="{{ $mirror->finished_at->format('Y-m-d H:i') }} {{ $tz }}">{{ $mirror->finished_at->diffForHumans() }}</strong>. {{ $mirror->message }}
                 @endif
-            </dd>
-            @if ($mirror->message)
-                <dt>Result</dt>
-                <dd @class(['text-danger' => $mirror->status === BucketMirror::FAILED])>{{ $mirror->message }}</dd>
-            @endif
-            @if ($stats !== [])
-                <dt>Copy</dt>
-                <dd>{{ number_format($stats['files'] ?? 0) }} files, {{ Format::bytes((int) ($stats['bytes'] ?? 0)) }}</dd>
-                <dt>History</dt>
-                <dd>{{ $stats['history'] ?? 0 }} {{ ($stats['history'] ?? 0) === 1 ? 'run' : 'runs' }} kept @if (($stats['pruned'] ?? 0) > 0)<span class="muted text-sm">— {{ $stats['pruned'] }} expired at the last run</span>@endif</dd>
-            @endif
-            <dt>Next run</dt>
-            <dd>{{ $next ? $next->format('Y-m-d H:i').' '.config('app.timezone') : '—' }}</dd>
-        </dl>
+                @if ($next) Next copy <strong>{{ $on($next) }}</strong> <span class="muted">({{ $tz }})</span>. @endif
+            </p>
+        @endif
+
+        @include('buckets.partials.mirror-map')
     </section>
 
+    @if ($mirror->hasCopy())
     <section class="card">
-        <h2>Rules</h2>
-        <p class="card-sub">When the mirror runs, and how long each run's history is kept. A run called by several rules keeps its history for the longest of them. Times are in {{ config('app.timezone') }}.</p>
-        <form method="POST" action="{{ route('mirrors.update', $bucket) }}">
+        <h2>Get files back</h2>
+        <p class="card-sub">The mirror is a bucket you can open: find the file, download it, and upload it to {{ $bucket }} again. For many files, give a key read access to the mirror and copy them with any S3 client.</p>
+        <ul class="list-plain">
+            <li>
+                <span><strong>As it was at the last run</strong><br><span class="muted text-sm">Every file, in <code>current/</code></span></span>
+                <a class="btn btn-sm" href="{{ route('buckets.show', ['bucket' => $mirror->mirror_bucket, 'prefix' => 'current/']) }}">Open</a>
+            </li>
+            @foreach ($latest as $run)
+                <li>
+                    <span><strong>Deleted or overwritten before {{ $on($run['at']) }}</strong><br><span class="muted text-sm">{{ $mirror->isFrozen() ? 'Kept until you unlock the mirror' : 'Kept until '.$run['expires']->copy()->timezone($tz)->format('j M Y') }}</span></span>
+                    <a class="btn btn-sm" href="{{ route('buckets.show', ['bucket' => $mirror->mirror_bucket, 'prefix' => 'history/'.$run['folder'].'/']) }}">Open</a>
+                </li>
+            @endforeach
+            @if (($mirror->stats['history'] ?? 0) > count($latest))
+                <li>
+                    <span class="muted">{{ $latest === [] ? 'What was deleted or overwritten, run by run' : number_format($mirror->stats['history'] - count($latest)).' older' }}</span>
+                    <a class="btn btn-sm" href="{{ route('buckets.show', ['bucket' => $mirror->mirror_bucket, 'prefix' => 'history/']) }}">Open the history</a>
+                </li>
+            @endif
+        </ul>
+    </section>
+    @endif
+
+    <section class="card">
+        <h2>When it copies</h2>
+        <form method="POST" action="{{ route('mirrors.update', $bucket) }}" data-mirror-form>
             @csrf
             @method('PUT')
-            @include('buckets.partials.mirror-rules', ['rows' => $rows])
+            @include('buckets.partials.mirror-rules')
             <div class="form-actions">
                 <button type="submit" class="btn btn-primary">Save rules</button>
             </div>
@@ -124,3 +186,7 @@
         </form>
     </section>
 @endif
+
+@push('scripts')
+    <script src="{{ asset('js/mirror.js') }}?v={{ filemtime(public_path('js/mirror.js')) }}" defer></script>
+@endpush

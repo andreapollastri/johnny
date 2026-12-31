@@ -174,9 +174,15 @@ class BucketController extends Controller
         $mirrorOf = BucketMirror::mirrorBuckets()[$bucket] ?? null;
         $mirror = BucketMirror::query()->where('bucket', $mirrorOf ?? $bucket)->first();
 
+        // Mirror: what is in the bucket, for the drawing, and what is in the way of a mirror.
+        if ($tab === 'mirror') {
+            $usage = $this->johnny->bucketUsage($bucket);
+        }
+
         return view('buckets.show', [
             'bucket' => $bucket,
             'tab' => $tab,
+            'mirrorBlocker' => $tab === 'mirror' && $mirror === null ? $this->mirrors->blocker($bucket) : null,
             'prefix' => $prefix,
             'search' => $search,
             'objects' => $objects,

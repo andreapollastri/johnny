@@ -24,7 +24,7 @@ TXT, 'bash') ?>
 php demo/attack.php
 # attacker: 8 objects deleted from db-backups with the backup-agent key
 # alert: Many files deleted from db-backups
-# mirror: 0 files copied, 0 updated, 8 deleted (their old versions are in the history). The history is frozen …
+# mirror: 8 files deleted. The old versions are in the history. The history is frozen: nothing in it expires.
 # check Nightly Postgres dumps: failed — The folder postgres/ is missing or empty.
 TXT, 'bash') ?>
 <p>Every line after the first comes from the panel’s own code. Then open the bell, the <em>Mirror</em> tab of <code>db-backups</code>, and <code>db-backups-mirror</code> → <code>history/</code>: last night’s dumps are all there. See <a href="/docs/mirrors/">Mirrored buckets</a>.</p>

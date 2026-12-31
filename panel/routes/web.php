@@ -164,6 +164,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware(['admin', 'not-mirror'])->group(function (): void {
         Route::post('/buckets/{bucket}/mirror', [MirrorController::class, 'store'])->name('mirrors.store');
         Route::put('/buckets/{bucket}/mirror', [MirrorController::class, 'update'])->name('mirrors.update');
+        Route::get('/buckets/{bucket}/mirror/status', [MirrorController::class, 'status'])->name('mirrors.status');
         Route::post('/buckets/{bucket}/mirror/run', [MirrorController::class, 'run'])->name('mirrors.run');
         Route::post('/buckets/{bucket}/mirror/unlock', [MirrorController::class, 'unlock'])->middleware('password.confirm')->name('mirrors.unlock');
         Route::delete('/buckets/{bucket}/mirror', [MirrorController::class, 'destroy'])->middleware('password.confirm')->name('mirrors.destroy');

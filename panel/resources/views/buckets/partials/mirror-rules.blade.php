@@ -1,47 +1,20 @@
 @use('App\Models\BucketMirror')
 
-{{-- The rules of a mirror: one row each; empty rows are ignored. --}}
-<div class="table-wrap">
-<table class="mirror-rules">
-    <thead>
-        <tr>
-            <th>How often</th>
-            <th>At</th>
-            <th>Day <span class="muted text-xs">(weekly)</span></th>
-            <th>Keep history</th>
-        </tr>
-    </thead>
-    <tbody>
-    @foreach ($rows as $i => $row)
-        <tr>
-            <td>
-                <select name="rules[{{ $i }}][every]" aria-label="How often, rule {{ $i + 1 }}">
-                    <option value="">—</option>
-                    @foreach (BucketMirror::EVERY as $value => $label)
-                        <option value="{{ $value }}" @selected(($row['every'] ?? '') === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </td>
-            <td><input type="time" name="rules[{{ $i }}][at]" value="{{ $row['at'] ?? '04:00' }}" aria-label="At, rule {{ $i + 1 }}"></td>
-            <td>
-                <select name="rules[{{ $i }}][day]" aria-label="Day of the week, rule {{ $i + 1 }}">
-                    @foreach (BucketMirror::DAYS as $value => $label)
-                        <option value="{{ $value }}" @selected((int) ($row['day'] ?? 1) === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </td>
-            <td>
-                <div class="input-group">
-                    <input type="number" name="rules[{{ $i }}][keep_days]" value="{{ $row['keep_days'] ?? '' }}" min="1" max="{{ BucketMirror::MAX_KEEP_DAYS }}" step="1" inputmode="numeric" aria-label="Days of history, rule {{ $i + 1 }}">
-                    <span class="input-suffix">days</span>
-                </div>
-            </td>
-        </tr>
-    @endforeach
-    </tbody>
-</table>
+{{-- The rules of a mirror, a sentence each. js/mirror.js adds and removes rows; without it there is an
+     empty one at the end, and the ones left empty are ignored. --}}
+<div class="mirror-rules" data-mirror-rules data-max="{{ BucketMirror::MAX_RULES }}">
+    <div data-mirror-rows>
+        @foreach ($rows as $i => $row)
+            @include('buckets.partials.mirror-rule', ['i' => $i, 'row' => $row])
+        @endforeach
+        @if (count($rows) < BucketMirror::MAX_RULES)
+            <noscript>@include('buckets.partials.mirror-rule', ['i' => count($rows), 'row' => []])</noscript>
+        @endif
+    </div>
+    <template>@include('buckets.partials.mirror-rule', ['i' => '__i__', 'row' => ['every' => 'weekly', 'at' => '05:00', 'day' => 7, 'keep_days' => 60]])</template>
+    <button type="button" class="btn btn-ghost btn-sm" data-mirror-add hidden>+ Add another rule</button>
 </div>
 @if ($errors->has('rules') || $errors->has('rules.*'))
     <p class="field-error">{{ $errors->first('rules') ?: collect($errors->get('rules.*'))->flatten()->first() }}</p>
 @endif
-<p class="field-hint">Every 24 hours at 04:00 with 7 days of history is a good start. Add a weekly rule with more days to keep older versions longer.</p>
+<p class="field-hint">Times are in {{ config('app.timezone') }}. If a backup writes here, leave it the time to finish. With several rules, a run keeps its history for the longest of the ones that called it: every day for 7 days and every Sunday for 60 is a good pair.</p>

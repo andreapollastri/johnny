@@ -39,7 +39,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="header-in">
-    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.6.1</span></a>
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.6.2</span></a>
     <nav class="main-nav" aria-label="Main">
       <a href="/docs/">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/" aria-current="page">What’s new</a>    </nav>
     <div class="header-actions">
@@ -74,8 +74,10 @@
   <dl><dt>Operations in the background</dt><dd>Emptying a bucket, deleting folders, preparing and extracting ZIPs run on the server, with their progress on every page, a page of their own and notifications. Close the browser: they go on, across restarts and updates too. See <a href="/docs/buckets/#operations">Operations</a>.</dd></dl>
   <dl><dt>Empty bucket, for every bucket</dt><dd>It stopped on names with control characters, and when the page was closed. Now it says when it starts and when it ends, raises no alarm and does not freeze the mirror. See <a href="/docs/buckets/#empty">Empty a bucket</a>.</dd></dl>
   <dl><dt>A bucket takes its mirror with it</dt><dd>Since 2.6.1, deleting a bucket empties and deletes its mirror in the background, with progress, a notification at the end and <em>Try again</em> if something goes wrong. See <a href="/docs/mirrors/#delete">Deleting a mirror</a>.</dd></dl>
+  <dl><dt>A mirror you can see being made</dt><dd>Since 2.6.2, the <em>Mirror</em> tab draws what will be created before you turn it on, follows each copy file by file, and opens the latest history. See <a href="/docs/mirrors/#turn-on">Turn it on</a>.</dd></dl>
+  <dl><dt>The S3 domain says how to connect</dt><dd>Since 2.6.2, open it in a browser: the endpoint ready to copy, the region, the addressing, and a link to <a href="/docs/connect/">the guide</a>.</dd></dl>
   <dl><dt>Larger ZIPs, and of a selection</dt><dd>Extract up to 100,000 files and 50 GB; download the files and folders you tick.</dd></dl>
-  <dl><dt>Ready-made pages for public buckets</dt><dd>A first page and a 404 page, light or dark, for as long as the bucket has none of its own. See <a href="/docs/public-buckets/#ready-made">Ready-made pages</a>.</dd></dl>
+  <dl><dt>Ready-made pages for public buckets</dt><dd>A first page and a 404 page, light or dark, for as long as the bucket has none of its own; quieter since 2.6.2. See <a href="/docs/public-buckets/#ready-made">Ready-made pages</a>.</dd></dl>
   <dl><dt>A tidier panel</dt><dd>Settings last, in the bar and in every bucket, and the tools of the file browser together.</dd></dl>
 </div>
 <h3 id="v2-5">New in 2.5<a class="anchor" href="#v2-5" aria-label="Link to this section">#</a></h3>

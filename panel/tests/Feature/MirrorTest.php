@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Mirror\MirrorProgress;
 use App\Mirror\MirrorRunner;
+use App\Mirror\Mirrors;
 use App\Models\BucketMirror;
 use App\Models\Operation;
 use App\Models\User;
@@ -82,7 +84,9 @@ class MirrorTest extends TestCase
         $this->fakeCli(mirrorExists: false);
         $this->actingAs($this->admin);
 
-        $this->get('/buckets/media?tab=mirror')->assertOk()->assertSee('Mirror this bucket')->assertSee('media-mirror');
+        // Before it is on: what will be created, and what happens then.
+        $this->get('/buckets/media?tab=mirror')->assertOk()->assertSee('Mirror this bucket')->assertSee('Johnny creates media-mirror')
+            ->assertSee('Everything is copied, now')->assertSee('every day at 04:00')->assertSee('7 days')->assertSee('Turn on the mirror');
 
         $this->post('/buckets/media/mirror', ['rules' => [
             ['every' => 'daily', 'at' => '04:00', 'day' => 1, 'keep_days' => 7],
@@ -99,7 +103,8 @@ class MirrorTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event' => 'mirrors.enabled']);
 
         $this->get('/buckets')->assertSee('bucket-row-mirror')->assertSee('badge-mirror');
-        $this->get('/buckets/media?tab=mirror')->assertSee('waiting for the first run')->assertSee('Turn off the mirror')->assertSee('data-confirm-type="media-mirror"', false);
+        $this->get('/buckets/media?tab=mirror')->assertSee('first copy')->assertSee('Create media-mirror')->assertSee('every day at 04:00 and every Sunday at 05:30')
+            ->assertSee('7 to 60 days')->assertSee('data-mirror-live', false)->assertSee('Turn off the mirror')->assertSee('data-confirm-type="media-mirror"', false);
     }
 
     public function test_rules_are_checked_and_the_name_must_be_free(): void
@@ -114,6 +119,51 @@ class MirrorTest extends TestCase
         $this->post('/buckets/media/mirror', ['rules' => [['every' => 'daily', 'at' => '25:00', 'keep_days' => 0]]])
             ->assertSessionHasErrors(['rules.0.at', 'rules.0.keep_days']);
         $this->post('/buckets/media/mirror', ['rules' => [['every' => '', 'keep_days' => '']]])->assertSessionHasErrors('rules');
+    }
+
+    public function test_the_page_says_first_when_a_bucket_cannot_be_mirrored(): void
+    {
+        $this->fakeCli();
+        $this->actingAs($this->admin);
+
+        $this->get('/buckets/media?tab=mirror')->assertOk()->assertSee('A bucket called media-mirror already exists')->assertDontSee('Turn on the mirror');
+        $this->assertStringContainsString('longer than the 63 characters', (string) app(Mirrors::class)->blocker(str_repeat('a', 57)));
+    }
+
+    public function test_the_page_follows_a_run(): void
+    {
+        $this->fakeCli();
+        $mirror = $this->mirror();
+        $this->actingAs($this->admin);
+        $status = fn () => $this->getJson('/buckets/media/mirror/status')->assertOk();
+
+        $status()->assertExactJson(['active' => false, 'step' => null, 'line' => 'Starting…', 'percent' => null]);
+
+        // Asked for, until its process says it is there. If it never does, the page does not wait forever.
+        $this->post('/buckets/media/mirror/run')->assertRedirect('/buckets/media?tab=mirror');
+        $status()->assertJsonPath('active', true)->assertJsonPath('line', 'Starting…');
+        $this->travel(2)->minutes();
+        $status()->assertJsonPath('active', false);
+
+        $mirror->refresh()->update(['status' => BucketMirror::RUNNING, 'heartbeat_at' => now(), 'progress' => [
+            'step' => MirrorProgress::COPYING, 'files' => 250, 'files_total' => 1000, 'bytes' => 1048576, 'bytes_total' => 4194304, 'deleted' => 0,
+        ]]);
+        $status()->assertExactJson(['active' => true, 'step' => 'copying', 'line' => '250 of 1,000 files, 1.00 MB of 4.00 MB', 'percent' => 25]);
+        $this->get('/buckets/media?tab=mirror')->assertSee('Copy every file')->assertSee('250 of 1,000 files');
+
+        $mirror->update(['progress' => ['step' => MirrorProgress::COPYING, 'files_total' => 0, 'deleted' => 3]]);
+        $status()->assertJsonPath('line', 'Moving 3 deleted files into the history…')->assertJsonPath('percent', null);
+
+        // Its process went away: the page says so, and the next run is not kept out.
+        $this->travel(BucketMirror::STALE_AFTER_SECONDS + 1)->seconds();
+        $status()->assertJsonPath('active', false);
+        $this->get('/buckets/media?tab=mirror')->assertSee('cut short')->assertDontSee('data-mirror-live', false);
+        $this->post('/buckets/media/mirror/run');
+        $this->assertFalse($mirror->refresh()->isRunning());
+        $this->assertTrue($mirror->isStarting());
+
+        $this->actingAs(User::factory()->asUser(['media'])->create());
+        $this->getJson('/buckets/media/mirror/status')->assertForbidden();
     }
 
     public function test_only_admins_reach_mirrors(): void
@@ -199,7 +249,7 @@ class MirrorTest extends TestCase
 
         $this->assertTrue(app(MirrorRunner::class)->run($mirror, 7));
 
-        Process::assertRan(fn (PendingProcess $p) => implode(' ', (array) $p->command) === 'rclone sync J:media J:media-mirror/current --backup-dir J:media-mirror/history/20261212T040030Z-keep7d --s3-no-check-bucket --fast-list --retries 3 --stats 0'
+        Process::assertRan(fn (PendingProcess $p) => implode(' ', (array) $p->command) === 'rclone sync J:media J:media-mirror/current --backup-dir J:media-mirror/history/20261212T040030Z-keep7d --s3-no-check-bucket --fast-list --retries 3 --use-json-log --stats 2s --stats-log-level NOTICE'
             && $p->environment['RCLONE_CONFIG_J_ACCESS_KEY_ID'] === self::MIRROR_KEY
             && $p->environment['RCLONE_CONFIG_J_SECRET_ACCESS_KEY'] === 'mirror-secret');
         // 1 Dec + 7 days is past; 11 Dec + 7 days is not.
@@ -212,7 +262,28 @@ class MirrorTest extends TestCase
         $mirror->refresh();
         $this->assertSame(BucketMirror::OK, $mirror->status);
         $this->assertFalse($mirror->isFrozen());
+        $this->assertSame('1 new file copied.', $mirror->message);
+        $this->assertNull($mirror->progress);
+        // The page opens the newest runs of the history, and says until when they are there.
+        $this->assertContains('20261211T040000Z-keep7d', $mirror->stats['latest']);
+        $this->actingAs($this->admin)->get('/buckets/media?tab=mirror')->assertSee('up to date')->assertSee('1 new file copied.')
+            ->assertSee('Deleted or overwritten before yesterday at 04:00')->assertSee('Kept until 18 Dec 2026')
+            ->assertSee('prefix=history%2F20261211T040000Z-keep7d%2F', false);
         $this->assertSame(['files' => 5, 'bytes' => 150, 'added' => 1, 'changed' => 0, 'deleted' => 0, 'pruned' => 1], array_intersect_key($mirror->stats, array_flip(['files', 'bytes', 'added', 'changed', 'deleted', 'pruned'])));
+    }
+
+    public function test_a_run_with_nothing_to_do_says_so(): void
+    {
+        $files = self::lsjson(['a.zip' => 10]);
+        $this->fakeCli([
+            'rclone lsjson -R --files-only --no-mimetype --fast-list J:media' => $files,
+            'rclone lsjson -R --files-only --no-mimetype --fast-list J:media-mirror/current' => $files,
+        ]);
+        $mirror = $this->mirror();
+
+        app(MirrorRunner::class)->run($mirror, 7);
+
+        $this->assertSame('Nothing had changed since the run before.', $mirror->refresh()->message);
     }
 
     public function test_mass_deletion_freezes_the_history_and_alerts_admins(): void
@@ -311,7 +382,7 @@ class MirrorTest extends TestCase
         $this->fakeCli([
             'rclone lsjson -R --files-only --no-mimetype --fast-list J:media' => '[]',
             'rclone lsjson -R --files-only --no-mimetype --fast-list J:media-mirror/current' => Process::result('', 'directory not found', 3),
-            'rclone sync' => Process::result('', "ERROR : connection refused\n", 1),
+            'rclone sync' => Process::result('', json_encode(['level' => 'error', 'msg' => 'Failed to copy: connection refused', 'object' => 'a.zip'])."\n", 1),
         ]);
         $mirror = $this->mirror();
 

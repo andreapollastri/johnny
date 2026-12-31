@@ -144,6 +144,8 @@ console.log(`Capturing ${baseUrl} → ${outDir}`);
   await shot(page, 'public');
   await page.goto(`${baseUrl}/buckets/db-backups?tab=mirror`);
   await shot(page, 'mirror');
+  await page.goto(`${baseUrl}/buckets/media-library?tab=mirror`);
+  await shot(page, 'mirror-new');
   await page.goto(`${baseUrl}/buckets/app-logs?tab=settings&section=expiry`);
   await page.evaluate(() => document.querySelectorAll('details.explain').forEach((d) => { d.open = true; }));
   await shot(page, 'expiry');
