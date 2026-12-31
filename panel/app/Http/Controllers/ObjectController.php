@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\BucketZipExtractor;
 use App\Services\GarageS3;
 use App\Support\Format;
 use App\Support\Preview;
@@ -68,9 +69,10 @@ class ObjectController extends Controller
      * sends them in order; they are appended to a temporary file, and the last one sends the
      * whole file to Garage (in parts, for large files). File size is limited by disk space only.
      */
-    public function chunk(Request $request, string $bucket): JsonResponse
+    public function chunk(Request $request, BucketZipExtractor $extractor, string $bucket): JsonResponse
     {
         $validated = $request->validate([
+            'extract_zip' => ['sometimes', 'boolean'],
             'upload_id' => ['required', 'uuid'],
             'index' => ['required', 'integer', 'min:0'],
             'total' => ['required', 'integer', 'min:1', 'max:1000000'],
@@ -117,9 +119,20 @@ class ObjectController extends Controller
             return response()->json(['message' => 'The file arrived incomplete. Upload it again.'], 422);
         }
 
-        $key = $this->normalizePrefix((string) ($validated['prefix'] ?? '')).$name;
+        $prefix = $this->normalizePrefix((string) ($validated['prefix'] ?? ''));
+        $key = $prefix.$name;
 
         try {
+            if ($validated['extract_zip'] ?? false) {
+                try {
+                    $count = $extractor->extract($bucket, $prefix, $part);
+                } catch (\UnexpectedValueException $e) {
+                    return response()->json(['message' => $e->getMessage()], 422);
+                }
+
+                return response()->json(['done' => true, 'extracted' => $count]);
+            }
+
             $this->garage->uploadFile($bucket, $key, $part, $validated['type'] ?? null);
         } catch (\Throwable $e) {
             return response()->json(['message' => "Upload of {$key} failed: {$e->getMessage()}"], 502);
