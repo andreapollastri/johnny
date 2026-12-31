@@ -165,6 +165,8 @@
         var log = detail.querySelector('[data-t="log"]');
         follow(detail.getAttribute('data-transfer-live'), function (status) {
             paint(detail, status);
+            var forceStop = doc.querySelector('[data-force-stop]');
+            if (forceStop) forceStop.hidden = status.status !== 'running';
             if (log && status.log) {
                 var atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
                 log.textContent = status.log.length ? status.log.join('\n') : 'Waiting for rclone…';

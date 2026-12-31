@@ -309,7 +309,7 @@ The page of a key lists its buckets and lets you change the scope, bucket by buc
 
 With an SFTP server, the other side of a transfer is a path: `backups/media` (inside the folder the user lands in) or `/srv/backups/media`; folders that do not exist are created. Files are compared by size and checksum; a server that cannot hash files (no shell access) is compared by size alone.
 
-Transfers are run by [rclone](https://rclone.org/) in the background (data goes from one provider to the other through the server, not through your browser), so you can close the page; progress, speed and the log are shown live, and a transfer can be cancelled or started again (files already copied are skipped).
+Transfers are run by [rclone](https://rclone.org/) in the background (data goes from one provider to the other through the server, not through your browser), so you can close the page; progress, speed and the log are shown live, and a transfer can be cancelled or started again (files already copied are skipped). If rclone hangs, choose **Force stop** on the running transfer or send `{"force":true}` to `POST /api/transfers/{transfer}/cancel`. The runner sends SIGKILL on its next check, even after a normal cancellation request. Completed changes remain and incomplete uploads may need manual cleanup. Future scheduled runs are unaffected.
 
 SFTP connections also use `ssh-keyscan` (package `openssh-client`, installed by autoinstall) to read the server's host key.
 

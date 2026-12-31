@@ -219,9 +219,10 @@ class TransferController extends Controller
         return response()->json($transfer->refresh()->toStatus(withLog: true));
     }
 
-    public function cancel(Transfer $transfer): RedirectResponse
+    public function cancel(Request $request, Transfer $transfer): RedirectResponse
     {
-        $this->planner->cancel($transfer);
+        $request->validate(['force' => ['sometimes', 'boolean']]);
+        $this->planner->cancel($transfer, $request->boolean('force'));
 
         return redirect()->route('transfers.show', $transfer)->with('status', 'Cancelling the transfer. Files already copied stay where they are.');
     }

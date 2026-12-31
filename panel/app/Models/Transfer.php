@@ -65,6 +65,7 @@ class Transfer extends Model
             'started_at' => 'datetime',
             'heartbeat_at' => 'datetime',
             'cancel_requested_at' => 'datetime',
+            'force_stop_requested_at' => 'datetime',
             'finished_at' => 'datetime',
         ];
     }
@@ -218,7 +219,7 @@ class Transfer extends Model
     public function statusLabel(): string
     {
         if ($this->status === self::RUNNING && $this->cancel_requested_at !== null) {
-            return 'cancelling';
+            return $this->force_stop_requested_at ? 'force stopping' : 'cancelling';
         }
 
         return match ($this->status) {

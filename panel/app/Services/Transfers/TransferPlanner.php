@@ -197,7 +197,7 @@ class TransferPlanner
      * Stop a transfer: at once when it is waiting, by asking its process when it is running (the
      * runner checks every couple of seconds and stops rclone). Finished transfers are left alone.
      */
-    public function cancel(Transfer $transfer): void
+    public function cancel(Transfer $transfer, bool $force = false): void
     {
         if ($transfer->status === Transfer::PENDING) {
             $transfer->forceFill([
@@ -206,7 +206,11 @@ class TransferPlanner
                 'finished_at' => now(),
             ])->save();
         } elseif ($transfer->status === Transfer::RUNNING) {
-            $transfer->forceFill(['cancel_requested_at' => now()])->save();
+            $transfer->cancel_requested_at ??= now();
+            if ($force) {
+                $transfer->force_stop_requested_at ??= now();
+            }
+            $transfer->save();
         }
     }
 

@@ -237,6 +237,16 @@ class TransfersApiTest extends TestCase
         $this->getJson('/api/transfers/999')->assertNotFound();
     }
 
+    public function test_force_stop_can_be_requested_directly(): void
+    {
+        $running = $this->makeTransfer($this->makeConnection(), ['status' => Transfer::RUNNING, 'heartbeat_at' => now()]);
+        $url = "/api/transfers/{$running->id}/cancel";
+        $this->postJson($url, ['force' => 'no'])->assertUnprocessable();
+        $this->assertNull($running->refresh()->cancel_requested_at);
+        $this->postJson($url, ['force' => true])->assertOk()->assertJsonPath('data.cancelling', true);
+        $this->assertNotNull($running->refresh()->force_stop_requested_at);
+    }
+
     public function test_a_transfer_can_be_cancelled_until_it_ends(): void
     {
         $connection = $this->makeConnection();
