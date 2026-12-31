@@ -9,7 +9,7 @@ class Format
     /**
      * 1536 → "1.50 KB" (binary units, as most S3 tools display them).
      */
-    public static function bytes(int|float $bytes): string
+    public static function bytes(int|float $bytes, int $decimals = 2): string
     {
         if ($bytes <= 0) {
             return '0 B';
@@ -19,7 +19,7 @@ class Format
         $i = min((int) floor(log($bytes, 1024)), count($units) - 1);
         $value = $bytes / (1024 ** $i);
 
-        return ($i === 0 ? (string) (int) $value : number_format($value, 2)).' '.$units[$i];
+        return ($i === 0 ? (string) (int) $value : number_format($value, $decimals)).' '.$units[$i];
     }
 
     /**

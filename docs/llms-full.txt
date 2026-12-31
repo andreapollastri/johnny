@@ -1,4 +1,4 @@
-# Johnny 2.6.1 — the documentation
+# Johnny 2.6.2 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -837,7 +837,7 @@ When it does not connect
 
  A signature error: the region is not johnny, or the secret is wrong.
 
- A 404 page in the browser at https://s3.example.com: that is expected — requests without credentials get a friendly page instead of S3’s XML.
+ A page in the browser instead of the file: requests without credentials get a page that says how to connect, with your endpoint ready to copy, instead of S3’s XML. The file is private: share a link to it, or make its bucket public.
 
 ---
 
@@ -1052,7 +1052,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own server: buckets, keys, mirrors no key can erase, backup checks, alerts, public buckets and an audit log, in a clean web panel with a JSON API. Open source, one script to install, nothing to rent.
 
-v2.6.1Public buckets, usage charts, mirrors no key can erase
+v2.6.2Public buckets, usage charts, mirrors no key can erase
  Your own S3on one server.
 
  Johnny turns a server of yours into S3-compatible object storage: Garage underneath, HTTPS, backups, mirrors and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — your tools keep working, your data stays in the country you pick, and nothing is billed per gigabyte.
@@ -1148,7 +1148,7 @@ https://s3.example.com/media-library/2026/cover.jpg?X-Amz-Algorithm=AWS4-HMAC-SH
 
  S3 clientCaddy :443Garage :3900disk
 
- Caddy terminates TLS with a Let’s Encrypt certificate and hands signed S3 requests to Garage on the same server. A browser without credentials gets a friendly 404 instead of an XML error.
+ Caddy terminates TLS with a Let’s Encrypt certificate and hands signed S3 requests to Garage on the same server. A browser without credentials gets a page that says how to connect, instead of an XML error.
 
  The panel
 
@@ -1554,7 +1554,7 @@ Terminal
 php demo/attack.php
 # attacker: 8 objects deleted from db-backups with the backup-agent key
 # alert: Many files deleted from db-backups
-# mirror: 0 files copied, 0 updated, 8 deleted (their old versions are in the history). The history is frozen …
+# mirror: 8 files deleted. The old versions are in the history. The history is frozen: nothing in it expires.
 # check Nightly Postgres dumps: failed — The folder postgres/ is missing or empty.
 
 Every line after the first comes from the panel’s own code. Then open the bell, the Mirror tab of db-backups, and db-backups-mirror → history/: last night’s dumps are all there. See Mirrored buckets.
@@ -1598,7 +1598,7 @@ The night db-backups is emptied with a stolen key, on the local demo: the alert,
 
 How it works
 
-An admin turns the mirror on in the Mirror tab of a bucket. Johnny creates <bucket>-mirror and, on the schedule of its rules, runs
+A mirror is a second bucket on the same server, <bucket>-mirror, that only Johnny writes to. On the schedule of its rules, Johnny runs
 
 Terminal
 rclone sync <bucket> <bucket>-mirror/current --backup-dir <bucket>-mirror/history/<time>-keep<N>d
@@ -1608,6 +1608,20 @@ rclone sync <bucket> <bucket>-mirror/current --backup-dir <bucket>-mirror/histor
  Whatever the run would delete or overwrite in current/ is moved to history/<time>/ first. A file deleted from the bucket, or overwritten with garbage, is still in the history of the run that saw it.
 
  History folders older than the days of their rule are deleted at each run.
+
+Turn it on
+
+In the Mirror tab of a bucket, for admins. The page draws what there will be: your bucket, when it is copied, and the mirror with its two folders. Choose the rules and press Turn on the mirror:
+
+ Johnny creates <bucket>-mirror, next to your bucket.
+
+ It copies every file, straight away and in the background. The page shows the step it is at and how many files are done; you can close it.
+
+ From then on it runs by itself, and copies only what is new or changed.
+
+Your bucket is not touched, and what uses it does not notice. The name of the bucket plus -mirror has to fit in 63 characters, and no other bucket may have it: the page says so before you try.
+
+After that the tab says when the last copy was, what it did, and when the next one is. If a run fails, or a restart cuts it short, the copy of before is still there and the next run goes on from it.
 
 Nobody else writes to it
 
@@ -1643,7 +1657,7 @@ Smaller waves — 10% by default — send Many files deleted or overwritten with
 
 Getting files back
 
-The mirror is a bucket: browse it in the panel, download from current/ or history/<time>/, or attach a read-only key and copy with any S3 client:
+The Mirror tab opens the copy as it was at the last run, and the latest runs that kept something, each with the day it expires. The mirror is a bucket like the others: browse it in the panel, download from current/ or history/<time>/, or attach a read-only key and copy with any S3 client:
 
 Terminal
 rclone copy johnny:site-backups-mirror/history/20261212T040000Z-keep7d/ johnny:site-backups/
@@ -1666,7 +1680,9 @@ A mirror goes in two ways: an admin deletes its bucket, or presses Turn off in t
 
 Space
 
-A mirror has no size limit and takes the size of the bucket, plus the changes kept in history. A mirror does not replace an off-site copy — it lives on the same disk: keep the nightly backup for that.
+A mirror takes hardly any disk: Garage keeps equal data once, so a file and its copy share the same blocks. What takes space is what you deleted or overwrote, until its days are over. The sizes in the panel count every bucket in full, the mirror too.
+
+For the same reason a mirror does not replace an off-site copy: it lives on the same disk, and on the same blocks. Keep the nightly backup for that.
 
 ---
 
@@ -1853,11 +1869,11 @@ Ready-made pages
 
 A bucket of images or downloads has no first page and no 404 page. Until you upload them, visitors get two that come with Johnny, instead of an error in XML:
 
- a first page at the address of the bucket: it says that there are files here, and that they are not listed;
+ a first page at the address of the bucket: it says that there are files here, and that they are opened with their own link;
 
  a 404 page for links to files that are not there, with the name of the file and a way back.
 
-Small, in English, animated (still, for who prefers no motion), light or dark, with no name and no brand; they load nothing from other servers. Nothing is written in the bucket: upload a file with the name of the index or error document — index.html, 404.html, or start.html if that is what you typed — and it takes over in about five seconds. The tab shows both pages, and which ones visitors get now.
+Small and quiet, in English, with a line that moves slowly (still, for who prefers no motion), light or dark, with no name and no brand; they load nothing from other servers. Nothing is written in the bucket: upload a file with the name of the index or error document — index.html, 404.html, or start.html if that is what you typed — and it takes over in about five seconds. The tab shows both pages, and which ones visitors get now.
 
 To have a ready-made page back, delete yours and purge the cache.
 
@@ -2380,11 +2396,17 @@ It stopped on names with control characters, and when the page was closed. Now i
  A bucket takes its mirror with it
 Since 2.6.1, deleting a bucket empties and deletes its mirror in the background, with progress, a notification at the end and Try again if something goes wrong. See Deleting a mirror.
 
+ A mirror you can see being made
+Since 2.6.2, the Mirror tab draws what will be created before you turn it on, follows each copy file by file, and opens the latest history. See Turn it on.
+
+ The S3 domain says how to connect
+Since 2.6.2, open it in a browser: the endpoint ready to copy, the region, the addressing, and a link to the guide.
+
  Larger ZIPs, and of a selection
 Extract up to 100,000 files and 50 GB; download the files and folders you tick.
 
  Ready-made pages for public buckets
-A first page and a 404 page, light or dark, for as long as the bucket has none of its own. See Ready-made pages.
+A first page and a 404 page, light or dark, for as long as the bucket has none of its own; quieter since 2.6.2. See Ready-made pages.
 
  A tidier panel
 Settings last, in the bar and in every bucket, and the tools of the file browser together.

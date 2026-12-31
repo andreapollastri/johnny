@@ -103,7 +103,7 @@ TXT, 'js') ?>
   <li><strong>The bucket name ends up in the hostname</strong> (<code>media-library.s3.example.com</code>): path-style is off. Turn it on.</li>
   <li><strong><code>AccessDenied</code></strong>: the key has no scope on that bucket, or not the one the request needs — reading with a write-only key, changing CORS without full control. See <a href="/docs/access-keys/#scopes">scopes</a>.</li>
   <li><strong>A signature error</strong>: the region is not <code>johnny</code>, or the secret is wrong.</li>
-  <li><strong>A 404 page in the browser</strong> at <code>https://s3.example.com</code>: that is expected — requests without credentials get a friendly page instead of S3’s XML.</li>
+  <li><strong>A page in the browser instead of the file</strong>: requests without credentials get a page that says how to connect, with your endpoint ready to copy, instead of S3’s XML. The file is private: <a href="/docs/buckets/#objects">share a link</a> to it, or make its bucket <a href="/docs/public-buckets/">public</a>.</li>
 </ul>
 <?php },
 ];

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Audit\Audit;
+use App\Mirror\MirrorProgress;
 use App\Mirror\Mirrors;
 use App\Models\BucketMirror;
 use App\Services\JohnnyCliService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -32,7 +34,7 @@ class MirrorController extends Controller
         $mirror = $this->mirrors->enable($bucket, $this->rules($request));
         Audit::action('mirrors.enabled', $mirror, ['rules' => $mirror->rules]);
 
-        return $this->back($bucket)->with('status', "Mirror on: the first copy into {$mirror->mirror_bucket} has started.");
+        return $this->back($bucket)->with('status', "The mirror is on: the first copy into {$mirror->mirror_bucket} is starting.");
     }
 
     public function update(Request $request, string $bucket): RedirectResponse
@@ -43,18 +45,24 @@ class MirrorController extends Controller
         return $this->back($bucket)->with('status', 'Mirror rules saved.');
     }
 
+    /** How the run under way is going, for js/mirror.js. */
+    public function status(string $bucket): JsonResponse
+    {
+        return response()->json(MirrorProgress::of($this->mirror($bucket)));
+    }
+
     public function run(string $bucket): RedirectResponse
     {
         $mirror = $this->mirror($bucket);
 
-        if ($mirror->isRunning()) {
+        if ($mirror->isRunning() || $mirror->isStarting()) {
             return $this->back($bucket)->withErrors(['mirror' => 'The mirror is running already.']);
         }
 
         $this->mirrors->runNow($mirror);
         Audit::action('mirrors.run', $mirror);
 
-        return $this->back($bucket)->with('status', 'The mirror is running: reload the page to see how it went.');
+        return $this->back($bucket)->with('status', 'The mirror is running.');
     }
 
     public function unlock(string $bucket): RedirectResponse

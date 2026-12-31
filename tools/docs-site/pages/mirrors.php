@@ -13,7 +13,7 @@ return [
 <?= clips(['protect'], ['caption' => 'The night db-backups is emptied with a stolen key, on the local demo: the alert, the frozen mirror, the dumps still in its history.']) ?>
 
 <h2 id="how">How it works</h2>
-<p>An admin turns the mirror on in the <em>Mirror</em> tab of a bucket. Johnny creates <code>&lt;bucket&gt;-mirror</code> and, on the schedule of its rules, runs</p>
+<p>A mirror is a second bucket on the same server, <code>&lt;bucket&gt;-mirror</code>, that only Johnny writes to. On the schedule of its rules, Johnny runs</p>
 <?= code(<<<'TXT'
 rclone sync <bucket> <bucket>-mirror/current --backup-dir <bucket>-mirror/history/<time>-keep<N>d
 TXT, 'bash') ?>
@@ -22,6 +22,17 @@ TXT, 'bash') ?>
   <li>Whatever the run would delete or overwrite in <code>current/</code> is <strong>moved to <code>history/&lt;time&gt;/</code> first</strong>. A file deleted from the bucket, or overwritten with garbage, is still in the history of the run that saw it.</li>
   <li>History folders older than the days of their rule are deleted at each run.</li>
 </ul>
+
+<h2 id="turn-on">Turn it on</h2>
+<p>In the <em>Mirror</em> tab of a bucket, for admins. The page draws what there will be: your bucket, when it is copied, and the mirror with its two folders. Choose the <a href="#rules">rules</a> and press <em>Turn on the mirror</em>:</p>
+<ol>
+  <li>Johnny creates <code>&lt;bucket&gt;-mirror</code>, next to your bucket.</li>
+  <li>It copies every file, straight away and in the background. The page shows the step it is at and how many files are done; you can close it.</li>
+  <li>From then on it runs by itself, and copies only what is new or changed.</li>
+</ol>
+<?= shot('mirror-new', 'The Mirror tab of media-library before it is on: the bucket, an arrow with the schedule, the new bucket media-library-mirror with current and history, the rules, and the four things that happen when it is turned on') ?>
+<p>Your bucket is not touched, and what uses it does not notice. The name of the bucket plus <code>-mirror</code> has to fit in 63 characters, and no other bucket may have it: the page says so before you try.</p>
+<p>After that the tab says when the last copy was, what it did, and when the next one is. If a run fails, or a restart cuts it short, the copy of before is still there and the next run goes on from it.</p>
 
 <h2 id="untouchable">Nobody else writes to it</h2>
 <ul>
@@ -48,7 +59,7 @@ TXT, 'bash') ?>
 <p>Smaller waves — 10% by default — send <em>Many files deleted or overwritten</em> without freezing. See <a href="/docs/notifications/#activity">Unusual activity</a>.</p>
 
 <h2 id="restore">Getting files back</h2>
-<p>The mirror is a bucket: browse it in the panel, download from <code>current/</code> or <code>history/&lt;time&gt;/</code>, or attach a read-only key and copy with any S3 client:</p>
+<p>The <em>Mirror</em> tab opens the copy as it was at the last run, and the latest runs that kept something, each with the day it expires. The mirror is a bucket like the others: browse it in the panel, download from <code>current/</code> or <code>history/&lt;time&gt;/</code>, or attach a read-only key and copy with any S3 client:</p>
 <?= code(<<<'TXT'
 rclone copy johnny:site-backups-mirror/history/20261212T040000Z-keep7d/ johnny:site-backups/
 TXT, 'bash') ?>
@@ -65,6 +76,7 @@ TXT, 'bash') ?>
 </ul>
 
 <h2 id="space">Space</h2>
-<p>A mirror has no size limit and takes the size of the bucket, plus the changes kept in history. A mirror does not replace an off-site copy — it lives on the same disk: keep the <a href="/docs/backups/">nightly backup</a> for that.</p>
+<p>A mirror takes hardly any disk: Garage keeps equal data once, so a file and its copy share the same blocks. What takes space is what you deleted or overwrote, until its days are over. The sizes in the panel count every bucket in full, the mirror too.</p>
+<p>For the same reason a mirror does not replace an off-site copy: it lives on the same disk, and on the same blocks. Keep the <a href="/docs/backups/">nightly backup</a> for that.</p>
 <?php },
 ];

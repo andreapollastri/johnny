@@ -5,66 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Files</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M6 11C6-1 26-1 26 11' fill='none' stroke='%23999' stroke-width='2.5'/%3E%3Cpath d='M4 11h24l-3 18H7z' fill='%23ffb545'/%3E%3Ccircle cx='12.5' cy='19' r='1.8'/%3E%3Ccircle cx='19.5' cy='19' r='1.8'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f0821e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 2.5h8l5 5v14H6zM14 2.5v5h5'/%3E%3C/svg%3E">
 <style>
-:root { --bg: #faf7f0; --ink: #26231d; --soft: #6d685e; --ground: #26231d14; --paper: #fff; --lines: #d8d1c2; --metal: #a39c8e; --moth: #8d8474; --pail: #ffb545; --shade: #f09a24; --rim: #ffd38c; --inside: #7a4a10; --face: #3a2508; color-scheme: light; }
-:root[data-theme="dark"] { --bg: #15171c; --ink: #f4f1ea; --soft: #a5a29a; --ground: #ffffff14; --paper: #f4f1ea; --lines: #c9c4b8; --metal: #7d7a74; --moth: #d9d4c7; color-scheme: dark; }
-@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --bg: #15171c; --ink: #f4f1ea; --soft: #a5a29a; --ground: #ffffff14; --paper: #f4f1ea; --lines: #c9c4b8; --metal: #7d7a74; --moth: #d9d4c7; color-scheme: dark; } }
-* { box-sizing: border-box; }
-body { display: grid; place-items: center; min-height: 100vh; min-height: 100svh; margin: 0; padding: 2rem 1.25rem; font: 1.0625rem/1.6 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
-main { width: min(100%, 30rem); text-align: center; }
-svg { display: block; width: min(100%, 20rem); margin: 0 auto 1.25rem; overflow: visible; }
-h1 { margin: 0; font-size: clamp(1.7rem, 7vw, 2.4rem); font-weight: 700; line-height: 1.15; letter-spacing: -.025em; text-wrap: balance; }
-p { margin: .75rem auto 0; max-width: 34ch; color: var(--soft); text-wrap: balance; overflow-wrap: anywhere; }
-b { color: var(--ink); font-weight: 600; }
-.eye { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
-@keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
-.file { transform-box: fill-box; transform-origin: 50% 100%; animation: peek 7s infinite cubic-bezier(.3, 0, .2, 1); }
-.file:nth-of-type(2) { animation-delay: -4.6s; }
-.file:nth-of-type(3) { animation-delay: -2.3s; }
-.pail { transform-origin: 180px 262px; animation: bounce 2.333s infinite; }
-@keyframes peek { 0%, 62%, 82%, 100% { transform: none; } 70% { transform: translateY(-34px) rotate(var(--lean)); } 76% { transform: translateY(-26px) rotate(calc(var(--lean) * -.6)); } 88% { transform: translateY(-4px); } }
-@keyframes bounce { 0%, 60%, 100% { transform: none; } 78% { transform: scale(1.012, .985); } 88% { transform: scale(.995, 1.008); } }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } }
+:root { --paper: #fafbfb; --ink: #1f2527; --muted: #727b7f; --line: #e3e7e8; --mark: #ea6a0c; color-scheme: light; }
+:root[data-theme="dark"] { --paper: #131617; --ink: #e8ebec; --muted: #8b9498; --line: #272c2e; --mark: #fb923c; color-scheme: dark; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] { --paper: #131617; --ink: #e8ebec; --muted: #8b9498; --line: #272c2e; --mark: #fb923c; color-scheme: dark; } }
+* { box-sizing: border-box; margin: 0; }
+body { display: grid; place-content: center; grid-template-columns: minmax(0, 25rem); min-height: 100vh; min-height: 100svh; padding: 3rem 1.75rem; font: 400 .9375rem/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
+svg { display: block; width: 3.5rem; height: 3.5rem; margin-left: -.9rem; overflow: visible; color: var(--mark); }
+h1 { margin-top: 2.25rem; font-size: 1.5rem; font-weight: 500; line-height: 1.3; letter-spacing: -.02em; }
+p { margin-top: .4rem; color: var(--muted); }
+.sheet { fill: var(--paper); transform-origin: 24px 42px; animation: fan 9s infinite cubic-bezier(.45, 0, .15, 1); }
+.sheet path { stroke-dasharray: 1; animation: draw 1.4s both cubic-bezier(.45, 0, .15, 1); }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fan { 0%, 18%, 86%, 100% { transform: none; } 38%, 66% { transform: rotate(var(--lean)) translateY(var(--rise)); } }
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet path { animation: none; } .sheet { transform: rotate(var(--lean)) translateY(var(--rise)); } }
 </style>
 </head>
 <body>
 <main>
-<svg viewBox="0 0 360 280" aria-hidden="true">
-<ellipse cx="180" cy="262" rx="104" ry="9" fill="var(--ground)"/>
-<g class="pail">
-<path d="M98 130C98 22 262 22 262 130" fill="none" stroke="var(--metal)" stroke-width="6" stroke-linecap="round"/>
-<ellipse cx="180" cy="130" rx="86" ry="17" fill="var(--inside)"/>
-<g class="file" style="--lean: -7deg">
-<g transform="rotate(-13 138 170)">
-<path d="M113 84h36l12 12v80h-48z" fill="var(--paper)" stroke="var(--lines)" stroke-width="2" stroke-linejoin="round"/>
-<path d="M149 84v12h12" fill="none" stroke="var(--lines)" stroke-width="2" stroke-linejoin="round"/>
-<path d="M122 106h28M122 115h20" stroke="#5aa9e6" stroke-width="4" stroke-linecap="round"/>
-</g>
-</g>
-<g class="file" style="--lean: 6deg">
-<g transform="rotate(12 224 170)">
-<path d="M200 86h36l12 12v80h-48z" fill="var(--paper)" stroke="var(--lines)" stroke-width="2" stroke-linejoin="round"/>
-<path d="M236 86v12h12" fill="none" stroke="var(--lines)" stroke-width="2" stroke-linejoin="round"/>
-<path d="M216 122v-16l14-3v15" fill="none" stroke="#e8709a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="212.5" cy="122" r="4" fill="#e8709a"/><circle cx="226.5" cy="118" r="4" fill="#e8709a"/>
-</g>
-</g>
-<g class="file" style="--lean: 4deg">
-<path d="M156 74h36l12 12v80h-48z" fill="var(--paper)" stroke="var(--lines)" stroke-width="2" stroke-linejoin="round"/>
-<path d="M192 74v12h12" fill="none" stroke="var(--lines)" stroke-width="2" stroke-linejoin="round"/>
-<circle cx="170" cy="95" r="4.5" fill="#ffc94d"/><path d="M162 114l11-11 7 7 6-6 12 10z" fill="#4fbf9f"/>
-</g>
-<path d="M94 130A86 17 0 0 0 266 130L250 246Q248 262 231 262H129Q112 262 110 246Z" fill="var(--pail)"/>
-<path d="M235 144Q252 138 266 130L250 246Q248 262 231 262H212Q229 262 231 246Z" fill="var(--shade)" opacity=".45"/>
-<path d="M94 130A86 17 0 0 0 266 130" fill="none" stroke="var(--rim)" stroke-width="7" stroke-linecap="round"/>
-<circle class="eye" cx="153" cy="190" r="6.5" fill="var(--face)"/><circle class="eye" cx="207" cy="190" r="6.5" fill="var(--face)"/>
-<path d="M168 204Q180 217 192 204" fill="none" stroke="var(--face)" stroke-width="4" stroke-linecap="round"/>
-<ellipse cx="138" cy="206" rx="8" ry="5" fill="#ff7d6b" opacity=".45"/><ellipse cx="222" cy="206" rx="8" ry="5" fill="#ff7d6b" opacity=".45"/>
-</g>
+<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<g class="sheet" style="--lean: -13deg; --rise: -1px" opacity=".4"><path pathLength="1" d="M13 8h15l7 7v25H13z"/></g>
+<g class="sheet" style="--lean: 13deg; --rise: -1px" opacity=".4"><path pathLength="1" d="M13 8h15l7 7v25H13z"/></g>
+<g class="sheet" style="--lean: 0deg; --rise: -3px"><path pathLength="1" d="M13 8h15l7 7v25H13z"/><path pathLength="1" d="M28 8v7h7"/></g>
 </svg>
-<h1>There’s more in here than it looks</h1>
-<p>This bucket is full of files, it just doesn’t list them. Use a file’s own link to open it.</p>
+<h1>There are files here</h1>
+<p>They are not listed: open one with its own link.</p>
 </main>
 </body>
 </html>

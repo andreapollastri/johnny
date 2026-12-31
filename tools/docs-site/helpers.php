@@ -236,6 +236,8 @@ function shot_url(string $name): string
         '/^(objects.*|preview)$/' => '/buckets/media-library',
         '/^(permissions)$/' => '/buckets/media-library?tab=keys',
         '/^(bucket-settings)$/' => '/buckets/media-library?tab=settings',
+        '/^mirror(-frozen)?$/' => '/buckets/db-backups?tab=mirror',
+        '/^mirror-new$/' => '/buckets/media-library?tab=mirror',
         '/^(keys)$/' => '/keys',
         '/^(key)$/' => '/keys/GK31c9d2a7e5b84f60a1d7c3e9',
         '/^(transfers.*|sftp)$/' => '/transfers',

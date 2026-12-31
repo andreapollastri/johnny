@@ -343,7 +343,26 @@ components:
         stats:
           type: object
           nullable: true
-          description: files, bytes, added, changed, deleted, pruned, history, keep_days of the last run
+          description: files, bytes, added, changed, deleted, pruned, history, keep_days of the last run that went well, and latest, the names of its newest history folders
+        progress:
+          type: object
+          nullable: true
+          description: Only while a run is under way
+          properties:
+            step:
+              type: string
+              enum: [preparing, comparing, copying, expiring]
+            files:
+              type: integer
+              description: Copied so far, in the step copying
+            files_total:
+              type: integer
+            bytes:
+              type: integer
+              format: int64
+            bytes_total:
+              type: integer
+              format: int64
         last_run_at:
           type: string
           format: date-time

@@ -3,109 +3,75 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Johnny</title>
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>S3 · Johnny</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%2312151c'/%3E%3Cg transform='translate(8 8)' fill='none' stroke='%23fb923c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z'/%3E%3Cpath d='m3.3 7 8.7 5 8.7-5M12 22V12'/%3E%3C/g%3E%3C/svg%3E">
+  <!-- What a browser finds on the S3 domain, whatever the path; signed requests go to Garage. Installed to /var/www/johnny-static, served by Caddy. It loads nothing from other servers. -->
   <style>
-    :root {
-      color-scheme: light dark;
-      --fg: #1a1a1a;
-      --muted: #5c5c5c;
-      --accent: #2563eb;
-      --accent-hover: #1d4ed8;
-      --surface: #f8fafc;
-      --border: #e2e8f0;
-    }
+    :root { --paper: #fafbfb; --ink: #1f2527; --muted: #727b7f; --line: #e3e7e8; --mark: #ea6a0c; }
     @media (prefers-color-scheme: dark) {
-      :root {
-        --fg: #f1f5f9;
-        --muted: #94a3b8;
-        --accent: #60a5fa;
-        --accent-hover: #93c5fd;
-        --surface: #0f172a;
-        --border: #334155;
-      }
+      :root { --paper: #131617; --ink: #e8ebec; --muted: #8b9498; --line: #272c2e; --mark: #fb923c; }
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; }
     body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      background: var(--surface);
-      color: var(--fg);
-      line-height: 1.5;
-      padding: 1.5rem;
+      display: grid; place-content: center; grid-template-columns: minmax(0, 25rem);
+      min-height: 100vh; min-height: 100dvh; padding: 3rem 1.75rem;
+      color: var(--ink); background: var(--paper);
+      font: 400 .9375rem/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
-    main {
-      text-align: center;
-      max-width: 22rem;
-    }
-    .logo {
-      width: 4.5rem;
-      height: 4.5rem;
-      margin: 0 auto 1.25rem;
-      color: var(--fg);
-    }
-    .logo svg {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-    h1 {
-      font-size: 1.75rem;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      margin: 0 0 0.35rem;
-    }
-    .tagline {
-      margin: 0 0 1.75rem;
-      font-size: 0.95rem;
-      color: var(--muted);
-      font-weight: 400;
-    }
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      padding: 0.65rem 1.35rem;
-      font-size: 0.9375rem;
-      font-weight: 500;
-      color: #fff;
-      background: var(--accent);
-      border: 1px solid transparent;
-      border-radius: 0.5rem;
-      text-decoration: none;
-      transition: background 0.15s ease, transform 0.1s ease;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-    }
-    .btn:hover {
-      background: var(--accent-hover);
-    }
-    .btn:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-    .btn:active {
-      transform: translateY(1px);
-    }
-    @media (prefers-color-scheme: dark) {
-      .btn { color: #0f172a; }
-    }
+    svg { display: block; width: 1.75rem; height: 1.75rem; margin-left: -.2rem; color: var(--mark); }
+    svg * { stroke-dasharray: 1; animation: draw 1.4s both cubic-bezier(.45, 0, .15, 1); }
+    @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+    @media (prefers-reduced-motion: reduce) { svg * { animation: none; } }
+    h1 { margin-top: 2.25rem; font-size: 1.5rem; font-weight: 500; line-height: 1.3; letter-spacing: -.02em; }
+    p { margin-top: .4rem; color: var(--muted); }
+    dl { margin-top: 2.75rem; border-top: 1px solid var(--line); }
+    dl div { display: flex; gap: 1rem; padding: .8rem 0; border-bottom: 1px solid var(--line); }
+    dt { flex: 0 0 6.5rem; color: var(--muted); }
+    dd { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    button, a { color: var(--muted); font: inherit; text-decoration: none; transition: color .15s; }
+    button { align-self: start; padding: 0; background: none; border: 0; cursor: pointer; }
+    button:hover, a:hover { color: var(--ink); }
+    nav { display: flex; justify-content: space-between; margin-top: 2.75rem; }
+    nav a:first-child { color: var(--ink); }
+    nav a:first-child:hover { color: var(--mark); }
+    @media (max-width: 26rem) { dt { flex-basis: 5.25rem; } }
+    :focus-visible { outline: 1px solid var(--mark); outline-offset: 4px; }
   </style>
 </head>
 <body>
   <main>
-    <div class="logo" aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-        <line x1="12" y1="22.08" x2="12" y2="12"></line>
-      </svg>
-    </div>
-    <h1>Johnny</h1>
-    <p class="tagline">Self-hosted S3 Storage Platform</p>
-    <a class="btn" href="https://johnny.web.ap.it/">Visit website</a>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path pathLength="1" d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
+    <h1>This server speaks S3</h1>
+    <p>Connect with a client, not with a browser.</p>
+    <dl>
+      <div><dt>Endpoint</dt><dd><span data-host="https://">this domain, over HTTPS</span></dd><button type="button" hidden>Copy</button></div>
+      <div><dt>Region</dt><dd>johnny</dd></div>
+      <div><dt>Addressing</dt><dd>Path-style</dd></div>
+    </dl>
+    <nav>
+      <a href="https://johnny.web.ap.it/docs/connect/">How to connect &rarr;</a>
+      <a href="https://johnny.web.ap.it">Johnny</a>
+    </nav>
   </main>
+  <script>
+    // The name this page was opened with is the one to connect to.
+    var host = document.querySelector('[data-host]'), copy = document.querySelector('button');
+    if (location.hostname) host.textContent = host.dataset.host + location.hostname;
+    // Any path without a signature ends here: a file that is not public, most of the time.
+    if (location.pathname !== '/') document.querySelector('p').textContent = 'This file is private: ask for a link, or connect with a key.';
+    if (navigator.clipboard) {
+      copy.hidden = false;
+      copy.addEventListener('click', function () {
+        navigator.clipboard.writeText(host.textContent).then(function () {
+          copy.textContent = 'Copied';
+          setTimeout(function () { copy.textContent = 'Copy'; }, 1600);
+        });
+      });
+    }
+  </script>
 </body>
 </html>

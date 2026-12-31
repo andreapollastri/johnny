@@ -33,19 +33,17 @@ class Mirrors
             throw ValidationException::withMessages(['mirror' => 'This is a mirror: a mirror is not mirrored again.']);
         }
 
-        $name = BucketMirror::mirrorNameFor($bucket);
-        if (strlen($name) > 63) {
-            throw ValidationException::withMessages(['mirror' => "The mirror would be called {$name}, longer than the 63 characters a bucket name can have."]);
-        }
-        if (in_array($name, $this->johnny->listAllBucketNamesFromGarage(), true)) {
-            throw ValidationException::withMessages(['mirror' => "A bucket called {$name} already exists: rename or delete it first, the mirror needs that name."]);
+        $blocker = $this->blocker($bucket);
+        if ($blocker !== null) {
+            throw ValidationException::withMessages(['mirror' => $blocker]);
         }
 
         $mirror = BucketMirror::query()->create([
             'bucket' => $bucket,
-            'mirror_bucket' => $name,
+            'mirror_bucket' => BucketMirror::mirrorNameFor($bucket),
             'rules' => $rules,
             'status' => BucketMirror::IDLE,
+            ...BucketMirror::starting(),
         ]);
 
         // The first copy starts now, without waiting for the first rule.
@@ -54,8 +52,21 @@ class Mirrors
         return $mirror;
     }
 
+    /** Why the bucket cannot be mirrored: the mirror needs a name of its own. Null when it can. */
+    public function blocker(string $bucket): ?string
+    {
+        $name = BucketMirror::mirrorNameFor($bucket);
+
+        return match (true) {
+            strlen($name) > 63 => "The mirror would be called {$name}, longer than the 63 characters a bucket name can have.",
+            in_array($name, $this->johnny->listAllBucketNamesFromGarage(), true) => "A bucket called {$name} already exists: rename or delete it first, the mirror needs that name.",
+            default => null,
+        };
+    }
+
     public function runNow(BucketMirror $mirror): void
     {
+        $mirror->forceFill(BucketMirror::starting())->save();
         $this->launch(['--bucket='.$mirror->bucket, '--now']);
     }
 

@@ -40,10 +40,10 @@ TXT, 'text') ?>
 <h2 id="ready-made">Ready-made pages</h2>
 <p>A bucket of images or downloads has no first page and no 404 page. Until you upload them, visitors get two that come with Johnny, instead of an error in XML:</p>
 <ul>
-  <li><strong>a first page</strong> at the address of the bucket: it says that there are files here, and that they are not listed;</li>
+  <li><strong>a first page</strong> at the address of the bucket: it says that there are files here, and that they are opened with their own link;</li>
   <li><strong>a 404 page</strong> for links to files that are not there, with the name of the file and a way back.</li>
 </ul>
-<p>Small, in English, animated (still, for who prefers no motion), light or dark, with no name and no brand; they load nothing from other servers. Nothing is written in the bucket: upload a file with the name of the index or error document — <code>index.html</code>, <code>404.html</code>, or <code>start.html</code> if that is what you typed — and it takes over in about five seconds. The tab shows both pages, and which ones visitors get now.</p>
+<p>Small and quiet, in English, with a line that moves slowly (still, for who prefers no motion), light or dark, with no name and no brand; they load nothing from other servers. Nothing is written in the bucket: upload a file with the name of the index or error document — <code>index.html</code>, <code>404.html</code>, or <code>start.html</code> if that is what you typed — and it takes over in about five seconds. The tab shows both pages, and which ones visitors get now.</p>
 <p>To have a ready-made page back, delete yours and purge the cache.</p>
 
 <h2 id="rules">Rules for some files</h2>

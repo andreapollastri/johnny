@@ -1316,6 +1316,7 @@ dl.run-facts { margin-bottom: 0; }
 }
 .steps strong { display: block; }
 .steps span { color: var(--muted); }
+.steps strong span { color: inherit; }
 
 /* --- Updates page (markup kept from 1.2) --- */
 .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 1rem 1.5rem; }
@@ -1756,14 +1757,59 @@ details.log summary { margin: 0.75rem 0 0.5rem; font-size: 0.875rem; color: var(
 }
 /* door:end */
 
-/* Mirrors: a mirror bucket is read only, and the rules of a mirror are a small table. */
+/* Mirrors: a mirror bucket is read only. */
 .fm.is-readonly [data-fm-write],
 .fm.is-readonly .col-check,
 .fm.is-readonly #fm-select-bar { display: none !important; }
-.mirror-rules td { vertical-align: middle; }
-.mirror-rules select, .mirror-rules input[type="time"] { min-width: 8rem; }
-.mirror-rules .input-group { max-width: 9rem; }
-.mirror-facts { grid-template-columns: 9rem minmax(0, 1fr); margin-top: .75rem; }
+
+/* The rules, a sentence each. */
+.mirror-title { margin: 1.75rem 0 0.75rem; }
+.steps + .form-actions { margin-top: 1.5rem; }
+.mirror-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.6rem 0.85rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.mirror-rules > [data-mirror-rows] { display: grid; gap: 0.5rem; }
+.mirror-rule-part { display: inline-flex; align-items: center; gap: 0.5rem; }
+.mirror-rule-part[hidden] { display: none; }
+.mirror-rule select, .mirror-rule input { width: auto; }
+.mirror-rule input[type="number"] { width: 5rem; }
+.mirror-rule [data-mirror-remove] { margin-left: auto; }
+.mirror-rules > .btn { margin-top: 0.5rem; }
+
+/* What a mirror is, drawn: the bucket, the copy, the history. */
+.mirror-map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(7rem, auto) minmax(0, 1.9fr); align-items: center; gap: 1rem; margin-top: 1rem; }
+.mirror-node { display: grid; gap: 0.15rem; align-content: start; min-width: 0; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.mirror-node strong { overflow-wrap: anywhere; font-size: 0.9375rem; font-weight: 600; }
+.mirror-node p { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.8125rem; }
+.mirror-node.is-mirror { background: var(--surface); }
+.mirror-kind { display: flex; align-items: center; gap: 0.35rem; color: var(--muted); font-size: 0.75rem; font-weight: 500; }
+.mirror-kind svg { width: 13px; height: 13px; }
+.mirror-count { font-variant-numeric: tabular-nums; }
+.mirror-arrow { display: grid; justify-items: center; gap: 0.35rem; max-width: 11rem; color: var(--muted); font-size: 0.8125rem; text-align: center; }
+.mirror-arrow svg { width: 3rem; height: 0.75rem; }
+.mirror-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; margin-top: 0.75rem; }
+.mirror-parts > div { display: grid; gap: 0.15rem; align-content: start; padding: 0.7rem 0.8rem; font-size: 0.8125rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.mirror-parts code { justify-self: start; }
+.mirror-parts a { font-variant-numeric: tabular-nums; }
+.mirror-now { margin: 0.5rem 0 0; max-width: 60rem; }
+
+/* A run under way: the steps, the bar, a sentence. */
+.mirror-live { margin-top: 0.9rem; }
+.mirror-live p { margin: 0.5rem 0 0; font-variant-numeric: tabular-nums; }
+.mirror-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.75rem; margin: 0 0 0.75rem; padding: 0; list-style: none; color: var(--muted); font-size: 0.8125rem; }
+.mirror-steps li { display: flex; gap: 0.45rem; overflow-wrap: anywhere; }
+.mirror-steps li::before { content: ''; flex: none; width: 0.65rem; height: 0.65rem; margin-top: 0.28rem; border: 1.5px solid var(--faint); border-radius: 50%; }
+.mirror-steps .is-now { color: var(--ink); font-weight: 500; }
+.mirror-steps .is-now::before { border-color: var(--signal); box-shadow: inset 0 0 0 2px var(--paper); background: var(--signal); }
+.mirror-steps .is-done::before { border-color: var(--pass); background: var(--pass); }
+
+@media (max-width: 860px) {
+  .mirror-map { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+  .mirror-arrow { justify-self: center; max-width: none; }
+  .mirror-arrow svg { width: 2rem; height: 2rem; transform: rotate(90deg); }
+}
+@media (max-width: 560px) {
+  .mirror-parts, .mirror-steps { grid-template-columns: minmax(0, 1fr); }
+  .mirror-steps { gap: 0.35rem; }
+}
 
 /* Settings: the sections on the left, the page on the right; on small screens, a row on top. */
 .settings-shell { display: grid; grid-template-columns: 14.5rem minmax(0, 1fr); gap: 2rem; align-items: start; }
@@ -1886,6 +1932,6 @@ details.log summary { margin: 0.75rem 0 0.5rem; font-size: 0.875rem; color: var(
 .ready-page { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); }
 .ready-page.is-own .ready-page-frame { opacity: 0.45; }
 .ready-page-frame { position: relative; height: 13.5rem; overflow: hidden; border-bottom: 1px solid var(--line-soft); }
-.ready-page-frame iframe { position: absolute; top: 0; left: 0; width: 250%; height: 250%; border: 0; transform: scale(0.4); transform-origin: 0 0; pointer-events: none; }
+.ready-page-frame iframe { position: absolute; top: 0; left: 0; width: 200%; height: 200%; border: 0; transform: scale(0.5); transform-origin: 0 0; pointer-events: none; }
 .ready-page-text { padding: 0.8rem 1rem 0.9rem; }
 .ready-page-text .field-hint { margin-top: 0.3rem; }
