@@ -80,7 +80,7 @@ TXT, 'bash') ?>
 <?= table(['Method', 'Path', 'What it does'], [
     $ep('GET', '/api/public-buckets', 'Every public bucket, with its addresses and cache.'),
     $ep('GET', '/api/buckets/{bucket}/public', 'One, with the state of the certificate of its domain (<code>ok</code> or <code>pending</code>).'),
-    $ep('PUT', '/api/buckets/{bucket}/public', 'Make it public or change how: <code>{"domain":"cdn.example.com","cache_ttl":86400,"browser_ttl":3600,"rules":[{"match":"prefix","value":"/assets/","cache_ttl":31536000,"browser_ttl":31536000}]}</code>. Fields left out keep their value.'),
+    $ep('PUT', '/api/buckets/{bucket}/public', 'Make it public or change how: <code>{"domain":"cdn.example.com","cache_ttl":86400,"browser_ttl":3600,"rules":[{"match":"prefix","value":"/assets/","cache_ttl":31536000,"browser_ttl":31536000}]}</code>. Fields left out keep their value. <code>index_document</code> and <code>error_document</code> name your pages; <code>page_theme</code> (<code>auto</code>, <code>light</code>, <code>dark</code>) is the look of the <a href="/docs/public-buckets/#ready-made">ready-made</a> ones, and <code>ready_pages</code> in the answer says which of them visitors get now.'),
     $ep('POST', '/api/buckets/{bucket}/public/purge', '<code>{"paths":["/index.html","/assets/"]}</code>, or no paths for the whole cache.'),
     $ep('DELETE', '/api/buckets/{bucket}/public', 'Make it private: its addresses stop answering, its cache goes.'),
 ]) ?>

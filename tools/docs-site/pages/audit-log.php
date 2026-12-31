@@ -12,7 +12,7 @@ return [
 <p><strong>Settings → Audit log</strong> (administrators) lists, newest first:</p>
 <ul>
   <li><strong>Access</strong> — sign-ins and sign-outs (with the way in: password, passkey, single sign-on), failed attempts and lockouts, second factors switched on and off, passkeys added and removed, recovery codes, password resets, refused single sign-on attempts.</li>
-  <li><strong>Actions</strong> — every change made through the panel to buckets, their settings, keys and their grants, objects, connections, transfers and syncs, API tokens, single sign-on providers and updates, with the values before and after; accounts created and roles changed by single sign-on; exports of the audit log itself.</li>
+  <li><strong>Actions</strong> — every change made through the panel to buckets, their settings, keys and their grants, objects, operations in the background (who started or stopped one, and how it ended), connections, transfers and syncs, API tokens, single sign-on providers and updates, with the values before and after; accounts created and roles changed by single sign-on; exports of the audit log itself.</li>
 </ul>
 <p>Each entry says who did it (or the address that was typed, for a failed attempt), on what, from which address and with which browser. Filter by kind, event, person, address and dates; open an entry for its details; <strong>Export CSV</strong> downloads what the filters show.</p>
 <?= shot('audit', 'The audit log: sign-ins, a lockout, single sign-on and the changes of the administrators') ?>

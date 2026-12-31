@@ -10,6 +10,15 @@ return [
     'og' => ['title' => 'What\'s new in 2.0', 'kicker' => 'Docs · Start'],
     'body' => function () { ?>
 
+<h3 id="v2-6">New in 2.6</h3>
+<div class="defs">
+  <dl><dt>Operations in the background</dt><dd>Emptying a bucket, deleting folders, preparing and extracting ZIPs run on the server, with their progress on every page, a page of their own and notifications. Close the browser: they go on, across restarts and updates too. See <a href="/docs/buckets/#operations">Operations</a>.</dd></dl>
+  <dl><dt>Empty bucket, for every bucket</dt><dd>It stopped on names with control characters, and when the page was closed. Now it says when it starts and when it ends, raises no alarm and does not freeze the mirror. See <a href="/docs/buckets/#empty">Empty a bucket</a>.</dd></dl>
+  <dl><dt>Larger ZIPs, and of a selection</dt><dd>Extract up to 100,000 files and 50 GB; download the files and folders you tick.</dd></dl>
+  <dl><dt>Ready-made pages for public buckets</dt><dd>A first page and a 404 page, light or dark, for as long as the bucket has none of its own. See <a href="/docs/public-buckets/#ready-made">Ready-made pages</a>.</dd></dl>
+  <dl><dt>A tidier panel</dt><dd>Settings last, in the bar and in every bucket, and the tools of the file browser together.</dd></dl>
+</div>
+
 <h3 id="v2-5">New in 2.5</h3>
 <div class="defs">
   <dl><dt>Force stop</dt><dd>Admins can <a href="/docs/transfers/#running">stop a stuck transfer</a> from the panel or the API.</dd></dl>

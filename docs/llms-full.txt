@@ -1,4 +1,4 @@
-# Johnny 2.5.5 — the documentation
+# Johnny 2.6.0 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -191,7 +191,7 @@ Public buckets
 MethodPathWhat it does
 GET/api/public-bucketsEvery public bucket, with its addresses and cache.
 GET/api/buckets/{bucket}/publicOne, with the state of the certificate of its domain (ok or pending).
-PUT/api/buckets/{bucket}/publicMake it public or change how: {"domain":"cdn.example.com","cache_ttl":86400,"browser_ttl":3600,"rules":[{"match":"prefix","value":"/assets/","cache_ttl":31536000,"browser_ttl":31536000}]}. Fields left out keep their value.
+PUT/api/buckets/{bucket}/publicMake it public or change how: {"domain":"cdn.example.com","cache_ttl":86400,"browser_ttl":3600,"rules":[{"match":"prefix","value":"/assets/","cache_ttl":31536000,"browser_ttl":31536000}]}. Fields left out keep their value. index_document and error_document name your pages; page_theme (auto, light, dark) is the look of the ready-made ones, and ready_pages in the answer says which of them visitors get now.
 POST/api/buckets/{bucket}/public/purge{"paths":["/index.html","/assets/"]}, or no paths for the whole cache.
 DELETE/api/buckets/{bucket}/publicMake it private: its addresses stop answering, its cache goes.
 
@@ -286,7 +286,7 @@ Settings → Audit log (administrators) lists, newest first:
 
  Access — sign-ins and sign-outs (with the way in: password, passkey, single sign-on), failed attempts and lockouts, second factors switched on and off, passkeys added and removed, recovery codes, password resets, refused single sign-on attempts.
 
- Actions — every change made through the panel to buckets, their settings, keys and their grants, objects, connections, transfers and syncs, API tokens, single sign-on providers and updates, with the values before and after; accounts created and roles changed by single sign-on; exports of the audit log itself.
+ Actions — every change made through the panel to buckets, their settings, keys and their grants, objects, operations in the background (who started or stopped one, and how it ended), connections, transfers and syncs, API tokens, single sign-on providers and updates, with the values before and after; accounts created and roles changed by single sign-on; exports of the audit log itself.
 
 Each entry says who did it (or the address that was typed, for a failed attempt), on what, from which address and with which browser. Filter by kind, event, person, address and dates; open an entry for its details; Export CSV downloads what the filters show.
 
@@ -451,17 +451,31 @@ The Usage tab, for everyone who has the bucket: the size and the number of objec
 
 Objects: the file browser
 
- Download in the top right streams a ZIP of the open folder, including nested files and empty folders across all pages. The ZIP starts at the current level. To download the whole bucket, go to the root and clear the name filter. A filter includes matching files and everything below matching folders.
+ Download ZIP prepares a ZIP of the open folder, with nested files and empty folders across all pages, in the background. The ZIP starts at the current level. To download the whole bucket, go to the root and clear the name filter. A filter includes matching files and everything below matching folders. With files or folders selected, the ZIP holds those.
 
  Folders — S3 has none, only names with slashes; the browser shows them as folders, with a path you can click back through. New folder creates an empty one.
 
  Upload — the button, or drag and drop of files and whole folders onto the list. The browser sends each file in chunks smaller than PHP’s own limits (8 MB at most), so uploads work on a stock php.ini and a file is limited only by the disk. Pieces of uploads that never finish are removed after a day.
 
- Extract ZIP — choose one or more ZIP files to unpack into the current folder. Johnny keeps the folder structure and overwrites objects with matching paths. It leaves other files alone and discards the archive. Each ZIP can contain up to 5,000 entries and 2 GiB of uncompressed data. Password-protected archives are unsupported. If an upload stops partway through, objects already written stay in the bucket. Use Upload to store the ZIP itself.
+ Extract ZIP — choose one or more ZIP files to unpack into the current folder. Johnny keeps the folder structure and overwrites objects with matching paths. It leaves other files alone and discards the archive. It works in the background once the ZIP is uploaded. Each ZIP can contain up to 100,000 entries and 50 GB of uncompressed data (both can be changed). Password-protected archives are unsupported. If it stops partway through, objects already written stay in the bucket. Use Upload to store the ZIP itself.
 
  Filter — Names starting with… narrows the folder to the names with that prefix.
 
- Select several files to delete them at once.
+ Select several files and folders to delete them, or download them in a ZIP, at once. Deleting a folder deletes everything in it.
+
+Operations in the background
+
+Emptying a bucket, deleting folders, preparing a ZIP and extracting one can take minutes or hours. They run on the server: close the page, or go on working in another.
+
+ Their state is on every page, in a box at the bottom: how far they are, how fast, how much is left, and Stop. The Operations page lists those of the last 30 days, with how each one ended. Admins see everybody’s, users their own.
+
+ A ZIP downloads by itself when it is ready, if a page of the panel is open; otherwise it waits in Operations for 24 hours. While it is prepared, 2 GB of the disk are always left free.
+
+ Interrupted is not lost. When the server restarts, or Johnny is updated, an operation goes on from where it was. When Garage does not answer it is tried again; if it cannot end, it says why.
+
+ You are told in the bell when yours has ended, or why it failed: see Events.
+
+Two workers run them, kept alive by supervisor: see How it works.
 
 Preview, share, rename
 
@@ -528,9 +542,15 @@ Needed only when a web page talks to the bucket straight from the browser — fo
 
 Empty a bucket
 
-Pause uploads and syncs first. In Settings → Danger zone, admins can choose Empty bucket and type the bucket name to confirm. This permanently deletes all files and folders in batches of up to 1,000 objects. The bucket, its access keys and its settings stay in place. The protected default bucket and mirrors cannot be emptied.
+Pause uploads and syncs first. In Settings → Danger zone, admins can choose Empty bucket and type the bucket name to confirm. This permanently deletes all files, folders and unfinished uploads, in the background. The bucket, its access keys and its settings stay in place. The protected default bucket and mirrors cannot be emptied.
 
-Keep the page open until Johnny confirms the bucket is empty. If interrupted, check the remaining files and run it again. Completed deletions cannot be undone.
+ Two notifications, to the admins and the users of the bucket: when it starts, with who asked, and when it ends.
+
+ It is not an alarm. The deletions were asked for, so they send no alert on unusual activity and do not freeze the mirror, which moves the files into its history as always. Everything else that deletes many files still does.
+
+ What is uploaded in the meantime stays, and the notification says how much.
+
+ Stop keeps what is not deleted yet. Completed deletions cannot be undone.
 
 Delete a bucket
 
@@ -620,8 +640,9 @@ Run as the PHP-FPM user, from the panel:
 CommandWhat it does
 php artisan johnny:admin EMAIL PASSWORDCreate a panel account, or set a new password for one
 php artisan johnny:api-token EMAIL --name=NAMECreate an API token for an account and print it
-php artisan johnny:bucket-empty BUCKET [--force]Permanently delete all files and folders while keeping the bucket. Pause uploads and syncs first. --force skips the name prompt. Protected buckets and mirrors are always excluded.
+php artisan johnny:bucket-empty BUCKET [--force]Permanently delete all files and folders while keeping the bucket: the same operation as in the panel, done by this command and followed there too. Pause uploads and syncs first. --force skips the name prompt. Protected buckets and mirrors are always excluded.
 php artisan johnny:keys:apply [--all]Grant the keys for all buckets on new buckets (--all: on every bucket again)
+php artisan johnny:public:applyWrite the web servers’ configuration of the public buckets again: every update does
 php artisan johnny:passkeys:forgetRemove every passkey: run by johnny domains once the panel has moved to another domain, where they no longer work
 
 Terminal
@@ -654,6 +675,10 @@ JOHNNY_CLI_SUDO_USERjohnnyRun the CLI as this user through sudo -n; empty to cal
 JOHNNY_RCLONE_BINARYrcloneThe rclone that runs transfers and syncs
 JOHNNY_PHP_BINARYdetectedThe PHP CLI that runs a transfer in the background — set it when the web server’s PHP is not the one on the PATH
 JOHNNY_TRANSFER_CONCURRENCY2Transfers running at the same time; the others wait their turn
+JOHNNY_ZIP_KEEP_HOURS24How long a ZIP that is ready waits to be downloaded
+JOHNNY_ZIP_MAX_ENTRIES · JOHNNY_ZIP_MAX_GB100000 · 50What a ZIP to extract may hold: files, and GB once uncompressed
+JOHNNY_ZIP_DISK_RESERVE_GB2Disk space that preparing a ZIP always leaves free
+JOHNNY_OPERATIONS_CONNECTIONoperationsThe queue connection of the operations in the background. The workers of supervisor read this one: change both or neither
 JOHNNY_UPDATE_STATE/var/lib/johnny-update/state.jsonThe updater’s state, read by the Updates page
 JOHNNY_UPDATE_SUDOtrueRun johnny update … through sudo -n as root; false calls it directly
 JOHNNY_VERSION_FILE../VERSIONThe version shown as Installed on the Updates page
@@ -683,6 +708,8 @@ FileWhat it holds
 /var/log/johnny-nightly.logThe log of the nightly backup
 /etc/cron.d/johnny-nightlyThe server update at 02:00, Johnny’s at 02:30, the backup at 03:00
 /etc/cron.d/johnny-panelThe panel’s scheduler, every minute: syncs and keys for all buckets
+/etc/supervisor/conf.d/johnny-worker.confThe two workers of the operations in the background, written by every update; their log is /var/log/johnny-worker.log
+/var/lib/johnny-public/The state and the ready-made pages of the public buckets
 /etc/sudoers.d/johnny-panelWhat the panel may run: the CLI as johnny, the update and domain commands as root
 /etc/caddy/johnny.caddy · johnny-panel.caddyThe Caddy sites of the S3 hostname and of the panel, imported from /etc/caddy/Caddyfile; their address is the domain
 panel/.envThe panel’s environment, above
@@ -1023,7 +1050,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own server: buckets, keys, mirrors no key can erase, backup checks, alerts, public buckets and an audit log, in a clean web panel with a JSON API. Open source, one script to install, nothing to rent.
 
-v2.5.5Public buckets, usage charts, mirrors no key can erase
+v2.6.0Public buckets, usage charts, mirrors no key can erase
  Your own S3on one server.
 
  Johnny turns a server of yours into S3-compatible object storage: Garage underneath, HTTPS, backups, mirrors and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — your tools keep working, your data stays in the country you pick, and nothing is billed per gigabyte.
@@ -1450,6 +1477,8 @@ The pieces
 
  cron/etc/cron.d/johnny-nightly updates the server’s packages at 02:00, installs the newest build of Johnny at 02:30 and backs every bucket up at 03:00. /etc/cron.d/johnny-panel runs the panel’s scheduler every minute, for syncs and keys on all buckets.
 
+ supervisorKeeps two workers of the panel running (johnny-worker), for the operations in the background: emptying a bucket, deleting folders, ZIPs. Every update restarts them on the new code; an operation under way goes on from where it was. Without them the scheduler does the work, one operation at a time.
+
 The keys Johnny keeps
 
 The autoinstaller creates two keys and writes their credentials under /etc/johnny/credentials/ (mode 700, files 600):
@@ -1479,6 +1508,7 @@ Files
 /var/lib/johnny/ # Garage's data and metadata
 /etc/cron.d/johnny-nightly # 02:00 server · 02:30 Johnny · 03:00 backup
 /etc/cron.d/johnny-panel # the panel's scheduler, every minute
+/etc/supervisor/conf.d/ # johnny-worker.conf: operations in the background
 /etc/sudoers.d/johnny-panel # what the panel may run
 
 Every file, with what it holds: Configuration.
@@ -1605,6 +1635,8 @@ Frozen history
 
 A run that would delete or overwrite more than a quarter of the files of the copy (with at least 4 files), or that finds the bucket emptied, freezes the mirror: the run still moves the old files into the history, but nothing in the history expires any more, and the admins are notified (A mirror froze its history after mass changes). It stays frozen until an admin checks the bucket and presses Unlock; then the history expires again as the rules say.
 
+A bucket emptied from the panel does not freeze its mirror: an admin asked for it. The run moves the files into the history, where they stay for the days of the rules. Deletions made by anybody else in the meantime still count.
+
 Smaller waves — 10% by default — send Many files deleted or overwritten without freezing. See Unusual activity.
 
 Getting files back
@@ -1637,6 +1669,9 @@ TransfersA transfer started · finished (with the number of errors, if any) · w
 An update failedYes
 A backup check did not passYes
 A mirror run failedYes
+An operation on files failed: emptying, deleting, a ZIPYes
+Operations on filesA bucket is being emptied from the panel · was emptied, or the operation was stoppedYes
+A folder was deleted, a ZIP is ready or was extracted — in the bell, only for the person who askedYes
 Space and quotasThe disk is almost full (90%)Yes
 A bucket is near its size limit (90%)Yes
 UpdatesA new version is available · Johnny was updatedYes
@@ -1652,7 +1687,7 @@ Settings → Notifications has three tabs: Channels, In the panel (the events of
 
 The bell
 
-The bell in the bar counts what you have not read; the list opens at Notifications, with each entry linking to what it is about. Admins get the events picked in Settings → Notifications → In the panel; users get the size-limit warnings of their own buckets.
+The bell in the bar counts what you have not read; the list opens at Notifications, with each entry linking to what it is about. Admins get the events picked in Settings → Notifications → In the panel; users get the size-limit warnings of their own buckets, and hear when one is emptied.
 
 Channels
 
@@ -1687,6 +1722,8 @@ What a stolen key or a script gone wrong looks like. Every five minutes Johnny c
 
  a mirror run finds 10% of its copy deleted or overwritten since the last one (from 25% the mirror also freezes its history).
 
+Emptying a bucket from the panel is not unusual: an admin asked for it, typing the name. Its deletions are left out of these counts, for that bucket and that time only, and it sends its own two notifications.
+
 Each number is in Settings → Notifications → Unusual activity. The calls need Garage’s metrics token in panel/.env (GARAGE_METRICS_TOKEN), which the 2.3 update writes from /etc/johnny/garage.toml; without it, the drops in the buckets are still watched.
 
 ---
@@ -1701,7 +1738,7 @@ Nightly updates, limits, expiry rules in plain words, confirmations, Jump to… 
 
 The bar
 
-Everything starts from one bar on top: Dashboard, Buckets, Access keys and Transfers (with the number of transfers under way), then Jump to…, the Updates page (the arrow, with a dot when a release is waiting), the theme, and the account menu with Settings, Updates and Log out.
+Everything starts from one bar on top: Dashboard, Buckets, Access keys, Transfers and Operations (each with the number of those under way) and Settings, then Jump to…, the bell, an arrow when a new version is waiting, the theme, and the account menu with Settings, API docs and Log out.
 
 The dashboard
 
@@ -1716,6 +1753,7 @@ The pages
  BucketsCreate and delete buckets; inside one, its files, its access keys, its settings and the lines to connect to it.
  Access keysKeys for chosen buckets or for all of them, each with one scope.
  TransfersConnections, imports, exports and scheduled syncs.
+ OperationsWhat runs in the background on the files: emptying, deleting folders, ZIPs. Progress, stop, how each one ended.
  UpdatesThe installed build, the channel, the nightly switches and the server’s packages.
  SettingsYour account, sign-in and API tokens; for admins, users, sign-on, notifications, backup checks, buckets, email, domains and updates.
  API docsSwagger UI at /api/docs, linked from Settings.
@@ -1745,7 +1783,7 @@ If you skipped the panel during the autoinstall, add it at any time:
 Terminal
 sudo bash scripts/install-panel.sh /opt/johnny https://panel.example.com
 
-The script installs the newest PHP-FPM the panel supports (8.6 today, from packages.sury.org) and Composer, runs the migrations and caches, writes the Garage credentials of default-s3.env into panel/.env, installs the scheduler (/etc/cron.d/johnny-panel) and the sudoers file the panel needs. Then add a Caddy site for it — config/caddy-panel.caddy.example, with the socket the script names at the end:
+The script installs the newest PHP-FPM the panel supports (8.6 today, from packages.sury.org) and Composer, runs the migrations and caches, writes the Garage credentials of default-s3.env into panel/.env, installs the scheduler (/etc/cron.d/johnny-panel), supervisor with the workers of the operations in the background, and the sudoers file the panel needs. Then add a Caddy site for it — config/caddy-panel.caddy.example, with the socket the script names at the end:
 
 /etc/caddy/johnny-panel.caddy
 panel.example.com {
@@ -1787,12 +1825,25 @@ Admins only: the Public tab of a bucket, then Make it public. Users never see th
 FieldWhat it does
 Own domainOptional. A domain or subdomain whose A or AAAA record points to the server: Caddy gets its certificate as soon as the DNS answers, and retries on its own. Empty: Johnny’s address only.
 Index documentindex.html by default: served for a folder, so /docs/ is /docs/index.html. For a static website.
-Error documentOptional: the page shown for a file that is not there, such as 404.html.
+Error document404.html by default: the page shown, with the status 404, for a file that is not there.
+Their lookLight, dark or as the visitor’s device: for the ready-made pages.
 Cache on the serverHow long a file read once is served from the cache: not cached, 1 minute … 1 year.
 Cache in browsersThe Cache-Control: max-age sent to browsers and CDNs; Not cached sends no-cache.
 Largest cacheIn MB; the least used files go first when it is full.
 
 Every public bucket answers at https://<S3 domain>/_public/<bucket>/, its own domain or not. The default bucket and mirrors cannot be public.
+
+Ready-made pages
+
+A bucket of images or downloads has no first page and no 404 page. Until you upload them, visitors get two that come with Johnny, instead of an error in XML:
+
+ a first page at the address of the bucket: it says that there are files here, and that they are not listed;
+
+ a 404 page for links to files that are not there, with the name of the file and a way back.
+
+Small, in English, animated (still, for who prefers no motion), light or dark, with no name and no brand; they load nothing from other servers. Nothing is written in the bucket: upload a file with the name of the index or error document — index.html, 404.html, or start.html if that is what you typed — and it takes over in about five seconds. The tab shows both pages, and which ones visitors get now.
+
+To have a ready-made page back, delete yours and purge the cache.
 
 Rules for some files
 
@@ -1805,7 +1856,7 @@ Folderdownloads/1 day1 hourLarge files served many times.
 
 Purge
 
-After files change, Purge the cache empties it — all of it, or the paths you list, one per line (/index.html; a path ending in / purges everything under it). Browsers keep what they have until their own time is up: keep that time short for what changes.
+After files change, Purge the cache empties it — all of it, or the paths you list, one per line (/index.html; a path ending in / purges everything under it). Browsers keep what they have until their own time is up: keep that time short for what changes. Emptying the bucket empties the cache too.
 
 From the API
 
@@ -1826,7 +1877,7 @@ On the server
 
  The panel may run as root johnny public status, apply and purge — three exact sudoers lines; the configuration comes on standard input and is checked again by the tool. A configuration nginx or Caddy refuses is put back as it was, and the panel says why.
 
- Files: /etc/nginx/conf.d/johnny-public.conf, /etc/caddy/johnny-public.caddy, the cache in /var/cache/johnny-public/, the state in /var/lib/johnny-public/state.json. They are rewritten by the panel: do not edit them.
+ Files: /etc/nginx/conf.d/johnny-public.conf, /etc/caddy/johnny-public.caddy, the cache in /var/cache/johnny-public/, the state and the ready-made pages in /var/lib/johnny-public/. The panel and every update rewrite them: do not edit them.
 
  What is public is public: anyone with a link reads the file, and search engines may find it. Keep private files in another bucket — share them one by one with share links instead.
 
@@ -2171,7 +2222,7 @@ What one update does
 
  Switch: the panel in maintenance mode, git checkout --force --detach <build>.
 
- Install the build’s steps (scripts/update.sh): scripts to /usr/local/share/johnny, the panel’s composer install, migrations and caches, the pending numbered migrations of scripts/migrations/, the system keys on every bucket.
+ Install the build’s steps (scripts/update.sh): scripts to /usr/local/share/johnny, the panel’s composer install, migrations and caches, the pending numbered migrations of scripts/migrations/, the configuration of the public buckets, the workers of the operations in the background (one under way stops at a safe point and goes on afterwards), the system keys on every bucket.
 
  Check: maintenance off, PHP-FPM reloaded, then garage status, and the panel must boot and — when this server’s Caddy serves it — answer /up.
 
@@ -2301,6 +2352,23 @@ An account created at its first sign-in through a provider gets the provider’s
 URL: https://johnny.web.ap.it/docs/whats-new/
 
 What Johnny 2 brought: a new panel, access keys with scopes, imports, exports and scheduled syncs with other providers and SFTP servers, an API from 11 to 38 endpoints, and PHP 8.6.
+
+New in 2.6
+
+ Operations in the background
+Emptying a bucket, deleting folders, preparing and extracting ZIPs run on the server, with their progress on every page, a page of their own and notifications. Close the browser: they go on, across restarts and updates too. See Operations.
+
+ Empty bucket, for every bucket
+It stopped on names with control characters, and when the page was closed. Now it says when it starts and when it ends, raises no alarm and does not freeze the mirror. See Empty a bucket.
+
+ Larger ZIPs, and of a selection
+Extract up to 100,000 files and 50 GB; download the files and folders you tick.
+
+ Ready-made pages for public buckets
+A first page and a 404 page, light or dark, for as long as the bucket has none of its own. See Ready-made pages.
+
+ A tidier panel
+Settings last, in the bar and in every bucket, and the tools of the file browser together.
 
 New in 2.5
 

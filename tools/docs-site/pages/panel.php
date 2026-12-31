@@ -13,7 +13,7 @@ return [
 <?= clips(['operate'], ['caption' => 'Nightly updates, limits, expiry rules in plain words, confirmations, Jump to… and the dark theme.']) ?>
 
 <h2 id="bar">The bar</h2>
-<p>Everything starts from one bar on top: <strong>Dashboard</strong>, <strong>Buckets</strong>, <strong>Access keys</strong> and <strong>Transfers</strong> (with the number of transfers under way), then <em>Jump to…</em>, the <strong>Updates</strong> page (the arrow, with a dot when a release is waiting), the theme, and the account menu with <em>Settings</em>, <em>Updates</em> and <em>Log out</em>.</p>
+<p>Everything starts from one bar on top: <strong>Dashboard</strong>, <strong>Buckets</strong>, <strong>Access keys</strong>, <strong>Transfers</strong> and <strong>Operations</strong> (each with the number of those under way) and <strong>Settings</strong>, then <em>Jump to…</em>, the bell, an arrow when a new version is waiting, the theme, and the account menu with <em>Settings</em>, <em>API docs</em> and <em>Log out</em>.</p>
 
 <h2 id="dashboard">The dashboard</h2>
 <?= shot('dashboard', 'The dashboard: 1.06 GB stored, disk 43.6% used with 259.69 GB free, 8 buckets, 263 objects, 7 access keys; the largest buckets and the ones with most objects; recent transfers with their state') ?>
@@ -28,6 +28,7 @@ return [
     ['/docs/buckets/', 'Buckets', 'Create and delete buckets; inside one, its files, its access keys, its settings and the lines to connect to it.', 'folder'],
     ['/docs/access-keys/', 'Access keys', 'Keys for chosen buckets or for all of them, each with one scope.', 'key'],
     ['/docs/transfers/', 'Transfers', 'Connections, imports, exports and scheduled syncs.', 'swap'],
+    ['/docs/buckets/#operations', 'Operations', 'What runs in the background on the files: emptying, deleting folders, ZIPs. Progress, stop, how each one ended.', 'refresh'],
     ['/docs/updates/', 'Updates', 'The installed build, the channel, the nightly switches and the server’s packages.', 'refresh'],
     ['/docs/account/', 'Settings', 'Your account, sign-in and API tokens; for admins, users, sign-on, notifications, backup checks, buckets, email, domains and updates.', 'lock'],
     ['/docs/api/', 'API docs', 'Swagger UI at <code>/api/docs</code>, linked from Settings.', 'code'],
@@ -54,7 +55,7 @@ return [
 <?= code(<<<'TXT'
 sudo bash scripts/install-panel.sh /opt/johnny https://panel.example.com
 TXT, 'bash') ?>
-<p>The script installs the newest PHP-FPM the panel supports (8.6 today, from <code>packages.sury.org</code>) and Composer, runs the migrations and caches, writes the Garage credentials of <code>default-s3.env</code> into <code>panel/.env</code>, installs the scheduler (<code>/etc/cron.d/johnny-panel</code>) and the sudoers file the panel needs. Then add a Caddy site for it — <code>config/caddy-panel.caddy.example</code>, with the socket the script names at the end:</p>
+<p>The script installs the newest PHP-FPM the panel supports (8.6 today, from <code>packages.sury.org</code>) and Composer, runs the migrations and caches, writes the Garage credentials of <code>default-s3.env</code> into <code>panel/.env</code>, installs the scheduler (<code>/etc/cron.d/johnny-panel</code>), supervisor with the workers of the <a href="/docs/buckets/#operations">operations in the background</a>, and the sudoers file the panel needs. Then add a Caddy site for it — <code>config/caddy-panel.caddy.example</code>, with the socket the script names at the end:</p>
 <?= code(<<<'TXT'
 panel.example.com {
     root * /opt/johnny/panel/public

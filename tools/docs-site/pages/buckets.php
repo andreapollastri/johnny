@@ -6,7 +6,7 @@ return [
     'nav' => 'Buckets and files',
     'h1' => 'Buckets, and the files in them',
     'description' => 'Create and delete buckets in the Johnny panel; browse, upload, preview, share, rename and delete files; set quotas, expiry rules and CORS.',
-    'lead' => 'A bucket is a separate space for files, with its own keys and its own rules. In the panel each bucket has four tabs: <em>Objects</em>, <em>Access keys</em>, <em>Settings</em> and <em>Connect</em>.',
+    'lead' => 'A bucket is a separate space for files, with its own keys and its own rules. In the panel each bucket has its tabs: <em>Objects</em>, <em>Usage</em>, <em>Access keys</em> and <em>Connect</em>, for admins also <em>Public</em> and <em>Mirror</em>, and <em>Settings</em> last.',
     'og' => ['title' => 'Buckets, and the files in them', 'kicker' => 'Docs · The panel'],
     'body' => function () { ?>
 
@@ -29,13 +29,23 @@ return [
 <h2 id="objects">Objects: the file browser</h2>
 <?= shot('objects', 'The Objects tab of media-library in the folder photos/2026: a filter, New folder and Upload, then folders 09 and 10 and six files with size, date and Download') ?>
 <ul>
-  <li><strong>Download</strong> in the top right streams a ZIP of the open folder, including nested files and empty folders across all pages. The ZIP starts at the current level. To download the whole bucket, go to the root and clear the name filter. A filter includes matching files and everything below matching folders.</li>
+  <li><strong>Download ZIP</strong> prepares a ZIP of the open folder, with nested files and empty folders across all pages, <a href="#operations">in the background</a>. The ZIP starts at the current level. To download the whole bucket, go to the root and clear the name filter. A filter includes matching files and everything below matching folders. With files or folders selected, the ZIP holds those.</li>
   <li><strong>Folders</strong> — S3 has none, only names with slashes; the browser shows them as folders, with a path you can click back through. <em>New folder</em> creates an empty one.</li>
   <li><strong>Upload</strong> — the button, or drag and drop of files and whole folders onto the list. The browser sends each file in chunks smaller than PHP’s own limits (8 MB at most), so uploads work on a stock <code>php.ini</code> and a file is limited only by the disk. Pieces of uploads that never finish are removed after a day.</li>
-  <li><strong>Extract ZIP</strong> — choose one or more ZIP files to unpack into the current folder. Johnny keeps the folder structure and overwrites objects with matching paths. It leaves other files alone and discards the archive. Each ZIP can contain up to 5,000 entries and 2 GiB of uncompressed data. Password-protected archives are unsupported. If an upload stops partway through, objects already written stay in the bucket. Use <strong>Upload</strong> to store the ZIP itself.</li>
+  <li><strong>Extract ZIP</strong> — choose one or more ZIP files to unpack into the current folder. Johnny keeps the folder structure and overwrites objects with matching paths. It leaves other files alone and discards the archive. It works <a href="#operations">in the background</a> once the ZIP is uploaded. Each ZIP can contain up to 100,000 entries and 50 GB of uncompressed data (<a href="/docs/configuration/#panel-env">both can be changed</a>). Password-protected archives are unsupported. If it stops partway through, objects already written stay in the bucket. Use <strong>Upload</strong> to store the ZIP itself.</li>
   <li><strong>Filter</strong> — <em>Names starting with…</em> narrows the folder to the names with that prefix.</li>
-  <li><strong>Select</strong> several files to delete them at once.</li>
+  <li><strong>Select</strong> several files and folders to delete them, or download them in a ZIP, at once. Deleting a folder deletes everything in it.</li>
 </ul>
+
+<h3 id="operations">Operations in the background</h3>
+<p>Emptying a bucket, deleting folders, preparing a ZIP and extracting one can take minutes or hours. They run on the server: close the page, or go on working in another.</p>
+<ul>
+  <li><strong>Their state is on every page</strong>, in a box at the bottom: how far they are, how fast, how much is left, and <em>Stop</em>. The <strong>Operations</strong> page lists those of the last 30 days, with how each one ended. Admins see everybody’s, users their own.</li>
+  <li><strong>A ZIP downloads by itself</strong> when it is ready, if a page of the panel is open; otherwise it waits in <em>Operations</em> for 24 hours. While it is prepared, 2 GB of the disk are always left free.</li>
+  <li><strong>Interrupted is not lost.</strong> When the server restarts, or Johnny is updated, an operation goes on from where it was. When Garage does not answer it is tried again; if it cannot end, it says why.</li>
+  <li><strong>You are told</strong> in the bell when yours has ended, or why it failed: see <a href="/docs/notifications/#events">Events</a>.</li>
+</ul>
+<p>Two workers run them, kept alive by supervisor: see <a href="/docs/how-it-works/#pieces">How it works</a>.</p>
 
 <h3 id="preview">Preview, share, rename</h3>
 <?= shot('preview', 'The preview of cover.jpg: the image, then Key, Size, Last modified, Content type, ETag and S3 URI with Copy; Download, Share link, Rename or move and Delete at the bottom') ?>
@@ -86,8 +96,13 @@ return [
 <p>Needed only when a web page talks to the bucket straight from the browser — for example an upload with a presigned URL. Server-side clients ignore it. List the websites allowed, one origin per line without a path (<code>*</code> allows any), and tick the methods: <code>GET</code>, <code>HEAD</code>, <code>PUT</code>, <code>POST</code>, <code>DELETE</code>. An empty list removes the rule.</p>
 
 <h3 id="empty">Empty a bucket</h3>
-<p>Pause uploads and syncs first. In <em>Settings → Danger zone</em>, admins can choose <em>Empty bucket</em> and type the bucket name to confirm. This permanently deletes all files and folders in batches of up to 1,000 objects. The bucket, its access keys and its settings stay in place. The protected <code>default</code> bucket and mirrors cannot be emptied.</p>
-<p>Keep the page open until Johnny confirms the bucket is empty. If interrupted, check the remaining files and run it again. Completed deletions cannot be undone.</p>
+<p>Pause uploads and syncs first. In <em>Settings → Danger zone</em>, admins can choose <em>Empty bucket</em> and type the bucket name to confirm. This permanently deletes all files, folders and unfinished uploads, <a href="#operations">in the background</a>. The bucket, its access keys and its settings stay in place. The protected <code>default</code> bucket and mirrors cannot be emptied.</p>
+<ul>
+  <li><strong>Two notifications</strong>, to the admins and the users of the bucket: when it starts, with who asked, and when it ends.</li>
+  <li><strong>It is not an alarm.</strong> The deletions were asked for, so they send no <a href="/docs/notifications/#activity">alert on unusual activity</a> and do not <a href="/docs/mirrors/#freeze">freeze the mirror</a>, which moves the files into its history as always. Everything else that deletes many files still does.</li>
+  <li><strong>What is uploaded in the meantime stays</strong>, and the notification says how much.</li>
+  <li><strong>Stop</strong> keeps what is not deleted yet. Completed deletions cannot be undone.</li>
+</ul>
 <h3 id="delete">Delete a bucket</h3>
 <p>Admins can delete a bucket once it is empty, from the <em>Danger zone</em>, typing its name to confirm. Its keys keep existing; they only lose this bucket. Its <a href="/docs/mirrors/">mirror</a> is deleted with it, and a <a href="/docs/public-buckets/">public</a> bucket stops answering.</p>
 
