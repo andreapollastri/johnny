@@ -83,7 +83,7 @@ class FakeGarage extends GarageS3
                 'DeleteObject' => $this->delete([$command['Key']]),
                 'HeadObject' => $this->head($command),
                 'GetObject' => $this->head($command) + ['Body' => Utils::streamFor($this->objects[$command['Key']]['body'])],
-                'PutObject' => $this->written($command),
+                'PutObject' => $this->put($command['Key'], (string) $command['Body'], now()->getTimestamp(), $command['ContentType']) ? [] : [],
                 'ListMultipartUploads' => $this->unfinished(),
                 'AbortMultipartUpload' => $this->abort($command['UploadId']),
             }));
@@ -122,15 +122,7 @@ class FakeGarage extends GarageS3
     {
         $object = $this->objects[$command['Key']] ?? throw self::error($command, 'NoSuchKey', 404);
 
-        return ['ContentLength' => strlen($object['body']), 'ContentType' => $object['type'], 'LastModified' => new DateTimeImmutable('@'.$object['modified']), 'Metadata' => $object['meta'] ?? []];
-    }
-
-    private function written(CommandInterface $command): array
-    {
-        $this->put($command['Key'], (string) $command['Body'], now()->getTimestamp(), $command['ContentType']);
-        $this->objects[$command['Key']]['meta'] = $command['Metadata'] ?? [];
-
-        return [];
+        return ['ContentLength' => strlen($object['body']), 'ContentType' => $object['type'], 'LastModified' => new DateTimeImmutable('@'.$object['modified'])];
     }
 
     private function unfinished(): array

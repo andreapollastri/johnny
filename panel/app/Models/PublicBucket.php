@@ -15,7 +15,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $bucket
  * @property ?string $domain
  * @property string $index_document
- * @property ?string $error_document
+ * @property string $error_document
+ * @property string $page_theme the look of the ready-made pages: a key of ReadyPages::THEMES
  * @property int $cache_ttl
  * @property int $browser_ttl
  * @property int $max_size_mb
@@ -23,10 +24,14 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $status
  * @property ?string $message
  */
-#[Fillable(['bucket', 'domain', 'index_document', 'error_document', 'cache_ttl', 'browser_ttl', 'max_size_mb', 'rules'])]
+#[Fillable(['bucket', 'domain', 'index_document', 'error_document', 'page_theme', 'cache_ttl', 'browser_ttl', 'max_size_mb', 'rules'])]
 class PublicBucket extends Model
 {
     use Audited;
+
+    public const INDEX_DOCUMENT = 'index.html';
+
+    public const ERROR_DOCUMENT = '404.html';
 
     public const APPLIED = 'applied';
 
@@ -82,6 +87,9 @@ class PublicBucket extends Model
         return [
             'bucket' => $this->bucket,
             'domain' => $this->domain,
+            'index_document' => $this->index_document,
+            'error_document' => $this->error_document,
+            'page_theme' => $this->page_theme,
             'cache_ttl' => $this->cache_ttl,
             'browser_ttl' => $this->browser_ttl,
             'max_size_mb' => $this->max_size_mb,

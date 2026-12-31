@@ -241,9 +241,8 @@ class GarageS3
 
     /**
      * @param  resource|string  $body
-     * @param  array<string, string>  $metadata  kept with the object (x-amz-meta-…)
      */
-    public function putObject(string $bucket, string $key, $body, ?string $contentType = null, array $metadata = []): void
+    public function putObject(string $bucket, string $key, $body, ?string $contentType = null): void
     {
         $params = [
             'Bucket' => $bucket,
@@ -252,9 +251,6 @@ class GarageS3
         ];
         if ($contentType) {
             $params['ContentType'] = $contentType;
-        }
-        if ($metadata !== []) {
-            $params['Metadata'] = $metadata;
         }
         $this->client()->putObject($params);
     }
@@ -441,22 +437,6 @@ class GarageS3
             'etag' => isset($res['ETag']) ? trim((string) $res['ETag'], '"') : null,
             'last_modified' => isset($res['LastModified']) ? $res['LastModified']->format('c') : null,
         ];
-    }
-
-    /**
-     * @return array<string, string>|null what was written with putObject's $metadata; null without the object
-     */
-    public function objectMetadata(string $bucket, string $key): ?array
-    {
-        try {
-            return $this->client()->headObject(['Bucket' => $bucket, 'Key' => $key])['Metadata'] ?? [];
-        } catch (AwsException $e) {
-            if ($e->getStatusCode() === 404) {
-                return null;
-            }
-
-            throw $e;
-        }
     }
 
     public function objectExists(string $bucket, string $key): bool

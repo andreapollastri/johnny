@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Jobs\RunOperation;
 use App\Models\AuditLog;
 use App\Models\Operation;
+use App\Models\PublicBucket;
 use App\Models\User;
 use App\Operations\OperationRunner;
 use App\Operations\Operations;
@@ -15,10 +16,12 @@ use Aws\CommandInterface;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Process\PendingProcess;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Queue\WorkerOptions;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\Concerns\FakesJohnnyCli;
@@ -136,6 +139,19 @@ class OperationsTest extends TestCase
 
         $this->assertSame(['operations.empty', 'operations.empty.completed'], AuditLog::query()->where('log', AuditLog::ACTIONS)->where('event', 'like', '%empty%')->orderBy('id')->pluck('event')->all());
         $this->assertSame((string) $this->admin->id, AuditLog::query()->where('event', 'operations.empty.completed')->value('actor_id'));
+    }
+
+    public function test_the_cache_of_a_public_bucket_is_emptied_with_it(): void
+    {
+        $purge = fn (PendingProcess $p) => array_slice((array) $p->command, -2) === ['public', 'purge'] && $p->input === '{"bucket":"media","paths":[]}';
+        $this->garage->put('a.txt');
+        $this->empty();
+        Process::assertDidntRun($purge);
+
+        PublicBucket::query()->create(['bucket' => 'media', 'index_document' => 'index.html', 'error_document' => '404.html']);
+        $this->garage->put('a.txt');
+        $this->empty();
+        Process::assertRan($purge);
     }
 
     public function test_what_is_uploaded_while_a_bucket_is_emptied_stays(): void

@@ -195,8 +195,8 @@ class BucketController extends Controller
             'sections' => $sections,
             'public' => $public,
             'publicState' => $publicState,
-            // Shown even when Garage does not say: nothing is overwritten without looking again.
-            'readyPages' => $tab === 'public' ? rescue(fn () => app(ReadyPages::class)->state($bucket, $public), [ReadyPages::INDEX => ReadyPages::NONE, ReadyPages::ERROR => ReadyPages::NONE, 'theme' => 'auto']) : null,
+            // Null when Garage does not say: the page only leaves out which of the two visitors see now.
+            'readyPages' => $tab === 'public' ? rescue(fn () => app(ReadyPages::class)->shown($bucket, $public)) : null,
             'range' => $range,
             'metrics' => $metrics,
             'callsLogged' => $tab === 'usage' && is_readable(S3AccessLog::path()),

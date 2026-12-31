@@ -4,9 +4,11 @@ namespace App\Operations\Tasks;
 
 use App\Activity\PanelDeletes;
 use App\Models\Operation;
+use App\Models\PublicBucket;
 use App\Operations\Operations;
 use App\Operations\Progress;
 use App\Operations\Task;
+use App\Public\PublicBuckets;
 use App\Services\GarageS3;
 use App\Services\JohnnyCliService;
 use Illuminate\Support\Str;
@@ -17,7 +19,7 @@ use Illuminate\Support\Str;
  */
 class EmptyBucket implements Task
 {
-    public function __construct(private GarageS3 $garage, private JohnnyCliService $johnny) {}
+    public function __construct(private GarageS3 $garage, private JohnnyCliService $johnny, private PublicBuckets $publics) {}
 
     public function run(Operation $operation, Progress $progress): string
     {
@@ -40,6 +42,10 @@ class EmptyBucket implements Task
             $uploads = $garage->abortUploads($operation->bucket, $before);
         } finally {
             $calls->record(all: true);
+            // A public bucket would go on serving from its cache what is no longer there.
+            if ($operation->items_done > 0 && PublicBucket::query()->where('bucket', $operation->bucket)->exists()) {
+                $this->publics->purge($operation->bucket);
+            }
         }
 
         $message = $operation->items_done === 0

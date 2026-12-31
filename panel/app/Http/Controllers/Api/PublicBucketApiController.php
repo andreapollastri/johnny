@@ -36,7 +36,7 @@ class PublicBucketApiController extends Controller
 
         $state = $this->publics->status();
 
-        return response()->json(['data' => self::present($public) + ['pages' => $this->pages->state($bucket, $public), 'certificate' => $public->domain ? ($state['certificates'][$public->domain] ?? 'pending') : null]]);
+        return response()->json(['data' => self::present($public) + ['ready_pages' => $this->pages->shown($bucket, $public), 'certificate' => $public->domain ? ($state['certificates'][$public->domain] ?? 'pending') : null]]);
     }
 
     /**
@@ -50,7 +50,7 @@ class PublicBucketApiController extends Controller
 
         $current = PublicBucket::query()->where('bucket', $bucket)->first();
         $request->merge([
-            'index_document' => $request->input('index_document', $current?->index_document ?? 'index.html'),
+            'index_document' => $request->input('index_document', $current?->index_document ?? PublicBucket::INDEX_DOCUMENT),
             'cache_ttl' => $request->input('cache_ttl', $current?->cache_ttl ?? 3600),
             'browser_ttl' => $request->input('browser_ttl', $current?->browser_ttl ?? 300),
             'max_size_mb' => $request->input('max_size_mb', $current?->max_size_mb ?? 1024),
@@ -65,7 +65,7 @@ class PublicBucketApiController extends Controller
 
         $public = $this->publics->save($bucket, $validated);
 
-        return response()->json(['data' => self::present($public) + ['pages' => $this->pages->state($bucket, $public)]], $current ? 200 : 201);
+        return response()->json(['data' => self::present($public) + ['ready_pages' => $this->pages->shown($bucket, $public)]], $current ? 200 : 201);
     }
 
     /**
@@ -109,6 +109,7 @@ class PublicBucketApiController extends Controller
             'domain' => $public->domain,
             'index_document' => $public->index_document,
             'error_document' => $public->error_document,
+            'page_theme' => $public->page_theme,
             'cache_ttl' => $public->cache_ttl,
             'browser_ttl' => $public->browser_ttl,
             'max_size_mb' => $public->max_size_mb,

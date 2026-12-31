@@ -41,7 +41,7 @@ class PublicBucketController extends Controller
             : 'Saved, but the server could not be set up: see below.');
     }
 
-    /** A ready-made page as visitors see it, before choosing it. */
+    /** A ready-made page as visitors see it. */
     public function preview(Request $request, string $page): Response
     {
         return response($this->pages->html($page, (string) $request->query('theme', 'auto')))->withHeaders([

@@ -1884,7 +1884,6 @@ details.log summary { margin: 0.75rem 0 0.5rem; font-size: 0.875rem; color: var(
 /* The ready-made pages of a public bucket: each one live, at a third of its size. */
 .ready-pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1rem; margin: 0.9rem 0 1.1rem; }
 .ready-page { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); }
-.ready-page:has(input:checked) { border-color: var(--ink); }
 .ready-page.is-own .ready-page-frame { opacity: 0.45; }
 .ready-page-frame { position: relative; height: 13.5rem; overflow: hidden; border-bottom: 1px solid var(--line-soft); }
 .ready-page-frame iframe { position: absolute; top: 0; left: 0; width: 250%; height: 250%; border: 0; transform: scale(0.4); transform-origin: 0 0; pointer-events: none; }
