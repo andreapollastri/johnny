@@ -2,6 +2,12 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.5.5 — 2026-12-31
+
+Admins can **Force stop** a running transfer even if rclone ignores **Cancel transfer**. The API accepts `{"force": true}` on `POST /api/transfers/{transfer}/cancel`. Completed changes stay in place. Incomplete uploads may need manual cleanup. Future scheduled runs are unaffected.
+
+One panel migration adds `force_stop_requested_at` to `transfers`. Only transfers started after the update can respond to a force stop.
+
 ## 2.5.4 — 2026-12-31
 
 - **Download** in the file browser streams a ZIP of the current folder and its subfolders across all pages. At the root it downloads the whole bucket. A name filter also applies to the ZIP.

@@ -55,7 +55,8 @@ return [
 
 <h2 id="running">A transfer at work</h2>
 <?= shot('transfer', 'Import cernusco-media, running: 40.6% done at 17.55 MB/s, 4m 12s left, 0 errors, 3.55 GB of 8.75 GB; the last lines of the rclone log; the settings of this transfer') ?>
-<p>Progress, speed, time left, errors, and the last 200 lines rclone wrote, live. <em>Cancel transfer</em> stops it; a cancelled or failed transfer can be started again, and the files already copied are skipped. Two transfers run at the same time by default (<code>JOHNNY_TRANSFER_CONCURRENCY</code>); the others wait their turn.</p>
+<p>Progress, speed, time left, errors, and the last 200 lines rclone wrote, live. <em>Cancel transfer</em> asks rclone to stop. If it hangs, choose <em>Force stop</em> and confirm. The runner sends SIGKILL on its next check. Completed changes stay in place and incomplete uploads may need manual cleanup. This stops only the current run of a scheduled sync.</p>
+<p>You can restart a cancelled or failed transfer. Files already copied are skipped. Two transfers run at the same time by default (<code>JOHNNY_TRANSFER_CONCURRENCY</code>); the others wait their turn.</p>
 
 <h2 id="syncs">Scheduled syncs</h2>
 <?= shot('sync', 'The sync Johnny: db-backups, out to R2 archive every 5 minutes, with Pause and Run now, its schedule, its settings and its latest five runs') ?>

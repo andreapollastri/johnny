@@ -1,4 +1,4 @@
-# Johnny 2.5.4 — the documentation
+# Johnny 2.5.5 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -245,7 +245,7 @@ POST/api/connections/{id}/checkTry the credentials: {"reachable": true, "error":
 GET/api/connections/{id}/bucketsThe provider’s buckets, or the SFTP server’s folders.
 GET POST/api/transfersList transfers (?status=, ?sync_id=, ?limit=); start an import or an export.
 GET DELETE/api/transfers/{id}Progress, counters and log — poll while active is true; remove a finished one.
-POST/api/transfers/{id}/cancelCancel a waiting or running transfer.
+POST/api/transfers/{id}/cancelCancel a waiting or running transfer. Send {"force": true} to force a running transfer to stop, even after a normal cancellation request.
 POST/api/transfers/{id}/retryRun it again; {"for_real": true} turns a dry run into a real one.
 GET POST/api/syncsList syncs, with scheduler_running; create one with interval_minutes.
 GET PUT DELETE/api/syncs/{id}A sync with its latest runs; change interval_minutes or mode, pause or resume with enabled; delete.
@@ -1023,7 +1023,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own server: buckets, keys, mirrors no key can erase, backup checks, alerts, public buckets and an audit log, in a clean web panel with a JSON API. Open source, one script to install, nothing to rent.
 
-v2.5.4Public buckets, usage charts, mirrors no key can erase
+v2.5.5Public buckets, usage charts, mirrors no key can erase
  Your own S3on one server.
 
  Johnny turns a server of yours into S3-compatible object storage: Garage underneath, HTTPS, backups, mirrors and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — your tools keep working, your data stays in the country you pick, and nothing is billed per gigabyte.
@@ -2107,7 +2107,9 @@ The other side is a path, not a bucket: backups/media (inside the folder the use
 
 A transfer at work
 
-Progress, speed, time left, errors, and the last 200 lines rclone wrote, live. Cancel transfer stops it; a cancelled or failed transfer can be started again, and the files already copied are skipped. Two transfers run at the same time by default (JOHNNY_TRANSFER_CONCURRENCY); the others wait their turn.
+Progress, speed, time left, errors, and the last 200 lines rclone wrote, live. Cancel transfer asks rclone to stop. If it hangs, choose Force stop and confirm. The runner sends SIGKILL on its next check. Completed changes stay in place and incomplete uploads may need manual cleanup. This stops only the current run of a scheduled sync.
+
+You can restart a cancelled or failed transfer. Files already copied are skipped. Two transfers run at the same time by default (JOHNNY_TRANSFER_CONCURRENCY); the others wait their turn.
 
 Scheduled syncs
 
@@ -2301,6 +2303,9 @@ URL: https://johnny.web.ap.it/docs/whats-new/
 What Johnny 2 brought: a new panel, access keys with scopes, imports, exports and scheduled syncs with other providers and SFTP servers, an API from 11 to 38 endpoints, and PHP 8.6.
 
 New in 2.5
+
+ Force stop
+Admins can stop a stuck transfer from the panel or the API.
 
  PHP, always the newest
 New servers and existing ones run the panel on the newest PHP it supports, 8.6 today, and move to the next ones with the nightly updates, checking the panel before the switch. See PHP.

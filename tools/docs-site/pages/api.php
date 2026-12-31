@@ -134,7 +134,7 @@ TXT, 'bash') ?>
     $ep('GET', '/api/connections/{id}/buckets', 'The provider’s buckets, or the SFTP server’s folders.'),
     $ep('GET POST', '/api/transfers', 'List transfers (<code>?status=</code>, <code>?sync_id=</code>, <code>?limit=</code>); start an import or an export.'),
     $ep('GET DELETE', '/api/transfers/{id}', 'Progress, counters and log — poll while <code>active</code> is true; remove a finished one.'),
-    $ep('POST', '/api/transfers/{id}/cancel', 'Cancel a waiting or running transfer.'),
+    $ep('POST', '/api/transfers/{id}/cancel', 'Cancel a waiting or running transfer. Send <code>{"force": true}</code> to force a running transfer to stop, even after a normal cancellation request.'),
     $ep('POST', '/api/transfers/{id}/retry', 'Run it again; <code>{"for_real": true}</code> turns a dry run into a real one.'),
     $ep('GET POST', '/api/syncs', 'List syncs, with <code>scheduler_running</code>; create one with <code>interval_minutes</code>.'),
     $ep('GET PUT DELETE', '/api/syncs/{id}', 'A sync with its latest runs; change <code>interval_minutes</code> or <code>mode</code>, pause or resume with <code>enabled</code>; delete.'),

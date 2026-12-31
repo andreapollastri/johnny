@@ -39,7 +39,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="header-in">
-    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.5.4</span></a>
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.5.5</span></a>
     <nav class="main-nav" aria-label="Main">
       <a href="/docs/">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/" aria-current="page">What’s new</a>    </nav>
     <div class="header-actions">
@@ -71,6 +71,7 @@
     <article class="prose">
 <h3 id="v2-5">New in 2.5<a class="anchor" href="#v2-5" aria-label="Link to this section">#</a></h3>
 <div class="defs">
+  <dl><dt>Force stop</dt><dd>Admins can <a href="/docs/transfers/#running">stop a stuck transfer</a> from the panel or the API.</dd></dl>
   <dl><dt>PHP, always the newest</dt><dd>New servers and existing ones run the panel on the newest PHP it supports, 8.6 today, and move to the next ones with the nightly updates, checking the panel before the switch. See <a href="/docs/updates/#php">PHP</a>.</dd></dl>
   <dl><dt>The panel changes the server again</dt><dd>Making a bucket public, the channel and the automatic updates failed from the panel, whose PHP service cannot write to <code>/etc</code>. They now run outside it, and a change of domains cut short is really put back.</dd></dl>
   <dl><dt>Wrong passwords told apart</dt><dd>Decrypting an OpenSSL file with a wrong password could give back noise as if it were the file. The panel now looks at what came out. See <a href="/docs/buckets/#decrypt">Encrypted files</a>.</dd></dl>
