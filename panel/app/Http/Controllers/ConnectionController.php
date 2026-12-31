@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BucketMirror;
 use App\Models\RemoteConnection;
 use App\Models\Sync;
 use App\Models\Transfer;
@@ -40,7 +41,7 @@ class ConnectionController extends Controller
         }
 
         try {
-            $localBuckets = array_column($this->garage->listBuckets(), 'name');
+            $localBuckets = array_diff(array_column($this->garage->listBuckets(), 'name'), array_keys(BucketMirror::mirrorBuckets()));
         } catch (\Throwable) {
             $localBuckets = [];
         }

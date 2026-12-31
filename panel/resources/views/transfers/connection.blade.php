@@ -117,6 +117,7 @@
 
 <section class="card">
     <h2>Export a bucket to {{ $connection->name }}</h2>
+    <p class="field-hint">Mirror buckets are always excluded from transfers.</p>
     @if (empty($localBuckets))
         <p class="muted">There is no bucket on Johnny to export yet.</p>
     @else
@@ -127,6 +128,7 @@
                 @foreach ($localBuckets as $local)
                     <option value="{{ $local }}">{{ $local }}</option>
                 @endforeach
+                <option value="*">* — All buckets except mirrors</option>
             </select>
             <button type="submit" class="btn">Choose where it goes</button>
         </form>

@@ -37,7 +37,7 @@
             <label class="seg-option">
                 <input type="radio" name="direction" value="export" @checked($chosenDirection === 'export')>
                 <strong>Out: export from Johnny</strong>
-                <span>From a bucket here to a bucket at the other provider.</span>
+                <span>Send one or all Johnny buckets to the other provider.</span>
             </label>
         </fieldset>
     </section>
@@ -72,12 +72,14 @@
                 <label for="local_bucket">Bucket on Johnny</label>
                 <input type="text" id="local_bucket" name="local_bucket" class="input-mono" value="{{ old('local_bucket', $localBucket) }}" list="local-buckets" required maxlength="255" autocomplete="off" spellcheck="false">
                 <datalist id="local-buckets">
+                    <option value="*" label="All buckets except mirrors" @disabled($chosenDirection !== 'export')></option>
                     @foreach ($localBuckets as $name)
                         <option value="{{ $name }}"></option>
                     @endforeach
                 </datalist>
                 <p class="field-hint" data-when-direction="import">An existing bucket, or a new name: Johnny creates it.</p>
-                <p class="field-hint" data-when-direction="export" hidden>The bucket to read from.</p>
+                <p class="field-hint" data-when-direction="export" hidden>Enter <code>*</code> for all buckets, including new ones on future runs. Each goes into its own folder named after the bucket.</p>
+                <p class="field-hint">Mirror buckets are always excluded from transfers.</p>
             </div>
             <div class="field field-wide">
                 <label for="prefix">Only this folder</label>

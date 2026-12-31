@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\BucketMirror;
 use App\Models\Transfer;
 use App\Models\User;
 use App\Services\GarageS3;
@@ -172,6 +173,45 @@ class TransfersTest extends TestCase
         Process::assertRan(fn (PendingProcess $process) => is_array($process->command)
             && $process->command[0] === 'sh'
             && str_contains($process->command[2], 'johnny:transfer 1'));
+    }
+
+    public function test_only_exports_can_select_all_buckets_and_schedules_keep_the_wildcard(): void
+    {
+        $fields = [
+            'connection_id' => $this->makeConnection()->id,
+            'remote_bucket' => 'offsite',
+            'local_bucket' => '*',
+            'mode' => 'copy',
+        ];
+        $this->post('/transfers', ['direction' => 'import'] + $fields)->assertSessionHasErrors('local_bucket');
+        $this->post('/transfers', ['direction' => 'export', 'prefix' => '../other'] + $fields)->assertSessionHasErrors('prefix');
+        $this->post('/transfers', ['direction' => 'export', 'schedule' => 'repeat', 'interval' => '5'] + $fields)
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('syncs', ['local_bucket' => '*']);
+        $this->assertDatabaseHas('transfers', ['local_bucket' => '*', 'direction' => 'export']);
+        $this->get('/transfers/'.Transfer::sole()->id)->assertOk()->assertSee('All buckets except mirrors');
+    }
+
+    public function test_mirror_buckets_are_neither_offered_nor_accepted_for_transfers(): void
+    {
+        $connection = $this->makeConnection();
+        BucketMirror::create(['bucket' => 'media', 'mirror_bucket' => 'media-mirror', 'rules' => []]);
+        $this->mock(RemoteS3::class)->shouldReceive('listBuckets')->andReturn([]);
+        $this->mock(GarageS3::class)->shouldReceive('listBuckets')->andReturn([['name' => 'media'], ['name' => 'media-mirror']]);
+        foreach (["/connections/{$connection->id}", '/transfers/new?direction=export'] as $url) {
+            $this->get($url)->assertOk()->assertSee('value="*"', false)
+                ->assertSee('Mirror buckets are always excluded')->assertDontSee('value="media-mirror"', false);
+        }
+        $this->post('/transfers', [
+            'direction' => 'export',
+            'connection_id' => $connection->id,
+            'remote_bucket' => 'offsite',
+            'local_bucket' => 'media-mirror',
+            'mode' => 'copy',
+        ])->assertSessionHasErrors('local_bucket');
+        $this->post("/connections/{$connection->id}/import", ['buckets' => ['Media-Mirror']])->assertSessionHasErrors('buckets');
+        $this->assertDatabaseCount('transfers', 0);
     }
 
     public function test_an_export_needs_a_bucket_that_exists_here(): void

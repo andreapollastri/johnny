@@ -107,14 +107,14 @@ class Sync extends Model
     {
         return $this->isImport()
             ? $this->connectionName().': '.$this->path($this->remote_bucket)
-            : 'Johnny: '.$this->path($this->local_bucket);
+            : 'Johnny: '.$this->path($this->local_bucket === '*' ? 'All buckets except mirrors' : $this->local_bucket);
     }
 
     public function destinationLabel(): string
     {
         return $this->isImport()
             ? 'Johnny: '.$this->path($this->local_bucket)
-            : $this->connectionName().': '.$this->path($this->remote_bucket);
+            : $this->connectionName().': '.$this->path($this->remote_bucket.($this->local_bucket === '*' ? '/*' : ''));
     }
 
     /**

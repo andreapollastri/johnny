@@ -112,7 +112,14 @@
             @endif
         </dd>
         <dt>Bucket there</dt><dd class="mono text-sm">{{ $transfer->remote_bucket }}</dd>
-        <dt>Bucket on Johnny</dt><dd class="mono text-sm"><a href="{{ route('buckets.show', $transfer->local_bucket) }}">{{ $transfer->local_bucket }}</a></dd>
+        <dt>Bucket on Johnny</dt>
+        <dd class="mono text-sm">
+            @if ($transfer->local_bucket === '*')
+                All buckets except mirrors
+            @else
+                <a href="{{ route('buckets.show', $transfer->local_bucket) }}">{{ $transfer->local_bucket }}</a>
+            @endif
+        </dd>
         <dt>Folder</dt><dd class="mono text-sm">{{ $transfer->prefix !== '' ? $transfer->prefix : 'The whole bucket' }}</dd>
         <dt>How</dt><dd>{{ $transfer->mode === Transfer::SYNC ? 'Mirror (deletes extra files at the destination)' : 'Copy (never deletes)' }}{{ $transfer->dry_run ? ', dry run' : '' }}</dd>
         <dt>Started</dt><dd>{{ $transfer->started_at ? Format::date($transfer->started_at->toIso8601String()) : 'Not yet' }}</dd>
