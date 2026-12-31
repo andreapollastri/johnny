@@ -102,6 +102,7 @@
                         <input type="search" name="q" value="{{ $search }}" class="input-sm" placeholder="Names starting with…" aria-label="Show names that start with">
                     </form>
                     <button type="button" class="btn btn-sm" data-toggle="#fm-new-folder" aria-expanded="false" data-fm-write>New folder</button>
+                    <button type="button" class="btn btn-sm" data-dialog-open="#fm-zip" data-fm-write>Extract ZIP</button>
                     <button type="button" class="btn btn-primary btn-sm" data-fm-upload data-fm-write>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
                         Upload
@@ -258,6 +259,24 @@
                 </form>
             </div>
         </aside>
+
+        <dialog id="fm-zip" aria-labelledby="fm-zip-title">
+            <form method="dialog" id="fm-zip-form">
+                <div class="dialog-body">
+                    <h2 class="dialog-title" id="fm-zip-title">Upload and extract ZIP</h2>
+                    <p class="text-sm">Extract into <strong>{{ $bucket }}/{{ $prefix }}</strong> and keep the folder structure. Files with matching paths will be overwritten. The ZIP itself won’t be saved.</p>
+                    <div class="field mt-3">
+                        <label for="fm-archives">ZIP files</label>
+                        <input type="file" id="fm-archives" accept=".zip,application/zip" multiple required>
+                        <p class="field-hint">Up to 5,000 entries and 2 GiB extracted per archive. No passwords.</p>
+                    </div>
+                </div>
+                <div class="dialog-actions">
+                    <button type="button" class="btn" data-dialog-close>Cancel</button>
+                    <button type="submit" class="btn btn-primary">Upload and extract</button>
+                </div>
+            </form>
+        </dialog>
 
         <dialog id="fm-share" aria-labelledby="fm-share-title">
             <div class="dialog-body">

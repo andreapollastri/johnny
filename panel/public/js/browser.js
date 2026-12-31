@@ -52,7 +52,7 @@
         });
     }
 
-    function enqueue(file, path) {
+    function enqueue(file, path, extract) {
         var row = el('li', 'fm-queue-item');
         var name = el('span', 'name', path);
         var state = el('span', 'state', 'waiting');
@@ -64,12 +64,12 @@
         row.appendChild(state);
         row.appendChild(bar);
         queueList.appendChild(row);
-        queue.push({ file: file, path: path, row: row, state: state, bar: bar, fill: fill });
+        queue.push({ extract: extract, file: file, path: path, row: row, state: state, bar: bar, fill: fill });
     }
 
     function addFiles(entries) {
         if (!entries.length || !chunkUrl) return;
-        entries.forEach(function (entry) { enqueue(entry.file, entry.path); });
+        entries.forEach(function (entry) { enqueue(entry.file, entry.path, entry.extract); });
         queueBox.hidden = false;
         queueDone.hidden = true;
         updateTitle();
@@ -121,6 +121,7 @@
             form.append('offset', String(offset));
             form.append('size', String(file.size));
             form.append('name', item.path);
+            if (item.extract) form.append('extract_zip', '1');
             form.append('prefix', prefix);
             if (/^[\w.+-]+\/[\w.+-]+$/.test(file.type)) form.append('type', file.type);
             form.append('chunk', blob, 'chunk');
@@ -142,7 +143,7 @@
     function show(item, sent) {
         var percent = item.file.size ? Math.min(100, Math.round(sent / item.file.size * 100)) : 100;
         item.fill.style.width = percent + '%';
-        item.state.textContent = percent + '% of ' + formatBytes(item.file.size);
+        item.state.textContent = item.extract && sent === item.file.size ? 'extracting…' : percent + '% of ' + formatBytes(item.file.size);
     }
 
     function next() {
@@ -153,7 +154,9 @@
             queueDone.hidden = false;
             if (failed === 0 && finished > 0) {
                 // Show the new files: back to the first page of this folder.
-                setTimeout(function () { window.location.assign(fm.getAttribute('data-folder-url')); }, 600);
+                setTimeout(function () {
+                    if (!uploading && !failed) window.location.assign(fm.getAttribute('data-folder-url'));
+                }, 600);
             }
 
             return;
@@ -167,13 +170,25 @@
             item.row.classList.add('is-done');
             item.bar.classList.add('is-done');
             item.fill.style.width = '100%';
-            item.state.textContent = 'uploaded';
+            item.state.textContent = item.extract ? 'extracted' : 'uploaded';
         }).catch(function (error) {
             failed += 1;
             item.row.classList.add('is-error');
             item.bar.classList.add('is-failed');
             item.state.textContent = error.message;
         }).then(next);
+    }
+
+    var zipForm = doc.getElementById('fm-zip-form');
+    if (zipForm) {
+        zipForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            addFiles(Array.prototype.map.call(doc.getElementById('fm-archives').files, function (file) {
+                return { file: file, path: file.name, extract: true };
+            }));
+            zipForm.reset();
+            zipForm.closest('dialog').close();
+        });
     }
 
     if (fileInput) {

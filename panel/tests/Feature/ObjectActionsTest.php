@@ -53,6 +53,78 @@ class ObjectActionsTest extends TestCase
         ], $overrides), ['Accept' => 'application/json']);
     }
 
+    private function archive(array $entries): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'archive');
+        try {
+            $zip = new \ZipArchive;
+            $zip->open($path, \ZipArchive::OVERWRITE);
+            foreach ($entries as $name => $contents) {
+                $zip->addFromString($name, $contents);
+            }
+            $zip->close();
+
+            return file_get_contents($path);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_zip_extraction_overwrites_matching_paths_in_the_current_folder(): void
+    {
+        $data = $this->archive(['./report.txt' => 'new', 'sub/report.txt' => '', 'empty/' => '']);
+        $objects = ['docs/report.txt' => 'old', 'report.txt' => 'keep'];
+        $garage = $this->mock(GarageS3::class);
+        $garage->shouldReceive('createFolder')->once()->with('media', 'docs/empty/');
+        $garage->shouldReceive('uploadFile')->twice()->andReturnUsing(
+            function ($bucket, $key, $path, $type) use (&$objects) {
+                $this->assertSame('media', $bucket);
+                $this->assertSame('text/plain', $type);
+                $objects[$key] = file_get_contents($path);
+            }
+        );
+
+        $id = (string) Str::uuid();
+        $options = ['name' => 'site.zip', 'extract_zip' => '1'];
+        $this->sendChunk($id, 0, 2, 0, strlen($data), substr($data, 0, 12), $options)->assertExactJson(['received' => 1]);
+        $this->sendChunk($id, 1, 2, 12, strlen($data), substr($data, 12), $options)
+            ->assertOk()->assertExactJson(['done' => true, 'extracted' => 3]);
+        $this->assertSame(['docs/report.txt' => 'new', 'report.txt' => 'keep', 'docs/sub/report.txt' => ''], $objects);
+        $this->assertSame([], File::glob(storage_path('app/private/uploads/*.part')));
+    }
+
+    public function test_invalid_archives_and_unsafe_paths_are_rejected_before_writing(): void
+    {
+        $this->mock(GarageS3::class)->shouldNotReceive('uploadFile', 'createFolder');
+        foreach (['bad zip', $this->archive(['good.txt' => 'a', '..\\outside.txt' => 'b'])] as $data) {
+            $this->sendChunk((string) Str::uuid(), 0, 1, 0, strlen($data), $data, ['name' => 'bad.zip', 'extract_zip' => '1'])
+                ->assertStatus(422);
+            $this->assertSame([], File::glob(storage_path('app/private/uploads/*.part')));
+        }
+    }
+
+    public function test_zip_reports_partial_uploads_and_cleans_up_on_failure(): void
+    {
+        $data = $this->archive(['a.txt' => 'first', 'b.txt' => 'second']);
+        $garage = $this->mock(GarageS3::class);
+        $garage->shouldReceive('uploadFile')->once()->ordered();
+        $garage->shouldReceive('uploadFile')->once()->ordered()->andThrow(new \RuntimeException('QuotaExceeded'));
+
+        $this->sendChunk((string) Str::uuid(), 0, 1, 0, strlen($data), $data, ['name' => 'site.zip', 'extract_zip' => '1', 'prefix' => ''])
+            ->assertStatus(502)->assertSee('b.txt. Entries already saved: 1')->assertSee('QuotaExceeded');
+        $this->assertSame([], File::glob(storage_path('app/private/uploads/*.part')));
+    }
+
+    public function test_normal_upload_keeps_the_zip_intact(): void
+    {
+        $data = $this->archive(['a.txt' => 'hello']);
+        $this->mock(GarageS3::class)->shouldReceive('uploadFile')->once()->withArgs(
+            fn ($bucket, $key, $path) => $key === 'docs/site.zip' && file_get_contents($path) === $data
+        );
+        $this->sendChunk((string) Str::uuid(), 0, 1, 0, strlen($data), $data, ['name' => 'site.zip'])
+            ->assertExactJson(['done' => true, 'key' => 'docs/site.zip']);
+    }
+
     public function test_a_small_file_is_one_chunk(): void
     {
         $this->mock(GarageS3::class)->shouldReceive('uploadFile')->once()->withArgs(
@@ -329,6 +401,8 @@ class ObjectActionsTest extends TestCase
         $this->get('/buckets/media')
             ->assertOk()
             ->assertSee('This bucket is empty')
+            ->assertSee('Extract ZIP')
+            ->assertSee('Files with matching paths will be overwritten.')
             ->assertSee('data-chunk-url="'.route('objects.chunk', 'media').'"', false)
             ->assertSee('js/browser.js', false);
     }

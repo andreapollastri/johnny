@@ -31,6 +31,7 @@ return [
 <ul>
   <li><strong>Folders</strong> — S3 has none, only names with slashes; the browser shows them as folders, with a path you can click back through. <em>New folder</em> creates an empty one.</li>
   <li><strong>Upload</strong> — the button, or drag and drop of files and whole folders onto the list. The browser sends each file in chunks smaller than PHP’s own limits (8 MB at most), so uploads work on a stock <code>php.ini</code> and a file is limited only by the disk. Pieces of uploads that never finish are removed after a day.</li>
+  <li><strong>Extract ZIP</strong> — choose one or more ZIP files to unpack into the current folder. Johnny keeps the folder structure and overwrites objects with matching paths. It leaves other files alone and discards the archive. Each ZIP can contain up to 5,000 entries and 2 GiB of uncompressed data. Password-protected archives are unsupported. If an upload stops partway through, objects already written stay in the bucket. Use <strong>Upload</strong> to store the ZIP itself.</li>
   <li><strong>Filter</strong> — <em>Names starting with…</em> narrows the folder to the names with that prefix.</li>
   <li><strong>Select</strong> several files to delete them at once.</li>
 </ul>

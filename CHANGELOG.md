@@ -2,6 +2,12 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.5.2 — 2026-12-31
+
+In a bucket’s **Objects** tab, choose **Extract ZIP** to unpack one or more archives into the current folder. Johnny keeps the folder structure and overwrites files with matching paths. Use **Upload** to keep the ZIP itself. No migrations.
+
+Each archive can contain up to 5,000 entries and 2 GiB of uncompressed data. Johnny rejects unsafe paths and password-protected entries before writing any files. If an upload stops partway through, files already written stay in the bucket.
+
 ## 2.5.1 — 2026-12-28
 
 A line in the footer of the documentation site. Nothing changes in the panel or on the server. No migrations.
