@@ -45,7 +45,7 @@ return [
         'shots' => [
             ['img' => 'transfers', 'cam' => [1.2, .45, .2], 'cur' => [.13, .3], 'cap' => 'Connections to the providers you leave or keep: DigitalOcean, R2, AWS, an office NAS.', 'ms' => 3400],
             ['img' => 'transfer-new', 'cam' => [1.4, .38, .22], 'cur' => [.2, .21], 'click' => true, 'cap' => 'A new transfer: in from Spaces production…', 'ms' => 2600],
-            ['img' => 'transfer-new', 'cam' => [1.4, .38, .38], 'cur' => [.18, .4], 'cap' => '…the bucket cernusco-media into media-library…', 'ms' => 2600],
+            ['img' => 'transfer-new', 'cam' => [1.4, .38, .38], 'cur' => [.18, .388], 'cap' => '…the bucket cernusco-media into media-library…', 'ms' => 2600],
             ['img' => 'transfer-new', 'cam' => [1.4, .4, .73], 'cur' => [.4, .71], 'click' => true, 'cap' => '…kept in sync every hour while you switch the app over.', 'ms' => 3000],
             ['img' => 'transfer', 'cam' => [1.2, .45, .16], 'cur' => [.33, .19], 'cap' => 'rclone moves it on the server: 17 MB/s, four minutes left. Close the page if you like.', 'ms' => 3400],
             ['img' => 'transfer', 'cam' => [1.4, .35, .4], 'cur' => [.3, .45], 'cap' => 'The log, live: the last lines rclone wrote.', 'ms' => 2600],
@@ -58,7 +58,7 @@ return [
         'sub' => 'Mirrors, alerts, backup checks',
         'shots' => [
             ['img' => 'mirror', 'cam' => [1.2, .5, .26], 'cur' => [.55, .262], 'cap' => 'Server A sends its database dumps to db-backups every night. A mirror copies them where no key can write.', 'ms' => 3800],
-            ['img' => 'mirror', 'cam' => [1.25, .45, .63], 'cur' => [.665, .655], 'cap' => 'Its rules: every day, kept 7 days; every week, kept 60.', 'ms' => 2600],
+            ['img' => 'mirror', 'cam' => [1.25, .45, .63], 'cur' => [.665, .655], 'cap' => 'Its rules: every day, kept 7 days; every week, kept 2 months.', 'ms' => 2600],
             ['img' => 'bell', 'cam' => [1.2, .45, .45], 'cur' => [.17, .54], 'cap' => 'One night server A is hacked, and its key deletes every backup. Johnny sees it at once.', 'ms' => 3800],
             ['img' => 'usage-attack', 'cam' => [1.3, .6, .42], 'cur' => [.87, .5], 'cap' => 'db-backups: 456 MB, then nothing.', 'ms' => 2600],
             ['img' => 'mirror-frozen', 'cam' => [1.15, .45, .17], 'cur' => [.1, .15], 'cap' => 'The mirror did not follow: it froze. Nothing in its history expires until an admin unlocks it.', 'ms' => 3600],

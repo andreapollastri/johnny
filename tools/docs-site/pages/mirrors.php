@@ -44,13 +44,15 @@ TXT, 'bash') ?>
 
 <h2 id="rules">Rules</h2>
 <p>A rule says how often the mirror runs and how long the history of that run is kept. The default is <strong>every day at 04:00, history kept 7 days</strong>.</p>
-<?= table(['How often', 'At', 'Keep history'], [
-    ['Every hour', 'minute :15', '2 days'],
-    ['Every 6 hours · 12 hours', 'from a time', 'days'],
-    ['Every day', '04:00', '7 days'],
-    ['Every week', 'Sunday, 05:00', '60 days'],
+<?= table(['How often', 'It asks', 'For example, keep the history'], [
+    ['Every hour', 'The minute: at 15, it runs at 00:15, 01:15, 02:15…', '2 days'],
+    ['Every 6 hours', 'The first time: from 04:00, also at 10:00, 16:00 and 22:00', '7 days'],
+    ['Every 12 hours', 'The first time: from 04:00, also at 16:00', '7 days'],
+    ['Every day', 'The time', '7 days'],
+    ['Every week', 'The day and the time', '2 months'],
 ]) ?>
-<p>Up to six rules. A run called by several rules keeps its history for the longest of them: with a daily rule for 7 days and a weekly one for 60, Sunday’s run is kept two months. Times are in the panel’s time zone (<code>APP_TIMEZONE</code>, UTC by default). Leave the backups the time to finish: a backup at 02:00 is mirrored at 04:00.</p>
+<p>The history is kept for days, weeks or months, from 1 day to 10 years; a month is 30 days. It is how long you have to notice that a file is gone, and to take it back.</p>
+<p>Up to six rules. A run called by several rules keeps its history for the longest of them: with a daily rule for 7 days and a weekly one for 2 months, Sunday’s run is kept two months. Times are in the panel’s time zone (<code>APP_TIMEZONE</code>, UTC by default); if yours is another one, the page says what time that is where you are. Leave the backups the time to finish: a backup at 02:00 is mirrored at 04:00.</p>
 <p><em>Run now</em> starts a run at once; turning the mirror on makes the first copy straight away. All of it is in the API too: <a href="/docs/api/#mirrors"><code>/api/buckets/{bucket}/mirror</code></a>.</p>
 
 <h2 id="freeze">Frozen history</h2>

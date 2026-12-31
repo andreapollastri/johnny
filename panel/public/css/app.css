@@ -1768,9 +1768,15 @@ details.log summary { margin: 0.75rem 0 0.5rem; font-size: 0.875rem; color: var(
 .mirror-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.6rem 0.85rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .mirror-rules > [data-mirror-rows] { display: grid; gap: 0.5rem; }
 .mirror-rule-part { display: inline-flex; align-items: center; gap: 0.5rem; }
-.mirror-rule-part[hidden] { display: none; }
 .mirror-rule select, .mirror-rule input { width: auto; }
-.mirror-rule input[type="number"] { width: 5rem; }
+.mirror-rule input[type="number"] { width: 4.75rem; }
+.mirror-rule-times { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 0.8125rem; }
+/* Of each frequency, only what it needs: every hour a minute, every week a day. */
+.mirror-rule:has([data-every] option[value="hourly"]:checked) [data-time],
+.mirror-rule:not(:has([data-every] option[value="hourly"]:checked)) [data-minute],
+.mirror-rule:not(:has([data-every] option[value="weekly"]:checked)) [data-day],
+.mirror-rule:has([data-every] :is(option[value="6h"], option[value="12h"]):checked) .mirror-rule-at,
+.mirror-rule:not(:has([data-every] :is(option[value="6h"], option[value="12h"]):checked)) .mirror-rule-from { display: none; }
 .mirror-rule [data-mirror-remove] { margin-left: auto; }
 .mirror-rules > .btn { margin-top: 0.5rem; }
 

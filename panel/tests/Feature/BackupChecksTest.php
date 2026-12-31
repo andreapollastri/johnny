@@ -221,6 +221,18 @@ class BackupChecksTest extends TestCase
         $this->get('/settings/backup-checks/'.$check->id)->assertOk()->assertSee('value="1.5"', false);
         $this->get('/settings/backup-checks')->assertSee('Every day at 07:30');
 
+        // Every hour asks for a minute, and the age has its unit.
+        $save = fn (array $changes) => $this->put('/settings/backup-checks/'.$check->id, $changes + ['name' => 'Site', 'bucket' => 'media', 'path' => 'sites/', 'day_offset' => 0, 'every' => 'hourly', 'minute' => '20', 'enabled' => '1']);
+        $save(['max_age' => '2', 'max_age_unit' => 'days'])->assertRedirect('/settings/backup-checks')->assertSessionHasNoErrors();
+        $this->assertSame(['hourly', '00:20', 48], [$check->refresh()->every, $check->at, $check->max_age_hours]);
+        $this->get('/settings/backup-checks/'.$check->id)->assertSee('name="minute" class="input-xs" value="20"', false)->assertSee('name="max_age" value="2"', false);
+        $save(['max_age' => '26', 'max_age_unit' => 'hours'])->assertSessionHasNoErrors();
+        $this->assertSame(26, $check->refresh()->max_age_hours);
+        $save(['max_age' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($check->refresh()->max_age_hours);
+        $save(['minute' => '60'])->assertSessionHasErrors('at');
+        $save(['max_age' => '53', 'max_age_unit' => 'weeks'])->assertSessionHasErrors('max_age');
+
         $this->post('/settings/backup-checks/'.$check->id.'/run')->assertRedirect('/settings/backup-checks');
         Process::assertRan(fn (PendingProcess $p) => str_contains(implode(' ', (array) $p->command), 'johnny:backup-checks --check='.$check->id));
 

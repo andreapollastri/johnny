@@ -67,6 +67,22 @@ class RuleSchedule
     }
 
     /**
+     * What a form sends, as a rule: every hour it asks for a minute, and not for a time.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    public static function fromForm(array $row): array
+    {
+        if (($row['every'] ?? null) === 'hourly' && isset($row['minute'])) {
+            $minute = $row['minute'];
+            $row['at'] = is_numeric($minute) && $minute >= 0 && $minute <= 59 ? sprintf('00:%02d', $minute) : 'none';
+        }
+
+        return $row;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public static function validation(string $prefix): array

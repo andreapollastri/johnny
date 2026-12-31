@@ -2,6 +2,19 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.6.3 — 2026-12-31
+
+When a mirror or a check runs, and how long the history stays: now the page says it.
+
+### Schedules
+
+- A rule of a mirror asks only what its frequency needs. Every hour, that is a minute: before it asked for a time, and `04:00` meant nothing there. Every 6 or 12 hours it lists the times: from 04:00, also at 10:00, 16:00 and 22:00.
+- The history of a mirror is kept for **days, weeks or months**: before it was always days, a sum to do for a rule of every week. The API still has `keep_days`: nothing changes for who uses it.
+- The checks of the backups ask in the same way when to run, and the age of the newest file is in **hours, days or weeks**.
+- The page says what time it is where you are, if the panel lives by another time zone.
+- A rule with a frequency and no time to keep is an error that says so. Before, it was left out without a word.
+- Syncs say from when the time counts: with *Every day*, a new one runs each day at about the time it was started, and a change counts from the latest run.
+
 ## 2.6.2 — 2026-12-31
 
 The Mirror tab of a bucket shows what a mirror is and how it is made, and the S3 domain says how to connect.

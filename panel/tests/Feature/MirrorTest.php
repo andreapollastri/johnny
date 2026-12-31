@@ -104,7 +104,7 @@ class MirrorTest extends TestCase
 
         $this->get('/buckets')->assertSee('bucket-row-mirror')->assertSee('badge-mirror');
         $this->get('/buckets/media?tab=mirror')->assertSee('first copy')->assertSee('Create media-mirror')->assertSee('every day at 04:00 and every Sunday at 05:30')
-            ->assertSee('7 to 60 days')->assertSee('data-mirror-live', false)->assertSee('Turn off the mirror')->assertSee('data-confirm-type="media-mirror"', false);
+            ->assertSee('7 days to 2 months')->assertSee('data-mirror-live', false)->assertSee('Turn off the mirror')->assertSee('data-confirm-type="media-mirror"', false);
     }
 
     public function test_rules_are_checked_and_the_name_must_be_free(): void
@@ -119,6 +119,31 @@ class MirrorTest extends TestCase
         $this->post('/buckets/media/mirror', ['rules' => [['every' => 'daily', 'at' => '25:00', 'keep_days' => 0]]])
             ->assertSessionHasErrors(['rules.0.at', 'rules.0.keep_days']);
         $this->post('/buckets/media/mirror', ['rules' => [['every' => '', 'keep_days' => '']]])->assertSessionHasErrors('rules');
+    }
+
+    public function test_a_rule_asks_what_its_frequency_needs(): void
+    {
+        $this->fakeCli(mirrorExists: false);
+        $this->actingAs($this->admin);
+
+        // As the form sends them: a minute for every hour, a time for the others, and a number with its unit.
+        $this->post('/buckets/media/mirror', ['rules' => [
+            ['every' => 'hourly', 'day' => 1, 'minute' => '5', 'keep' => '2', 'unit' => 'days'],
+            ['every' => 'weekly', 'at' => '05:30', 'day' => 7, 'keep' => '3', 'unit' => 'months'],
+            ['every' => '', 'at' => '04:00', 'day' => 1, 'keep' => '7', 'unit' => 'days'],
+        ]])->assertSessionHasNoErrors();
+        $this->assertSame([
+            ['every' => 'hourly', 'at' => '00:05', 'day' => 1, 'keep_days' => 2],
+            ['every' => 'weekly', 'at' => '05:30', 'day' => 7, 'keep_days' => 90],
+        ], BucketMirror::query()->sole()->rules);
+        $this->get('/buckets/media?tab=mirror')->assertSee('every hour at :05 and every Sunday at 05:30')->assertSee('2 days to 3 months')
+            ->assertSee('<option value="months" selected>', false);
+
+        $wrong = fn (array $rule) => $this->put('/buckets/media/mirror', ['rules' => [$rule]]);
+        $wrong(['every' => 'hourly', 'minute' => '75', 'keep' => '2', 'unit' => 'days'])->assertSessionHasErrors('rules.0.at');
+        $wrong(['every' => 'daily', 'at' => '04:00', 'keep' => '', 'unit' => 'days'])->assertSessionHasErrors('rules.0.keep_days');
+        $wrong(['every' => 'daily', 'at' => '04:00', 'keep' => '200', 'unit' => 'months'])->assertSessionHasErrors('rules.0.keep_days');
+        $this->assertCount(2, BucketMirror::query()->sole()->rules);
     }
 
     public function test_the_page_says_first_when_a_bucket_cannot_be_mirrored(): void

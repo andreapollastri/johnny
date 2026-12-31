@@ -188,5 +188,6 @@
 @endif
 
 @push('scripts')
+    <script src="{{ asset('js/schedule.js') }}?v={{ filemtime(public_path('js/schedule.js')) }}" defer></script>
     <script src="{{ asset('js/mirror.js') }}?v={{ filemtime(public_path('js/mirror.js')) }}" defer></script>
 @endpush

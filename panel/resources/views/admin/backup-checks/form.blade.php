@@ -1,5 +1,7 @@
 @extends('layouts.settings')
 
+@use('App\Support\Retention')
+
 @section('title', ($check->exists ? $check->name : 'Add a check').' — '.config('app.name'))
 
 @section('crumbs')
@@ -20,6 +22,12 @@
         $bytes >= 1024 ** 2 => [round($bytes / 1024 ** 2, 3), 'MB'],
         default => [round($bytes / 1024, 3), 'KB'],
     };
+    $often = old('every', $check->every);
+    $at = preg_match('/^\d\d:\d\d$/', (string) old('at')) ? old('at') : $check->at;
+    [$ageValue, $ageUnit] = $check->max_age_hours === null ? ['', 'hours'] : Retention::split($check->max_age_hours);
+    if ($ageUnit === 'months') {
+        [$ageValue, $ageUnit] = [intdiv($check->max_age_hours, 24), 'days'];
+    }
 @endphp
 
 <div class="page-head">
@@ -29,7 +37,7 @@
     </div>
 </div>
 
-<form method="POST" action="{{ $check->exists ? route('backup-checks.update', $check) : route('backup-checks.store') }}" class="card">
+<form method="POST" action="{{ $check->exists ? route('backup-checks.update', $check) : route('backup-checks.store') }}" class="card" data-schedule-form>
     @csrf
     @if ($check->exists) @method('PUT') @endif
 
@@ -92,12 +100,16 @@
             @error('min_files') <p class="field-error">{{ $message }}</p> @enderror
         </div>
         <div class="field">
-            <label for="max_age_hours">The newest file at most this old</label>
+            <label for="max_age">The newest file at most this old</label>
             <div class="input-group">
-                <input type="number" id="max_age_hours" name="max_age_hours" value="{{ old('max_age_hours', $check->max_age_hours) }}" min="1" step="1" placeholder="Any age">
-                <span class="input-suffix">hours</span>
+                <input type="number" id="max_age" name="max_age" value="{{ old('max_age', $ageValue) }}" min="1" step="1" placeholder="Any age" inputmode="numeric">
+                <select name="max_age_unit" aria-label="Unit">
+                    @foreach ($ageUnits as $unit)
+                        <option value="{{ $unit }}" @selected(old('max_age_unit', $ageUnit) === $unit)>{{ $unit }}</option>
+                    @endforeach
+                </select>
             </div>
-            @error('max_age_hours') <p class="field-error">{{ $message }}</p> @enderror
+            @error('max_age') <p class="field-error">{{ $message }}</p> @enderror
         </div>
     </div>
     <label class="checkbox-inline">
@@ -112,30 +124,34 @@
             <label for="every">How often</label>
             <select id="every" name="every">
                 @foreach ($every as $value => $label)
-                    <option value="{{ $value }}" @selected(old('every', $check->every) === $value)>{{ $label }}</option>
+                    <option value="{{ $value }}" @selected($often === $value)>{{ $label }}</option>
                 @endforeach
             </select>
         </div>
-        <div class="field">
-            <label for="at">At</label>
-            <input type="time" id="at" name="at" value="{{ old('at', $check->at) }}" required>
-            <p class="field-hint">{{ config('app.timezone') }}. Leave the backup time to finish: a backup at 02:00 is checked at 08:00.</p>
-            @error('at') <p class="field-error">{{ $message }}</p> @enderror
-        </div>
-        <div class="field" data-show-if="every=weekly">
-            <label for="day">Day</label>
+        <div class="field" data-show-if="every=weekly" @if ($often !== 'weekly') hidden @endif>
+            <label for="day">On</label>
             <select id="day" name="day">
                 @foreach ($days as $value => $label)
                     <option value="{{ $value }}" @selected((int) old('day', $check->day) === $value)>{{ $label }}</option>
                 @endforeach
             </select>
         </div>
+        <div class="field" data-show-if="every=6h,12h,daily,weekly" @if ($often === 'hourly') hidden @endif>
+            <label for="at"><span data-show-if="every=daily,weekly" @if (in_array($often, ['6h', '12h'], true)) hidden @endif>At</span><span data-show-if="every=6h,12h" @if (! in_array($often, ['6h', '12h'], true)) hidden @endif>Starting at</span></label>
+            <input type="time" id="at" name="at" value="{{ $at }}" required>
+        </div>
+        <div class="field" data-show-if="every=hourly" @if ($often !== 'hourly') hidden @endif>
+            <label for="minute">At minute</label>
+            <input type="number" id="minute" name="minute" class="input-xs" value="{{ old('minute', (int) substr($at, 3)) }}" min="0" max="59" step="1" inputmode="numeric" required>
+        </div>
     </div>
+    @error('at') <p class="field-error">{{ $message }}</p> @enderror
+    <p class="field-hint"><span data-times hidden></span> Times are in {{ config('app.timezone') }}<span data-local="{{ now(config('app.timezone'))->utcOffset() }}"></span>. Leave the backup time to finish: one made at 02:00 is checked at 08:00.</p>
     <label class="checkbox-inline">
         <input type="checkbox" name="enabled" value="1" @checked(old('enabled', $check->enabled ?? true))>
         On
     </label>
-    <p class="field-hint">When it fails, the event “A backup check did not pass” of Settings → Notifications are sent: in the panel by default, by email or chat if you added them.</p>
+    <p class="field-hint">When it fails, the event “A backup check did not pass” of Settings → Notifications is sent: in the panel by default, by email or chat if you added them.</p>
 
     <div class="form-actions">
         <button type="submit" class="btn btn-primary">Save check</button>
@@ -157,3 +173,7 @@
     </section>
 @endif
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('js/schedule.js') }}?v={{ filemtime(public_path('js/schedule.js')) }}" defer></script>
+@endpush

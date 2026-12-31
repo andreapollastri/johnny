@@ -17,9 +17,9 @@ return [
     ['The date in the path', 'The day of the check, the day before (a backup made before midnight), or a week before.'],
     ['At least this size', 'Of the file, or of all the files of the folder or match.'],
     ['At least this many files', 'In the folder or match.'],
-    ['The newest file at most this old', 'In hours.'],
+    ['The newest file at most this old', 'In hours, days or weeks: 26 hours for a backup of every night.'],
     ['The newest archive opens', 'Download it to a temporary file, read it to the end, delete it.'],
-    ['How often, at', 'Every hour, 6 hours, 12 hours, day or week, at a time.'],
+    ['When', 'Every hour, at a minute; every 6 or 12 hours, starting at a time; every day, at a time; every week, on a day. The form says at what times that is.'],
 ]) ?>
 <p>A path alone checks that it exists. <em>Run now</em> runs a check at once.</p>
 
