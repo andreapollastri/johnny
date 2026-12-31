@@ -29,14 +29,22 @@ class FakeGarage extends GarageS3
     /** @var list<CommandInterface> */
     public array $sent = [];
 
+    /** @var list<string> names in the list of buckets */
+    public array $buckets = [];
+
     /** Called with each command before it is answered; what it throws is the answer. */
     public ?Closure $before = null;
 
     private ?S3Client $fake = null;
 
+    /** @var list<?string> the key each worker took, null for the panel's own */
+    public array $keysUsed = [];
+
     /** The queue workers' client is the same fake. */
-    public function internal(): static
+    public function internal(?array $credentials = null): static
     {
+        $this->keysUsed[] = $credentials['id'] ?? null;
+
         return $this;
     }
 
@@ -78,6 +86,7 @@ class FakeGarage extends GarageS3
             }
 
             return Create::promiseFor(new Result(match ($command->getName()) {
+                'ListBuckets' => ['Buckets' => array_map(fn (string $name) => ['Name' => $name], $this->buckets)],
                 'ListObjectsV2' => $this->page($command),
                 'DeleteObjects' => $this->delete(array_column($command['Delete']['Objects'], 'Key')),
                 'DeleteObject' => $this->delete([$command['Key']]),

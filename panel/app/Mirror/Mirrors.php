@@ -4,6 +4,9 @@ namespace App\Mirror;
 
 use App\Audit\Audit;
 use App\Models\BucketMirror;
+use App\Models\Operation;
+use App\Models\User;
+use App\Operations\Operations;
 use App\Services\JohnnyCliService;
 use App\Support\RuleSchedule;
 use Illuminate\Support\Facades\Process;
@@ -11,12 +14,13 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\Process\PhpExecutableFinder;
 
 /**
- * Turning mirrors on and off, from the bucket page and from the API. Runs and removals go to
- * `php artisan johnny:mirrors`, detached, because they take as long as the bucket is big.
+ * Turning mirrors on and off, from the bucket page and from the API. Runs go to `php artisan
+ * johnny:mirrors`, detached, because they take as long as the bucket is big; removals are operations
+ * of the queue workers.
  */
 class Mirrors
 {
-    public function __construct(private JohnnyCliService $johnny) {}
+    public function __construct(private JohnnyCliService $johnny, private MirrorRunner $runner, private Operations $operations) {}
 
     /**
      * @param  list<array{every: string, at: string, day: int, keep_days: int}>  $rules
@@ -62,23 +66,67 @@ class Mirrors
     }
 
     /**
-     * Turn the mirror off: its bucket, current copy and history are deleted, in the background.
+     * Turn the mirror off: its bucket goes, with the copy and the history. At once when it is empty;
+     * otherwise it is emptied in the background, and this returns the operation to follow.
      */
-    public function disable(BucketMirror $mirror): void
+    public function disable(BucketMirror $mirror, ?User $user = null): ?Operation
     {
-        $mirror->forceFill(['status' => BucketMirror::REMOVING])->save();
-        $this->launch(['--remove='.$mirror->bucket]);
+        // No run starts from here on, and one under way stops.
+        $mirror->forceFill(['status' => BucketMirror::REMOVING, 'message' => null])->save();
+
+        // Garage refuses to delete a bucket that has files; when it does not answer, the worker asks again.
+        if (! $this->runner->isCopying($mirror) && rescue(fn () => $this->johnny->deleteBucket($mirror->mirror_bucket)->successful()
+            || $this->johnny->bucketIsGone($mirror->mirror_bucket), false)) {
+            $this->deleted($mirror, $user);
+
+            return null;
+        }
+
+        return $this->operations->deleteMirror($mirror, $user);
     }
 
-    /** After the bucket itself was deleted. */
-    public function bucketDeleted(string $bucket): void
+    /** The bucket of the mirror is gone. */
+    public function deleted(BucketMirror $mirror, ?User $user): void
+    {
+        $mirror->delete();
+        $this->operations->bucketDeleted($mirror->mirror_bucket);
+        Audit::action('mirrors.deleted', null, ['bucket' => $mirror->bucket, 'mirror' => $mirror->mirror_bucket], $user);
+    }
+
+    /**
+     * After the bucket itself was deleted.
+     *
+     * @return ?string what happens to its mirror, when it had one
+     */
+    public function bucketDeleted(string $bucket, ?User $user = null): ?string
     {
         $mirror = BucketMirror::query()->where('bucket', $bucket)->first();
-
-        if ($mirror !== null) {
-            Audit::action('mirrors.removed-with-bucket', $mirror);
-            $this->disable($mirror);
+        if ($mirror === null) {
+            return null;
         }
+
+        Audit::action('mirrors.removed-with-bucket', $mirror);
+
+        return $this->disable($mirror, $user) === null
+            ? "Its mirror, {$mirror->mirror_bucket}, was deleted with it."
+            : "Its mirror, {$mirror->mirror_bucket}, is being emptied and deleted in the background.";
+    }
+
+    /**
+     * Mirrors being deleted by nobody: the process that did it before 2.6.1 died, or the operation was
+     * never written. One that failed or was stopped has its operation, and waits for "Try again".
+     */
+    public function resumeRemovals(): int
+    {
+        $resumed = 0;
+        foreach (BucketMirror::query()->where('status', BucketMirror::REMOVING)->where('updated_at', '<', now()->subMinute())->get() as $mirror) {
+            if (Operation::query()->where('type', Operation::MIRROR)->where('bucket', $mirror->mirror_bucket)->where('created_at', '>=', $mirror->created_at)->doesntExist()) {
+                $this->operations->deleteMirror($mirror, null);
+                $resumed++;
+            }
+        }
+
+        return $resumed;
     }
 
     /**

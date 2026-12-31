@@ -8,6 +8,7 @@ use App\Models\Operation;
 use App\Notify\Alert;
 use App\Notify\Notifier;
 use App\Operations\Tasks\BuildZip;
+use App\Operations\Tasks\DeleteMirror;
 use App\Operations\Tasks\DeleteObjects;
 use App\Operations\Tasks\EmptyBucket;
 use App\Operations\Tasks\ExtractZip;
@@ -32,6 +33,7 @@ class OperationRunner
 
     private const array TASKS = [
         Operation::EMPTY => EmptyBucket::class,
+        Operation::MIRROR => DeleteMirror::class,
         Operation::DELETE => DeleteObjects::class,
         Operation::ZIP => BuildZip::class,
         Operation::EXTRACT => ExtractZip::class,
@@ -221,8 +223,8 @@ class OperationRunner
                 $operation->bucket,
             ));
         } elseif ($operation->status === Operation::FAILED) {
-            // An emptying concerns whoever follows the bucket; anything else, who asked for it.
-            $everyone = $operation->type === Operation::EMPTY || $operation->user_id === null;
+            // An emptying concerns whoever follows the bucket, a mirror every admin; the rest, who asked.
+            $everyone = in_array($operation->type, [Operation::EMPTY, Operation::MIRROR], true) || $operation->user_id === null;
             Notifier::send(new Alert(
                 'operation.failed', "Failed: {$operation->title()}", (string) $operation->message,
                 route('operations.index', [], false), $context,
@@ -233,7 +235,7 @@ class OperationRunner
                 'operation.completed',
                 $operation->type === Operation::ZIP ? "Ready: {$operation->title()}" : "Done: {$operation->title()}",
                 (string) $operation->message,
-                $operation->type === Operation::ZIP
+                in_array($operation->type, [Operation::ZIP, Operation::MIRROR], true)
                     ? route('operations.index', [], false)
                     : route('buckets.show', array_filter(['bucket' => $operation->bucket, 'prefix' => $operation->payload['prefix'] ?? '']), false),
                 $context, null, $operation->user_id,
@@ -245,6 +247,7 @@ class OperationRunner
     {
         return $operation->items_done === 0 ? 'Stopped before anything was done.' : match ($operation->type) {
             Operation::ZIP => 'Stopped.',
+            Operation::MIRROR => 'Stopped: '.number_format($operation->items_done).' '.Str::plural('object', $operation->items_done).' already deleted. The others are still in it, to be read only.',
             Operation::EXTRACT => 'Stopped: '.number_format($operation->items_done).' '.Str::plural('file', $operation->items_done).' already extracted stay in the bucket.',
             default => 'Stopped: '.number_format($operation->items_done).' '.Str::plural('object', $operation->items_done).' already deleted.',
         };

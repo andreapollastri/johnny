@@ -1190,7 +1190,10 @@ paths:
     delete:
       tags: [Buckets]
       summary: Delete bucket
-      description: The bucket must be empty. The `default` bucket is protected.
+      description: |
+        The bucket must be empty. The `default` bucket is protected. Its mirror goes with it: emptied, copy and history,
+        and deleted in the background. Until then `GET /api/buckets/{bucket}/mirror` answers with the status `removing`,
+        then `404`.
       responses:
         '204':
           description: Deleted
@@ -2361,7 +2364,9 @@ paths:
     delete:
       tags: [Mirrors]
       summary: Turn the mirror off
-      description: Deletes `<bucket>-mirror` with its copy and all its history, in the background.
+      description: |
+        Empties and deletes `<bucket>-mirror`, with its copy and all its history, in the background: its status is
+        `removing` until it is gone, then `GET` answers `404`. An empty one goes at once.
       responses:
         '202':
           description: Being deleted

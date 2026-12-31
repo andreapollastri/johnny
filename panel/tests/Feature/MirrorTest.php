@@ -366,36 +366,6 @@ class MirrorTest extends TestCase
         Process::assertRanTimes(fn (PendingProcess $p) => str_contains(implode(' ', (array) $p->command), 'rclone sync'), 1);
     }
 
-    public function test_turning_it_off_or_deleting_the_bucket_removes_the_mirror(): void
-    {
-        $this->fakeCli();
-        $mirror = $this->mirror();
-        $this->actingAs($this->admin)->withSession(['auth.password_confirmed_at' => time()]);
-
-        $this->delete('/buckets/media/mirror')->assertRedirect('/buckets/media?tab=mirror');
-        $this->assertSame(BucketMirror::REMOVING, $mirror->fresh()->status);
-        Process::assertRan(fn (PendingProcess $p) => str_contains(implode(' ', (array) $p->command), "johnny:mirrors '--remove=media'"));
-
-        // The background command empties and deletes the mirror bucket.
-        $this->fakeCli(['rclone purge' => Process::result()]);
-        $this->artisan('johnny:mirrors', ['--remove' => 'media'])->assertSuccessful();
-        Process::assertRan(fn (PendingProcess $p) => implode(' ', (array) $p->command) === 'rclone purge J:media-mirror');
-        $this->assertJohnnyRan(['bucket', 'delete', '--yes', 'media-mirror']);
-        $this->assertSame(0, BucketMirror::query()->count());
-    }
-
-    public function test_deleting_a_mirrored_bucket_deletes_its_mirror(): void
-    {
-        $this->fakeCli();
-        $mirror = $this->mirror();
-        $this->actingAs($this->admin);
-
-        $this->delete('/buckets/media')->assertRedirect('/buckets');
-
-        $this->assertSame(BucketMirror::REMOVING, $mirror->fresh()->status);
-        Process::assertRan(fn (PendingProcess $p) => str_contains(implode(' ', (array) $p->command), "johnny:mirrors '--remove=media'"));
-    }
-
     public function test_imports_into_a_mirror_are_refused(): void
     {
         $this->fakeCli();

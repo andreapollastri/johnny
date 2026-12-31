@@ -6,10 +6,9 @@
     $rows = old('rules', $mirror?->rules ?? BucketMirror::DEFAULT_RULES);
     // The rules there are, and one empty row to add another.
     $rows = array_values(array_pad(array_values((array) $rows), min(BucketMirror::MAX_RULES, count((array) $rows) + 1), []));
-    $removing = $mirror?->status === BucketMirror::REMOVING;
 @endphp
 
-@if ($mirror && $mirror->isFrozen())
+@if ($mirror && $mirror->isFrozen() && ! $removing)
     <div class="flash flash-err" role="alert">
         <span>
             <strong>The mirror is frozen.</strong> {{ $mirror->frozen_reason }}
@@ -37,13 +36,7 @@
         </form>
     </section>
 @elseif ($removing)
-    <section class="card">
-        <h2>The mirror is being deleted</h2>
-        <p class="card-sub"><code>{{ $mirror->mirror_bucket }}</code>, its copy and its history are being deleted. Reload the page in a moment.</p>
-        @if ($mirror->message)
-            <p class="muted">{{ $mirror->message }}</p>
-        @endif
-    </section>
+    @include('buckets.partials.mirror-removal', ['mirrorBucket' => $mirror->mirror_bucket])
 @else
     @php
         $stats = $mirror->stats ?? [];
@@ -120,7 +113,7 @@
         @endif
         <form method="POST" action="{{ route('mirrors.destroy', $bucket) }}" class="danger-row"
               data-confirm-title="Turn off the mirror of {{ $bucket }}?" data-confirm-label="Turn off and delete" data-confirm-danger data-confirm-type="{{ $mirror->mirror_bucket }}"
-              data-confirm="{{ $mirror->mirror_bucket }} is deleted, with its copy and all its history. {{ $bucket }} is not touched. This cannot be undone.">
+              data-confirm="{{ $mirror->mirror_bucket }} is emptied and deleted, with its copy and all its history, in the background. {{ $bucket }} is not touched.{{ $mirror->isFrozen() ? ' The mirror is frozen, because many files went at once: check that you do not need them.' : '' }} This cannot be undone.">
             @csrf
             @method('DELETE')
             <div>

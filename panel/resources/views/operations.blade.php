@@ -12,7 +12,7 @@
 <div class="page-head">
     <div>
         <h1 class="page-title">Operations</h1>
-        <p class="page-sub">Long work on the files of a bucket: emptying it, deleting folders, preparing and extracting ZIPs. It runs on the server: you can close the page, and a notification says when it ends.</p>
+        <p class="page-sub">Long work on the files of a bucket: emptying it, deleting folders or its mirror, preparing and extracting ZIPs. It runs on the server: you can close the page, and a notification says when it ends.</p>
     </div>
 </div>
 
@@ -55,7 +55,11 @@
             @endphp
             <tr @if ($active) data-operation="{{ $operation->id }}" data-reload @endif>
                 <td>
-                    <a href="{{ route('buckets.show', array_filter(['bucket' => $operation->bucket, 'prefix' => $operation->payload['prefix'] ?? ''])) }}" class="cell-main">{{ $operation->title() }}</a>
+                    @if ($operation->hasBucket())
+                        <a href="{{ route('buckets.show', array_filter(['bucket' => $operation->bucket, 'prefix' => $operation->payload['prefix'] ?? ''])) }}" class="cell-main">{{ $operation->title() }}</a>
+                    @else
+                        <span class="cell-main">{{ $operation->title() }}</span>
+                    @endif
                     @if ($isAdmin)
                         <span class="cell-sub">Started by {{ $operation->user?->name ?? 'the command line' }}</span>
                     @endif
@@ -90,17 +94,19 @@
                             <a href="{{ route('operations.download', $operation) }}" class="btn btn-primary btn-sm">Download</a>
                         @elseif ($operation->result['stream'] ?? false)
                             <a href="{{ $operation->streamUrl() }}" class="btn btn-sm">Download directly</a>
-                        @elseif ($operation->canRetry() && ($isAdmin || $operation->type !== Operation::EMPTY))
+                        @elseif ($operation->canRetry() && ($isAdmin || ! $operation->isForAdmins()))
                             <form method="POST" action="{{ route('operations.retry', $operation) }}" class="inline-form">
                                 @csrf
                                 <button type="submit" class="btn btn-sm">Try again</button>
                             </form>
                         @endif
-                        <form method="POST" action="{{ route('operations.destroy', $operation) }}" class="inline-form">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-ghost btn-sm" aria-label="Remove {{ $operation->title() }} from the list">Remove</button>
-                        </form>
+                        @unless ($unfinishedMirrors->contains($operation->id))
+                            <form method="POST" action="{{ route('operations.destroy', $operation) }}" class="inline-form">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-ghost btn-sm" aria-label="Remove {{ $operation->title() }} from the list">Remove</button>
+                            </form>
+                        @endunless
                     @endif
                 </td>
             </tr>

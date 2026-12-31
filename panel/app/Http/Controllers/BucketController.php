@@ -76,6 +76,7 @@ class BucketController extends Controller
             'mirrorOf' => BucketMirror::mirrorBuckets(),
             'mirrored' => array_flip(BucketMirror::mirrorBuckets()),
             'publicBuckets' => PublicBucket::query()->pluck('bucket')->flip()->all(),
+            'removing' => BucketMirror::query()->where('status', BucketMirror::REMOVING)->pluck('mirror_bucket')->flip()->map(fn () => true)->all(),
             'frozen' => BucketMirror::query()->whereNotNull('frozen_at')->pluck('mirror_bucket')->flip()->map(fn () => true)->all(),
         ]);
     }
@@ -170,6 +171,9 @@ class BucketController extends Controller
             }
         }
 
+        $mirrorOf = BucketMirror::mirrorBuckets()[$bucket] ?? null;
+        $mirror = BucketMirror::query()->where('bucket', $mirrorOf ?? $bucket)->first();
+
         return view('buckets.show', [
             'bucket' => $bucket,
             'tab' => $tab,
@@ -186,8 +190,13 @@ class BucketController extends Controller
             'globalKeys' => $globalKeys,
             'scopes' => KeyScopes::all(),
             'isProtected' => in_array($bucket, JohnnyCliService::PROTECTED_BUCKETS, true),
-            'mirrorOf' => BucketMirror::mirrorBuckets()[$bucket] ?? null,
-            'mirror' => $request->user()->isAdmin() ? BucketMirror::query()->where('bucket', $bucket)->first() : null,
+            'mirrorOf' => $mirrorOf,
+            'mirror' => $mirrorOf === null && $request->user()->isAdmin() ? $mirror : null,
+            // A mirror whose bucket is gone (deleted from the CLI or an S3 client): it can be deleted from its own page.
+            'isOrphan' => $mirrorOf !== null && $this->johnny->bucketIsGone($mirrorOf),
+            'removing' => $mirror?->status === BucketMirror::REMOVING,
+            'removal' => $mirror?->status === BucketMirror::REMOVING
+                ? Operation::query()->where('type', Operation::MIRROR)->where('bucket', $mirror->mirror_bucket)->latest('id')->first() : null,
             'usage' => $usage,
             'cors' => $cors,
             'lifecycle' => $lifecycle,
@@ -263,7 +272,7 @@ class BucketController extends Controller
             : redirect()->route('buckets.show', ['bucket' => $bucket, 'tab' => 'settings', 'section' => 'danger']);
     }
 
-    public function destroy(string $bucket): RedirectResponse
+    public function destroy(Request $request, string $bucket): RedirectResponse
     {
         if (in_array($bucket, JohnnyCliService::PROTECTED_BUCKETS, true)) {
             return back()->withErrors(['error' => "The \"{$bucket}\" bucket is protected and cannot be deleted."]);
@@ -277,11 +286,11 @@ class BucketController extends Controller
 
         // Nobody is assigned a bucket that is gone, and its mirror goes with it.
         DB::table('bucket_user')->where('bucket', $bucket)->delete();
-        $this->mirrors->bucketDeleted($bucket);
+        $mirror = $this->mirrors->bucketDeleted($bucket, $request->user());
         app(PublicBuckets::class)->bucketDeleted($bucket);
         app(Operations::class)->bucketDeleted($bucket);
 
-        return redirect()->route('buckets.index')->with('status', "Bucket \"{$bucket}\" deleted.");
+        return redirect()->route('buckets.index')->with('status', trim("Bucket \"{$bucket}\" deleted. {$mirror}"));
     }
 
     /**

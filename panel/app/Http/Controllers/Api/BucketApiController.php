@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Mirror\Mirrors;
+use App\Operations\Operations;
 use App\Public\PublicBuckets;
 use App\Services\GarageS3;
 use App\Services\JohnnyCliService;
@@ -108,7 +109,7 @@ class BucketApiController extends Controller
         ]);
     }
 
-    public function destroy(string $bucket): JsonResponse|Response
+    public function destroy(Request $request, string $bucket): JsonResponse|Response
     {
         if (in_array($bucket, JohnnyCliService::PROTECTED_BUCKETS, true)) {
             return response()->json([
@@ -125,8 +126,9 @@ class BucketApiController extends Controller
         }
 
         DB::table('bucket_user')->where('bucket', $bucket)->delete();
-        app(Mirrors::class)->bucketDeleted($bucket);
+        app(Mirrors::class)->bucketDeleted($bucket, $request->user());
         app(PublicBuckets::class)->bucketDeleted($bucket);
+        app(Operations::class)->bucketDeleted($bucket);
 
         return response()->noContent();
     }

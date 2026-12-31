@@ -30,6 +30,7 @@ class OperationController extends Controller
     {
         return view('operations', [
             'operations' => Operation::query()->visibleTo($request->user())->with('user')->latest('id')->paginate(25),
+            'unfinishedMirrors' => $this->operations->unfinishedMirrors()->pluck('id'),
             'workersAlive' => Workers::alive(),
             'isAdmin' => $request->user()->isAdmin(),
         ]);
@@ -83,7 +84,7 @@ class OperationController extends Controller
     public function retry(Request $request, Operation $operation): JsonResponse|RedirectResponse
     {
         $this->authorizeFor($request, $operation);
-        abort_if($operation->type === Operation::EMPTY && ! $request->user()->isAdmin(), 403);
+        abort_if($operation->isForAdmins() && ! $request->user()->isAdmin(), 403);
 
         try {
             $started = $this->operations->retry($operation);
@@ -128,6 +129,9 @@ class OperationController extends Controller
 
         if ($operation->isActive()) {
             return back()->withErrors(['error' => 'Stop the operation before removing it from the list.']);
+        }
+        if ($this->operations->unfinishedMirrors()->whereKey($operation->id)->exists()) {
+            return back()->withErrors(['error' => 'This mirror is not deleted yet: try again, and it leaves the list when it is.']);
         }
         $operation->delete();
 

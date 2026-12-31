@@ -44,6 +44,9 @@ class Operation extends Model
     /** Every object of a bucket, deleted from Settings → Danger zone (or the command). */
     public const string EMPTY = 'empty';
 
+    /** The mirror of a bucket that was deleted, or no longer mirrored: its objects, then the bucket itself. */
+    public const string MIRROR = 'mirror';
+
     /** Files and folders selected in the file browser. */
     public const string DELETE = 'delete';
 
@@ -129,7 +132,13 @@ class Operation extends Model
 
     public function isDeletion(): bool
     {
-        return in_array($this->type, [self::EMPTY, self::DELETE], true);
+        return in_array($this->type, [self::EMPTY, self::MIRROR, self::DELETE], true);
+    }
+
+    /** On a whole bucket: only an admin starts it, or starts it again. */
+    public function isForAdmins(): bool
+    {
+        return in_array($this->type, [self::EMPTY, self::MIRROR], true);
     }
 
     /** Can be started again: it stopped before the end, and what it works on is still there. */
@@ -162,6 +171,12 @@ class Operation extends Model
             && ($this->expires_at?->isFuture() ?? false) && is_file($this->zipPath());
     }
 
+    /** Whether its bucket is still there to be opened, as far as the operation knows. */
+    public function hasBucket(): bool
+    {
+        return $this->type !== self::MIRROR || $this->status !== self::COMPLETED;
+    }
+
     /** "media" or "media/docs/": where it works. */
     public function location(): string
     {
@@ -179,6 +194,7 @@ class Operation extends Model
 
         return match ($this->type) {
             self::EMPTY => "Empty {$this->bucket}",
+            self::MIRROR => "Delete {$this->bucket}",
             self::DELETE => "Delete {$what} from {$this->location()}",
             self::ZIP => 'ZIP of '.($count > 0 ? "{$what} from {$this->location()}" : $this->location()),
             self::EXTRACT => 'Extract '.($this->payload['name'] ?? 'a ZIP')." into {$this->location()}",

@@ -210,12 +210,12 @@
         @endif
         <form method="POST" action="{{ route('buckets.destroy', $bucket) }}" class="danger-row"
               data-confirm-title="Delete {{ $bucket }}?" data-confirm-label="Delete the bucket" data-confirm-danger data-confirm-type="{{ $bucket }}"
-              data-confirm="The bucket must be empty. Its keys keep existing; they only lose this bucket.{{ $mirror ? ' Its mirror, '.$mirror->mirror_bucket.', is deleted with it, history included.' : '' }}">
+              data-confirm="The bucket must be empty. Its keys keep existing; they only lose this bucket.{{ $mirror ? ' Its mirror, '.$mirror->mirror_bucket.', goes with it: copy and history are deleted in the background.'.($mirror->isFrozen() ? ' That mirror is frozen, because many files went at once: check that you do not need them.' : '') : '' }}">
             @csrf
             @method('DELETE')
             <div>
                 <h3>Delete this bucket</h3>
-                <p>Once it is empty. Its keys keep existing; they only lose this bucket. @if ($mirror) Its mirror goes with it. @endif</p>
+                <p>Once it is empty. Its keys keep existing; they only lose this bucket. @if ($mirror) Its mirror, <code>{{ $mirror->mirror_bucket }}</code>, is emptied and deleted with it. @endif</p>
             </div>
             <button type="submit" class="btn btn-danger">Delete bucket</button>
         </form>
