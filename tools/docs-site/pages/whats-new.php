@@ -12,6 +12,7 @@ return [
 
 <h3 id="v2-5">New in 2.5</h3>
 <div class="defs">
+  <dl><dt>Force stop</dt><dd>Admins can <a href="/docs/transfers/#running">stop a stuck transfer</a> from the panel or the API.</dd></dl>
   <dl><dt>PHP, always the newest</dt><dd>New servers and existing ones run the panel on the newest PHP it supports, 8.6 today, and move to the next ones with the nightly updates, checking the panel before the switch. See <a href="/docs/updates/#php">PHP</a>.</dd></dl>
   <dl><dt>The panel changes the server again</dt><dd>Making a bucket public, the channel and the automatic updates failed from the panel, whose PHP service cannot write to <code>/etc</code>. They now run outside it, and a change of domains cut short is really put back.</dd></dl>
   <dl><dt>Wrong passwords told apart</dt><dd>Decrypting an OpenSSL file with a wrong password could give back noise as if it were the file. The panel now looks at what came out. See <a href="/docs/buckets/#decrypt">Encrypted files</a>.</dd></dl>
