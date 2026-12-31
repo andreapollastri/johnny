@@ -2,6 +2,13 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.5.4 — 2026-12-31
+
+- **Download** in the file browser streams a ZIP of the current folder and its subfolders across all pages. At the root it downloads the whole bucket. A name filter also applies to the ZIP.
+- **Empty bucket** in **Settings → Danger zone** lets admins permanently delete all files and folders after typing the bucket name. The bucket, access keys and settings stay in place. The panel command `php artisan johnny:bucket-empty BUCKET` does the same. Neither action can empty the protected default bucket or a mirror.
+
+No migrations.
+
 ## 2.5.3 — 2026-12-31
 
 In **Transfers → Out**, enter `*` in **Bucket on Johnny** to back up all buckets. Johnny always excludes mirror buckets, even when selected by name. Each bucket gets its own folder at the destination. Scheduled exports pick up new buckets automatically on the next run. No migrations.

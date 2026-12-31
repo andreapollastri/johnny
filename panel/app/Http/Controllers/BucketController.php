@@ -9,6 +9,7 @@ use App\Mirror\Mirrors;
 use App\Models\BucketMirror;
 use App\Models\PublicBucket;
 use App\Public\PublicBuckets;
+use App\Services\BucketEmptier;
 use App\Services\GarageS3;
 use App\Services\GlobalKeys;
 use App\Services\JohnnyCliService;
@@ -235,6 +236,21 @@ class BucketController extends Controller
         $this->johnny->ensureDefaultSystemKeysOnBucket($name);
 
         return redirect()->route('buckets.show', $name)->with('status', "Bucket \"{$name}\" created.");
+    }
+
+    public function emptyBucket(Request $request, string $bucket, BucketEmptier $emptier): JsonResponse
+    {
+        $request->validate(['confirmation' => ['required', 'string', Rule::in([$bucket])]], [
+            'confirmation.in' => 'Type the exact bucket name to confirm.',
+        ]);
+
+        try {
+            return response()->json($emptier->batch($bucket));
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 403);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 502);
+        }
     }
 
     public function destroy(string $bucket): RedirectResponse

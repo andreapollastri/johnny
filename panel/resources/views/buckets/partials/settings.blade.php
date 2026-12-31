@@ -183,6 +183,33 @@
             <button type="button" class="btn btn-danger" disabled>Delete bucket</button>
         </div>
     @else
+        <div class="danger-row">
+            <div>
+                <h3>Empty this bucket</h3>
+                <p>Permanently delete all files and folders. The bucket, its settings and access keys stay in place.</p>
+                <p id="empty-status" role="status" aria-live="polite"></p>
+            </div>
+            <button type="button" class="btn btn-danger" data-dialog-open="#empty-bucket">Empty bucket</button>
+        </div>
+        <dialog id="empty-bucket" aria-labelledby="empty-title">
+            <form method="dialog" data-empty-url="{{ route('buckets.empty', $bucket) }}">
+                <div class="dialog-body">
+                    <h2 class="dialog-title" id="empty-title">Empty {{ $bucket }}?</h2>
+                    <p>This cannot be undone. Pause uploads and syncs first. Keep this page open until the bucket is empty.</p>
+                    <div class="field mt-3">
+                        <label for="empty-confirmation">Type <strong>{{ $bucket }}</strong> to confirm</label>
+                        <input type="text" name="confirmation" id="empty-confirmation" data-expected="{{ $bucket }}" required autocomplete="off" spellcheck="false" autofocus>
+                    </div>
+                </div>
+                <div class="dialog-actions">
+                    <button type="button" class="btn" data-dialog-close>Cancel</button>
+                    <button type="submit" class="btn btn-danger" disabled>Delete all files and folders</button>
+                </div>
+            </form>
+        </dialog>
+        @push('scripts')
+            <script src="{{ asset('js/empty-bucket.js') }}?v={{ filemtime(public_path('js/empty-bucket.js')) }}" defer></script>
+        @endpush
         <form method="POST" action="{{ route('buckets.destroy', $bucket) }}" class="danger-row"
               data-confirm-title="Delete {{ $bucket }}?" data-confirm-label="Delete the bucket" data-confirm-danger data-confirm-type="{{ $bucket }}"
               data-confirm="The bucket must be empty. Its keys keep existing; they only lose this bucket.{{ $mirror ? ' Its mirror, '.$mirror->mirror_bucket.', is deleted with it, history included.' : '' }}">

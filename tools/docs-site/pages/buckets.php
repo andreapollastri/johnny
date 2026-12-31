@@ -29,6 +29,7 @@ return [
 <h2 id="objects">Objects: the file browser</h2>
 <?= shot('objects', 'The Objects tab of media-library in the folder photos/2026: a filter, New folder and Upload, then folders 09 and 10 and six files with size, date and Download') ?>
 <ul>
+  <li><strong>Download</strong> in the top right streams a ZIP of the open folder, including nested files and empty folders across all pages. The ZIP starts at the current level. To download the whole bucket, go to the root and clear the name filter. A filter includes matching files and everything below matching folders.</li>
   <li><strong>Folders</strong> — S3 has none, only names with slashes; the browser shows them as folders, with a path you can click back through. <em>New folder</em> creates an empty one.</li>
   <li><strong>Upload</strong> — the button, or drag and drop of files and whole folders onto the list. The browser sends each file in chunks smaller than PHP’s own limits (8 MB at most), so uploads work on a stock <code>php.ini</code> and a file is limited only by the disk. Pieces of uploads that never finish are removed after a day.</li>
   <li><strong>Extract ZIP</strong> — choose one or more ZIP files to unpack into the current folder. Johnny keeps the folder structure and overwrites objects with matching paths. It leaves other files alone and discards the archive. Each ZIP can contain up to 5,000 entries and 2 GiB of uncompressed data. Password-protected archives are unsupported. If an upload stops partway through, objects already written stay in the bucket. Use <strong>Upload</strong> to store the ZIP itself.</li>
@@ -84,6 +85,9 @@ return [
 <h3 id="cors">Browser access (CORS)</h3>
 <p>Needed only when a web page talks to the bucket straight from the browser — for example an upload with a presigned URL. Server-side clients ignore it. List the websites allowed, one origin per line without a path (<code>*</code> allows any), and tick the methods: <code>GET</code>, <code>HEAD</code>, <code>PUT</code>, <code>POST</code>, <code>DELETE</code>. An empty list removes the rule.</p>
 
+<h3 id="empty">Empty a bucket</h3>
+<p>Pause uploads and syncs first. In <em>Settings → Danger zone</em>, admins can choose <em>Empty bucket</em> and type the bucket name to confirm. This permanently deletes all files and folders in batches of up to 1,000 objects. The bucket, its access keys and its settings stay in place. The protected <code>default</code> bucket and mirrors cannot be emptied.</p>
+<p>Keep the page open until Johnny confirms the bucket is empty. If interrupted, check the remaining files and run it again. Completed deletions cannot be undone.</p>
 <h3 id="delete">Delete a bucket</h3>
 <p>Admins can delete a bucket once it is empty, from the <em>Danger zone</em>, typing its name to confirm. Its keys keep existing; they only lose this bucket. Its <a href="/docs/mirrors/">mirror</a> is deleted with it, and a <a href="/docs/public-buckets/">public</a> bucket stops answering.</p>
 

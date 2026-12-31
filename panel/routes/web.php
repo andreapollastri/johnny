@@ -148,6 +148,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/buckets', [BucketController::class, 'index'])->name('buckets.index');
     Route::post('/buckets', [BucketController::class, 'store'])->middleware('admin')->name('buckets.store');
     Route::delete('/buckets/{bucket}', [BucketController::class, 'destroy'])->middleware(['admin', 'not-mirror'])->name('buckets.destroy');
+    Route::delete('/buckets/{bucket}/settings/contents', [BucketController::class, 'emptyBucket'])->middleware(['admin', 'not-mirror'])->name('buckets.empty');
     Route::post('/buckets/{bucket}/settings/quotas', [BucketSettingsController::class, 'quotas'])->middleware(['admin', 'not-mirror'])->name('buckets.quotas');
 
     // Public buckets: anyone reads them over HTTPS, on Johnny's address or a domain of their own. For admins.
@@ -178,6 +179,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/buckets/{bucket}/objects', [ObjectController::class, 'store'])->middleware('not-mirror')->name('objects.store');
         Route::post('/buckets/{bucket}/objects/chunks', [ObjectController::class, 'chunk'])->middleware('not-mirror')->name('objects.chunk');
         Route::post('/buckets/{bucket}/folders', [ObjectController::class, 'storeFolder'])->middleware('not-mirror')->name('objects.folder');
+        Route::get('/buckets/{bucket}/objects/archive', [ObjectController::class, 'archive'])->name('objects.archive');
         Route::get('/buckets/{bucket}/objects/download', [ObjectController::class, 'download'])->name('objects.download');
         Route::post('/buckets/{bucket}/objects/decrypt', [DecryptController::class, 'store'])->middleware('throttle:20,1')->name('objects.decrypt');
         Route::get('/buckets/{bucket}/objects/info', [ObjectController::class, 'info'])->name('objects.info');

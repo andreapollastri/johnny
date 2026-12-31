@@ -68,6 +68,17 @@ class GarageS3Test extends TestCase
         $this->assertSame('archive/a.txt', $this->sent[0]['Key']);
     }
 
+    public function test_recursive_pages_include_markers_and_forward_the_cursor_without_a_delimiter(): void
+    {
+        $garage = $this->garage([new Result(['Contents' => [['Key' => 'docs/empty/']]])]);
+        $this->assertSame([['Key' => 'docs/empty/']], $garage->recursivePage('media', 'docs/', 'next')['Contents']);
+        $this->assertSame('ListObjectsV2', $this->sent[0]->getName());
+        $this->assertSame('docs/', $this->sent[0]['Prefix']);
+        $this->assertSame('next', $this->sent[0]['ContinuationToken']);
+        $this->assertSame(1000, $this->sent[0]['MaxKeys']);
+        $this->assertNull($this->sent[0]['Delimiter']);
+    }
+
     public function test_many_objects_are_deleted_a_thousand_per_request(): void
     {
         $keys = array_map(fn (int $i) => "logs/{$i}.log", range(1, 2500));

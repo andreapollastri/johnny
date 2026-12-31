@@ -1,4 +1,4 @@
-# Johnny 2.5.3 — the documentation
+# Johnny 2.5.4 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -451,6 +451,8 @@ The Usage tab, for everyone who has the bucket: the size and the number of objec
 
 Objects: the file browser
 
+ Download in the top right streams a ZIP of the open folder, including nested files and empty folders across all pages. The ZIP starts at the current level. To download the whole bucket, go to the root and clear the name filter. A filter includes matching files and everything below matching folders.
+
  Folders — S3 has none, only names with slashes; the browser shows them as folders, with a path you can click back through. New folder creates an empty one.
 
  Upload — the button, or drag and drop of files and whole folders onto the list. The browser sends each file in chunks smaller than PHP’s own limits (8 MB at most), so uploads work on a stock php.ini and a file is limited only by the disk. Pieces of uploads that never finish are removed after a day.
@@ -523,6 +525,12 @@ Example: a server uploads backups/2026-12-12.tar.gz every night; Delete objects 
 Browser access (CORS)
 
 Needed only when a web page talks to the bucket straight from the browser — for example an upload with a presigned URL. Server-side clients ignore it. List the websites allowed, one origin per line without a path (* allows any), and tick the methods: GET, HEAD, PUT, POST, DELETE. An empty list removes the rule.
+
+Empty a bucket
+
+Pause uploads and syncs first. In Settings → Danger zone, admins can choose Empty bucket and type the bucket name to confirm. This permanently deletes all files and folders in batches of up to 1,000 objects. The bucket, its access keys and its settings stay in place. The protected default bucket and mirrors cannot be emptied.
+
+Keep the page open until Johnny confirms the bucket is empty. If interrupted, check the remaining files and run it again. Completed deletions cannot be undone.
 
 Delete a bucket
 
@@ -612,6 +620,7 @@ Run as the PHP-FPM user, from the panel:
 CommandWhat it does
 php artisan johnny:admin EMAIL PASSWORDCreate a panel account, or set a new password for one
 php artisan johnny:api-token EMAIL --name=NAMECreate an API token for an account and print it
+php artisan johnny:bucket-empty BUCKET [--force]Permanently delete all files and folders while keeping the bucket. Pause uploads and syncs first. --force skips the name prompt. Protected buckets and mirrors are always excluded.
 php artisan johnny:keys:apply [--all]Grant the keys for all buckets on new buckets (--all: on every bucket again)
 php artisan johnny:passkeys:forgetRemove every passkey: run by johnny domains once the panel has moved to another domain, where they no longer work
 
@@ -1014,7 +1023,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own server: buckets, keys, mirrors no key can erase, backup checks, alerts, public buckets and an audit log, in a clean web panel with a JSON API. Open source, one script to install, nothing to rent.
 
-v2.5.3Public buckets, usage charts, mirrors no key can erase
+v2.5.4Public buckets, usage charts, mirrors no key can erase
  Your own S3on one server.
 
  Johnny turns a server of yours into S3-compatible object storage: Garage underneath, HTTPS, backups, mirrors and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — your tools keep working, your data stays in the country you pick, and nothing is billed per gigabyte.

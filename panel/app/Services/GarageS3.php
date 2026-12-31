@@ -66,6 +66,27 @@ class GarageS3
         return $out;
     }
 
+    /** One recursive page, including empty folder markers. No delimiter or overall object limit. */
+    public function recursivePage(string $bucket, string $prefix = '', ?string $token = null): Result
+    {
+        $params = ['Bucket' => $bucket, 'Prefix' => $prefix, 'MaxKeys' => self::DELETE_BATCH];
+        if ($token !== null) {
+            $params['ContinuationToken'] = $token;
+        }
+        $page = $this->client()->listObjectsV2($params);
+        if (! empty($page['IsTruncated']) && (empty($page['NextContinuationToken']) || $page['NextContinuationToken'] === $token)) {
+            throw new \RuntimeException('Garage returned an incomplete listing.');
+        }
+
+        return $page;
+    }
+
+    /** Fetch a single body without buffering the object on the panel server. */
+    public function streamObject(string $bucket, string $key): Result
+    {
+        return $this->client()->getObject(['Bucket' => $bucket, 'Key' => $key, '@http' => ['stream' => true]]);
+    }
+
     public function createBucket(string $name): void
     {
         $this->client()->createBucket(['Bucket' => $name]);

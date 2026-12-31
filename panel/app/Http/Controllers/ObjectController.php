@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\BucketZipDownload;
 use App\Services\BucketZipExtractor;
 use App\Services\GarageS3;
 use App\Support\Format;
@@ -160,6 +161,28 @@ class ObjectController extends Controller
         }
 
         return $this->backToFolder($bucket, $folder)->with('status', 'Folder created.');
+    }
+
+    public function archive(Request $request, string $bucket, BucketZipDownload $download): StreamedResponse
+    {
+        $input = $request->validate([
+            'prefix' => ['nullable', 'string', 'max:1024'],
+            'q' => ['nullable', 'string', 'max:1024'],
+        ]);
+        $prefix = $input['prefix'] ?? '';
+        $search = $input['q'] ?? '';
+        $name = $prefix === '' ? $bucket : $bucket.'-'.basename($prefix);
+        $filename = preg_replace('/[^a-zA-Z0-9._-]+/', '-', $name).'.zip';
+
+        try {
+            $page = $this->garage->recursivePage($bucket, $prefix.$search);
+        } catch (\Throwable $e) {
+            abort(502, $e->getMessage());
+        }
+
+        return response()->streamDownload(function () use ($download, $bucket, $prefix, $search, $page) {
+            $download->stream($bucket, $prefix, $search, $page);
+        }, $filename, ['Content-Type' => 'application/zip', 'Cache-Control' => 'private, no-store', 'X-Accel-Buffering' => 'no']);
     }
 
     public function download(Request $request, string $bucket): StreamedResponse
