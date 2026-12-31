@@ -39,7 +39,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="header-in">
-    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.6.0</span></a>
+    <a class="brand" href="/" aria-label="Johnny — home"><svg class="logo " viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" class="logo-bg"/><g class="logo-st" transform="translate(6.4 6.4) scale(.8)" fill="none" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></g></svg><span>Johnny</span><span class="ver">v2.6.1</span></a>
     <nav class="main-nav" aria-label="Main">
       <a href="/docs/" aria-current="page">Docs</a><a href="/docs/quickstart/">Quickstart</a><a href="/docs/panel/">Panel</a><a href="/docs/api/">API</a><a href="/docs/whats-new/">What’s new</a>    </nav>
     <div class="header-actions">
@@ -82,7 +82,7 @@
   <li>The mirror is written by its own key, <code>johnny-mirror</code>, made by the panel, kept encrypted in its database and never shown. It reads the mirrored bucket and writes the mirror, and nothing else.</li>
   <li><strong>Every other key at most reads.</strong> Admins can attach read-only keys to a mirror; a key for all buckets gets read only there, the panel’s own key too. Write permissions are refused by the panel, the API and the CLI wrapper the panel uses.</li>
   <li>In the panel a mirror is read only: no upload, rename, delete, size limit, expiry rule, CORS or deletion of the bucket, and transfers cannot import into it. Users never see mirrors, even if one was assigned to them.</li>
-  <li>The mirror is deleted only when an admin <strong>turns it off</strong> (behind <em>confirm it is you</em>) or the mirrored bucket is deleted.</li>
+  <li>The mirror is deleted only when an admin <strong>turns it off</strong> (behind <em>confirm it is you</em>) or deletes the mirrored bucket from the panel or the API: see <a href="#delete">Deleting a mirror</a>.</li>
 </ul>
 <h2 id="rules">Rules<a class="anchor" href="#rules" aria-label="Link to this section">#</a></h2>
 <p>A rule says how often the mirror runs and how long the history of that run is kept. The default is <strong>every day at 04:00, history kept 7 days</strong>.</p>
@@ -95,6 +95,15 @@
 <h2 id="restore">Getting files back<a class="anchor" href="#restore" aria-label="Link to this section">#</a></h2>
 <p>The mirror is a bucket: browse it in the panel, download from <code>current/</code> or <code>history/&lt;time&gt;/</code>, or attach a read-only key and copy with any S3 client:</p>
 <div class="code"><div class="code-bar"><span>Terminal</span><button type="button" class="copy" data-copy aria-label="Copy"><svg class="cp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div><pre><code><span class="k">rclone</span> copy johnny:site-backups-mirror/history/20261212T040000Z-keep7d/ johnny:site-backups/</code></pre></div><p>A file in <code>history/&lt;time&gt;/</code> is the version that run removed from <code>current/</code>: the newest copy before a deletion is in the first history folder after it.</p>
+<h2 id="delete">Deleting a mirror<a class="anchor" href="#delete" aria-label="Link to this section">#</a></h2>
+<p>A mirror goes in two ways: an admin deletes its bucket, or presses <em>Turn off</em> in the <em>Mirror</em> tab. Both ask to type a name, and say so when the mirror is <a href="#freeze">frozen</a>: what it holds may be the only copy left.</p>
+<ul>
+  <li><strong>An empty mirror goes at once.</strong> One with files is emptied first — the copy, the history, the unfinished uploads — and then its bucket is deleted. It is an <a href="/docs/buckets/#operations">operation in the background</a>, with its progress on every page and a notification at the end; it goes on after a restart.</li>
+  <li><strong>A run under way stops by itself</strong> within seconds, and no other starts.</li>
+  <li><strong>Stop</strong> keeps what is not deleted yet, to be read or downloaded: the mirror copies nothing any more, and nothing deletes it until you press <em>Try again</em>. The same when it fails, with the reason.</li>
+  <li>The deletions were asked for: they send no <a href="/docs/notifications/#activity">alert on unusual activity</a>.</li>
+  <li><strong>A bucket deleted from somewhere else keeps its mirror</strong> — with an S3 client, or on the command line of the server: a stolen key must not take the copy away. The page of the mirror says that its bucket is gone, and lets an admin delete it.</li>
+</ul>
 <h2 id="space">Space<a class="anchor" href="#space" aria-label="Link to this section">#</a></h2>
 <p>A mirror has no size limit and takes the size of the bucket, plus the changes kept in history. A mirror does not replace an off-site copy — it lives on the same disk: keep the <a href="/docs/backups/">nightly backup</a> for that.</p>
     </article>
@@ -103,7 +112,7 @@
   </main>
   <aside class="toc" aria-label="On this page">
           <h5>On this page</h5>
-      <ul><li class=""><a href="#how">How it works</a></li><li class=""><a href="#untouchable">Nobody else writes to it</a></li><li class=""><a href="#rules">Rules</a></li><li class=""><a href="#freeze">Frozen history</a></li><li class=""><a href="#restore">Getting files back</a></li><li class=""><a href="#space">Space</a></li></ul>
+      <ul><li class=""><a href="#how">How it works</a></li><li class=""><a href="#untouchable">Nobody else writes to it</a></li><li class=""><a href="#rules">Rules</a></li><li class=""><a href="#freeze">Frozen history</a></li><li class=""><a href="#restore">Getting files back</a></li><li class=""><a href="#delete">Deleting a mirror</a></li><li class=""><a href="#space">Space</a></li></ul>
         <a class="edit" href="https://github.com/andreapollastri/johnny/edit/main/tools/docs-site/pages/mirrors.php"><svg class="" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit this page</a>
   </aside>
 </div>

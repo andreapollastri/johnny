@@ -67,7 +67,7 @@ TXT, 'bash') ?>
     $ep('GET', '/api/buckets', 'List buckets.'),
     $ep('POST', '/api/buckets', 'Create one: <code>{"name":"my-bucket"}</code>. System keys and keys for all buckets are granted on it.'),
     $ep('GET', '/api/buckets/{bucket}', 'Size, object count, quotas, and the keys that can use it, each with its <code>scope</code>.'),
-    $ep('DELETE', '/api/buckets/{bucket}', 'Delete an empty bucket, and its <a href="/docs/mirrors/">mirror</a>; <code>default</code> is protected.'),
+    $ep('DELETE', '/api/buckets/{bucket}', 'Delete an empty bucket; <code>default</code> is protected. Its <a href="/docs/mirrors/#delete">mirror</a> is emptied and deleted with it, in the background: <code>GET …/mirror</code> says <code>removing</code>, then <code>404</code>.'),
     $ep('GET', '/api/buckets/{bucket}/settings', 'Usage, quotas, the CORS rule and the expiry rules, in one call.'),
     $ep('PUT', '/api/buckets/{bucket}/quotas', 'Admins. <code>{"max_size_gb": 10.5, "max_objects": null}</code> in steps of 0.25 GB, or <code>max_size</code> in bytes; <code>null</code> removes a limit.'),
     $ep('PUT', '/api/buckets/{bucket}/cors', '<code>{"origins":["https://app.example.com"],"methods":["GET","PUT"]}</code>; empty <code>origins</code> removes the rule.'),
@@ -98,7 +98,7 @@ TXT, 'bash') ?>
     $ep('PUT', '/api/buckets/{bucket}/mirror', 'Replace the rules. <code>every</code> is <code>hourly</code>, <code>6h</code>, <code>12h</code>, <code>daily</code> or <code>weekly</code>; <code>day</code> 1–7 from Monday.'),
     $ep('POST', '/api/buckets/{bucket}/mirror/run', 'Run it now (<code>202</code>); <code>409</code> when it is running.'),
     $ep('POST', '/api/buckets/{bucket}/mirror/unlock', 'Unlock a frozen history.'),
-    $ep('DELETE', '/api/buckets/{bucket}/mirror', 'Turn it off: <code>&lt;bucket&gt;-mirror</code>, its copy and its history are deleted in the background (<code>202</code>).'),
+    $ep('DELETE', '/api/buckets/{bucket}/mirror', 'Turn it off: <code>&lt;bucket&gt;-mirror</code>, its copy and its history are deleted in the background (<code>202</code>): the status is <code>removing</code> until they are gone, then <code>404</code>.'),
 ]) ?>
 
 <h2 id="users">Users</h2>

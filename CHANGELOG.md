@@ -2,6 +2,25 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.6.1 — 2026-12-31
+
+Deleting a bucket takes its mirror with it, for certain: a mirror with files in it is emptied in the background and then deleted, and you can see it happen.
+
+### Mirrors
+
+- **Deleting a bucket empties and deletes its mirror**, from the panel and from the API. It is an operation like the others: progress on every page and in **Operations**, *Stop*, a notification at the end. It goes on after a restart of the server, of the workers or an update. A mirror that is empty already goes at once.
+- **Turning a mirror off** does the same, and leaves the bucket alone.
+- A copy under way stops within seconds, instead of writing to a mirror that is being deleted. No new one starts.
+- If it fails, or you stop it, the mirror stays readable, and **Try again** finishes the work. Nothing starts it again by itself.
+- The confirmation says which mirror goes with the bucket, and warns when it is frozen: what it holds may be the only copy left.
+- A mirror whose bucket was deleted elsewhere, with an S3 client or on the command line of the server, is still kept. Its page now says so, and lets an admin delete it.
+
+### Fixed
+
+- The deletion of a mirror ran in a process nobody followed. When that process died, with a restart or an update, the mirror and its files stayed on the disk, marked as being deleted, with no message; when it failed, there was no way to try again, because the bucket was gone. Mirrors left halfway are **taken up again by themselves** within minutes of the update; one that had failed can be deleted from its page.
+- When Garage did not answer, a mirror could be taken for already deleted: its bucket stayed, and was not protected as a mirror any more.
+- Deleting a bucket through the API now also deletes its ZIPs waiting to be downloaded, as the panel does.
+
 ## 2.6.0 — 2026-12-31
 
 Long work on buckets runs in the background: emptying a bucket, deleting folders, preparing and extracting ZIPs. It has a queue, workers that supervisor keeps running, a state you can see from every page and notifications. **Empty bucket** works on the buckets where it did not. Public buckets have a first page and a 404 page without uploading any. The panel's navigation is in order, with Settings last.

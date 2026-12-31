@@ -38,7 +38,7 @@ return [
 </ul>
 
 <h3 id="operations">Operations in the background</h3>
-<p>Emptying a bucket, deleting folders, preparing a ZIP and extracting one can take minutes or hours. They run on the server: close the page, or go on working in another.</p>
+<p>Emptying a bucket, deleting folders, deleting a <a href="/docs/mirrors/#delete">mirror</a>, preparing a ZIP and extracting one can take minutes or hours. They run on the server: close the page, or go on working in another.</p>
 <ul>
   <li><strong>Their state is on every page</strong>, in a box at the bottom: how far they are, how fast, how much is left, and <em>Stop</em>. The <strong>Operations</strong> page lists those of the last 30 days, with how each one ended. Admins see everybody’s, users their own.</li>
   <li><strong>A ZIP downloads by itself</strong> when it is ready, if a page of the panel is open; otherwise it waits in <em>Operations</em> for 24 hours. While it is prepared, 2 GB of the disk are always left free.</li>
@@ -104,7 +104,8 @@ return [
   <li><strong>Stop</strong> keeps what is not deleted yet. Completed deletions cannot be undone.</li>
 </ul>
 <h3 id="delete">Delete a bucket</h3>
-<p>Admins can delete a bucket once it is empty, from the <em>Danger zone</em>, typing its name to confirm. Its keys keep existing; they only lose this bucket. Its <a href="/docs/mirrors/">mirror</a> is deleted with it, and a <a href="/docs/public-buckets/">public</a> bucket stops answering.</p>
+<p>Admins can delete a bucket once it is empty, from the <em>Danger zone</em>, typing its name to confirm. Its keys keep existing; they only lose this bucket. A <a href="/docs/public-buckets/">public</a> bucket stops answering.</p>
+<p>Its <a href="/docs/mirrors/#delete">mirror</a> goes with it, copy and history. A mirror with files in it is emptied first, <a href="#operations">in the background</a>: the bucket is gone at once, the mirror when the operation ends.</p>
 
 <h2 id="tabs">The other tabs</h2>
 <?= cards([

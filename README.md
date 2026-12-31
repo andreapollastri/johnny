@@ -211,13 +211,13 @@ What the panel does, page by page:
 
 - **Dashboard** — stored data, disk space, largest buckets, latest transfers.
 - **Buckets → Objects** — folders, drag and drop of files and folders, resumable uploads in chunks (no `php.ini` limits to raise), previews (images, video, audio, PDF, text), rename/move, bulk delete, download and extract ZIPs, temporary share links (presigned URLs, up to 7 days), filter by name prefix.
-- **Operations** — what runs in the background on the files: emptying a bucket (from its *Danger zone*), deleting folders, preparing and extracting ZIPs. Progress and *Stop* on every page, a notification at the end, the last 30 days in a list. They go on after a restart. Emptying from the panel says when it starts and ends, raises no alert and does not freeze the mirror.
+- **Operations** — what runs in the background on the files: emptying a bucket (from its *Danger zone*), deleting folders, deleting the mirror of a bucket that goes, preparing and extracting ZIPs. Progress and *Stop* on every page, a notification at the end, the last 30 days in a list. They go on after a restart. Emptying from the panel says when it starts and ends, raises no alert and does not freeze the mirror.
 - **Buckets → Access keys** — create a key for one bucket, or grant an existing key a scope there.
 - **Buckets** — mirrors nested under their bucket with a brown *mirror* tag, public buckets with a blue tag; the `default` bucket is hidden unless **Settings → Buckets** shows it (it stays protected).
 - **Buckets → Usage** — for everyone who can open the bucket: stored size and objects (every five minutes), and the calls on the S3 API — reads, listings, writes, deletions — over the last 24 hours, 3, 7 or 30 days.
 - **Buckets → Settings** — in sections: *Usage and limits* (any size in GB, in steps of 0.25 — 0.75, 150, 2000 —, object count; admins), *Expiry* (delete after N days, abort incomplete multipart uploads, with what the rules do now in plain words and an example), *Browser access* (CORS) and the *Danger zone*.
 - **Buckets → Public** (admins) — anyone reads the files over HTTPS without a key: on `https://<s3 host>/_public/<bucket>/`, or on a domain of yours with a certificate from Let's Encrypt; index and error documents, with ready-made pages (light or dark) for as long as they are not in the bucket; a cache on the server and in browsers, by folder or extension, with a size cap; purge everything or some paths. Writing still needs a key and the list of files is never shown.
-- **Buckets → Mirror** (admins) — copy the bucket into `<bucket>-mirror`, `current/` plus `history/<time>/` of what was deleted or overwritten, on rules (every day at 04:00, 7 days by default); only Johnny's own key writes there, every other key at most reads; a run that deletes or overwrites more than 25% of the files freezes the history until an admin unlocks it.
+- **Buckets → Mirror** (admins) — copy the bucket into `<bucket>-mirror`, `current/` plus `history/<time>/` of what was deleted or overwritten, on rules (every day at 04:00, 7 days by default); only Johnny's own key writes there, every other key at most reads; a run that deletes or overwrites more than 25% of the files freezes the history until an admin unlocks it. Delete the bucket, or turn the mirror off, and the mirror is emptied and deleted in the background.
 - **Decrypt and download** — in the file browser, for `.enc` (OpenSSL), `.gpg`, `.age`, `.zip` and `.7z`: the password is typed once, used in memory by a run after the response, never stored; the clear copy waits an hour for whoever asked.
 - **Buckets → Connect** — ready-to-paste configuration for Laravel, AWS CLI, rclone, Python and Node.js.
 - **Access keys** — keys for chosen buckets or for all buckets, each with one scope — see [Access keys and scopes](#access-keys-and-scopes).
@@ -417,7 +417,7 @@ Reads answer `{"data": …}`, errors `{"message": "…", "detail": "…"}`. `422
 | `GET` | `/api/buckets` | List buckets (S3 `ListBuckets`). |
 | `POST` | `/api/buckets` | Create a bucket: `{"name":"my-bucket"}`. System keys and keys for all buckets are granted on it. |
 | `GET` | `/api/buckets/{bucket}` | Size, object count, quotas and the keys that can use the bucket, each with its `scope`. |
-| `DELETE` | `/api/buckets/{bucket}` | Delete an empty bucket (the `default` bucket is protected). |
+| `DELETE` | `/api/buckets/{bucket}` | Delete an empty bucket (the `default` bucket is protected). Its mirror is emptied and deleted with it, in the background. |
 | `GET` | `/api/buckets/{bucket}/settings` | Usage, quotas, CORS rule and expiry rules in one call. |
 | `PUT` | `/api/buckets/{bucket}/quotas` | `{"max_size_gb": 10.5, "max_objects": null}` in steps of 0.25 GB, or `max_size` in bytes; `null` removes a limit. |
 | `PUT` | `/api/buckets/{bucket}/cors` | `{"origins":["https://app.example.com"],"methods":["GET","PUT"]}`; an empty `origins` removes the rule. |
@@ -433,7 +433,7 @@ Reads answer `{"data": …}`, errors `{"message": "…", "detail": "…"}`. `422
 | `PUT` | `/api/buckets/{bucket}/mirror` | Replace the rules (`every`: `hourly`, `6h`, `12h`, `daily`, `weekly`; `day` 1–7). |
 | `POST` | `/api/buckets/{bucket}/mirror/run` | Run it now. |
 | `POST` | `/api/buckets/{bucket}/mirror/unlock` | Unlock a frozen history. |
-| `DELETE` | `/api/buckets/{bucket}/mirror` | Turn it off: the mirror bucket and its history are deleted. |
+| `DELETE` | `/api/buckets/{bucket}/mirror` | Turn it off: the mirror bucket and its history are deleted in the background (`removing`, then `404`). |
 
 **Users**
 

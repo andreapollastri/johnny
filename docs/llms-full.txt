@@ -1,4 +1,4 @@
-# Johnny 2.6.0 — the documentation
+# Johnny 2.6.1 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -178,7 +178,7 @@ MethodPathWhat it does
 GET/api/bucketsList buckets.
 POST/api/bucketsCreate one: {"name":"my-bucket"}. System keys and keys for all buckets are granted on it.
 GET/api/buckets/{bucket}Size, object count, quotas, and the keys that can use it, each with its scope.
-DELETE/api/buckets/{bucket}Delete an empty bucket, and its mirror; default is protected.
+DELETE/api/buckets/{bucket}Delete an empty bucket; default is protected. Its mirror is emptied and deleted with it, in the background: GET …/mirror says removing, then 404.
 GET/api/buckets/{bucket}/settingsUsage, quotas, the CORS rule and the expiry rules, in one call.
 PUT/api/buckets/{bucket}/quotasAdmins. {"max_size_gb": 10.5, "max_objects": null} in steps of 0.25 GB, or max_size in bytes; null removes a limit.
 PUT/api/buckets/{bucket}/cors{"origins":["https://app.example.com"],"methods":["GET","PUT"]}; empty origins removes the rule.
@@ -209,7 +209,7 @@ POST/api/buckets/{bucket}/mirrorTurn it on: {"rules":[{"every":"daily","at":"04:
 PUT/api/buckets/{bucket}/mirrorReplace the rules. every is hourly, 6h, 12h, daily or weekly; day 1–7 from Monday.
 POST/api/buckets/{bucket}/mirror/runRun it now (202); 409 when it is running.
 POST/api/buckets/{bucket}/mirror/unlockUnlock a frozen history.
-DELETE/api/buckets/{bucket}/mirrorTurn it off: <bucket>-mirror, its copy and its history are deleted in the background (202).
+DELETE/api/buckets/{bucket}/mirrorTurn it off: <bucket>-mirror, its copy and its history are deleted in the background (202): the status is removing until they are gone, then 404.
 
 Users
 
@@ -465,7 +465,7 @@ Objects: the file browser
 
 Operations in the background
 
-Emptying a bucket, deleting folders, preparing a ZIP and extracting one can take minutes or hours. They run on the server: close the page, or go on working in another.
+Emptying a bucket, deleting folders, deleting a mirror, preparing a ZIP and extracting one can take minutes or hours. They run on the server: close the page, or go on working in another.
 
  Their state is on every page, in a box at the bottom: how far they are, how fast, how much is left, and Stop. The Operations page lists those of the last 30 days, with how each one ended. Admins see everybody’s, users their own.
 
@@ -554,7 +554,9 @@ Pause uploads and syncs first. In Settings → Danger zone, admins can choose Em
 
 Delete a bucket
 
-Admins can delete a bucket once it is empty, from the Danger zone, typing its name to confirm. Its keys keep existing; they only lose this bucket. Its mirror is deleted with it, and a public bucket stops answering.
+Admins can delete a bucket once it is empty, from the Danger zone, typing its name to confirm. Its keys keep existing; they only lose this bucket. A public bucket stops answering.
+
+Its mirror goes with it, copy and history. A mirror with files in it is emptied first, in the background: the bucket is gone at once, the mirror when the operation ends.
 
 The other tabs
 
@@ -1050,7 +1052,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own server: buckets, keys, mirrors no key can erase, backup checks, alerts, public buckets and an audit log, in a clean web panel with a JSON API. Open source, one script to install, nothing to rent.
 
-v2.6.0Public buckets, usage charts, mirrors no key can erase
+v2.6.1Public buckets, usage charts, mirrors no key can erase
  Your own S3on one server.
 
  Johnny turns a server of yours into S3-compatible object storage: Garage underneath, HTTPS, backups, mirrors and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — your tools keep working, your data stays in the country you pick, and nothing is billed per gigabyte.
@@ -1615,7 +1617,7 @@ Nobody else writes to it
 
  In the panel a mirror is read only: no upload, rename, delete, size limit, expiry rule, CORS or deletion of the bucket, and transfers cannot import into it. Users never see mirrors, even if one was assigned to them.
 
- The mirror is deleted only when an admin turns it off (behind confirm it is you) or the mirrored bucket is deleted.
+ The mirror is deleted only when an admin turns it off (behind confirm it is you) or deletes the mirrored bucket from the panel or the API: see Deleting a mirror.
 
 Rules
 
@@ -1648,6 +1650,20 @@ rclone copy johnny:site-backups-mirror/history/20261212T040000Z-keep7d/ johnny:s
 
 A file in history/<time>/ is the version that run removed from current/: the newest copy before a deletion is in the first history folder after it.
 
+Deleting a mirror
+
+A mirror goes in two ways: an admin deletes its bucket, or presses Turn off in the Mirror tab. Both ask to type a name, and say so when the mirror is frozen: what it holds may be the only copy left.
+
+ An empty mirror goes at once. One with files is emptied first — the copy, the history, the unfinished uploads — and then its bucket is deleted. It is an operation in the background, with its progress on every page and a notification at the end; it goes on after a restart.
+
+ A run under way stops by itself within seconds, and no other starts.
+
+ Stop keeps what is not deleted yet, to be read or downloaded: the mirror copies nothing any more, and nothing deletes it until you press Try again. The same when it fails, with the reason.
+
+ The deletions were asked for: they send no alert on unusual activity.
+
+ A bucket deleted from somewhere else keeps its mirror — with an S3 client, or on the command line of the server: a stolen key must not take the copy away. The page of the mirror says that its bucket is gone, and lets an admin delete it.
+
 Space
 
 A mirror has no size limit and takes the size of the bucket, plus the changes kept in history. A mirror does not replace an off-site copy — it lives on the same disk: keep the nightly backup for that.
@@ -1669,7 +1685,7 @@ TransfersA transfer started · finished (with the number of errors, if any) · w
 An update failedYes
 A backup check did not passYes
 A mirror run failedYes
-An operation on files failed: emptying, deleting, a ZIPYes
+An operation on files failed: emptying, deleting, a mirror, a ZIPYes
 Operations on filesA bucket is being emptied from the panel · was emptied, or the operation was stoppedYes
 A folder was deleted, a ZIP is ready or was extracted — in the bell, only for the person who askedYes
 Space and quotasThe disk is almost full (90%)Yes
@@ -1753,7 +1769,7 @@ The pages
  BucketsCreate and delete buckets; inside one, its files, its access keys, its settings and the lines to connect to it.
  Access keysKeys for chosen buckets or for all of them, each with one scope.
  TransfersConnections, imports, exports and scheduled syncs.
- OperationsWhat runs in the background on the files: emptying, deleting folders, ZIPs. Progress, stop, how each one ended.
+ OperationsWhat runs in the background on the files: emptying, deleting folders and mirrors, ZIPs. Progress, stop, how each one ended.
  UpdatesThe installed build, the channel, the nightly switches and the server’s packages.
  SettingsYour account, sign-in and API tokens; for admins, users, sign-on, notifications, backup checks, buckets, email, domains and updates.
  API docsSwagger UI at /api/docs, linked from Settings.
@@ -2360,6 +2376,9 @@ Emptying a bucket, deleting folders, preparing and extracting ZIPs run on the se
 
  Empty bucket, for every bucket
 It stopped on names with control characters, and when the page was closed. Now it says when it starts and when it ends, raises no alarm and does not freeze the mirror. See Empty a bucket.
+
+ A bucket takes its mirror with it
+Since 2.6.1, deleting a bucket empties and deletes its mirror in the background, with progress, a notification at the end and Try again if something goes wrong. See Deleting a mirror.
 
  Larger ZIPs, and of a selection
 Extract up to 100,000 files and 50 GB; download the files and folders you tick.

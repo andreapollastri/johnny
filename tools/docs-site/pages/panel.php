@@ -28,7 +28,7 @@ return [
     ['/docs/buckets/', 'Buckets', 'Create and delete buckets; inside one, its files, its access keys, its settings and the lines to connect to it.', 'folder'],
     ['/docs/access-keys/', 'Access keys', 'Keys for chosen buckets or for all of them, each with one scope.', 'key'],
     ['/docs/transfers/', 'Transfers', 'Connections, imports, exports and scheduled syncs.', 'swap'],
-    ['/docs/buckets/#operations', 'Operations', 'What runs in the background on the files: emptying, deleting folders, ZIPs. Progress, stop, how each one ended.', 'refresh'],
+    ['/docs/buckets/#operations', 'Operations', 'What runs in the background on the files: emptying, deleting folders and mirrors, ZIPs. Progress, stop, how each one ended.', 'refresh'],
     ['/docs/updates/', 'Updates', 'The installed build, the channel, the nightly switches and the server’s packages.', 'refresh'],
     ['/docs/account/', 'Settings', 'Your account, sign-in and API tokens; for admins, users, sign-on, notifications, backup checks, buckets, email, domains and updates.', 'lock'],
     ['/docs/api/', 'API docs', 'Swagger UI at <code>/api/docs</code>, linked from Settings.', 'code'],
