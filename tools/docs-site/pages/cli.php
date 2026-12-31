@@ -68,6 +68,7 @@ TXT, 'bash') ?>
 <?= table(['Command', 'What it does'], [
     ['<code>php artisan johnny:admin EMAIL PASSWORD</code>', 'Create a panel account, or set a new password for one'],
     ['<code>php artisan johnny:api-token EMAIL --name=NAME</code>', 'Create an API token for an account and print it'],
+    ['<code>php artisan johnny:bucket-empty BUCKET [--force]</code>', 'Permanently delete all files and folders while keeping the bucket. Pause uploads and syncs first. <code>--force</code> skips the name prompt. Protected buckets and mirrors are always excluded.'],
     ['<code>php artisan johnny:keys:apply [--all]</code>', 'Grant the keys for all buckets on new buckets (<code>--all</code>: on every bucket again)'],
     ['<code>php artisan johnny:passkeys:forget</code>', 'Remove every passkey: run by <code>johnny domains</code> once the panel has <a href="/docs/domains/#after-panel">moved to another domain</a>, where they no longer work'],
 ]) ?>
