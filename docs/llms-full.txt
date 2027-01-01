@@ -1,4 +1,4 @@
-# Johnny 2.6.3 — the documentation
+# Johnny 2.6.4 — the documentation
 
 Source: https://johnny.web.ap.it/
 
@@ -1052,7 +1052,7 @@ URL: https://johnny.web.ap.it/
 
 S3-compatible object storage on your own server: buckets, keys, mirrors no key can erase, backup checks, alerts, public buckets and an audit log, in a clean web panel with a JSON API. Open source, one script to install, nothing to rent.
 
-v2.6.3Public buckets, usage charts, mirrors no key can erase
+v2.6.4Public buckets, usage charts, mirrors no key can erase
  Your own S3on one server.
 
  Johnny turns a server of yours into S3-compatible object storage: Garage underneath, HTTPS, backups, mirrors and self-updates on top, and a clean web panel and a JSON API to run it. Point the AWS SDK, Laravel’s s3 disk or rclone at it — your tools keep working, your data stays in the country you pick, and nothing is billed per gigabyte.
@@ -2413,6 +2413,9 @@ Extract up to 100,000 files and 50 GB; download the files and folders you tick.
 
  Ready-made pages for public buckets
 A first page and a 404 page, light or dark, for as long as the bucket has none of its own; quieter since 2.6.2. See Ready-made pages.
+
+ Patched dependencies
+Since 2.6.4, spomky-labs/cbor-php 3.5.2, which reads what a passkey sends at sign-in.
 
  A tidier panel
 Settings last, in the bar and in every bucket, and the tools of the file browser together.

@@ -20,6 +20,7 @@ return [
   <dl><dt>The S3 domain says how to connect</dt><dd>Since 2.6.2, open it in a browser: the endpoint ready to copy, the region, the addressing, and a link to <a href="/docs/connect/">the guide</a>.</dd></dl>
   <dl><dt>Larger ZIPs, and of a selection</dt><dd>Extract up to 100,000 files and 50 GB; download the files and folders you tick.</dd></dl>
   <dl><dt>Ready-made pages for public buckets</dt><dd>A first page and a 404 page, light or dark, for as long as the bucket has none of its own; quieter since 2.6.2. See <a href="/docs/public-buckets/#ready-made">Ready-made pages</a>.</dd></dl>
+  <dl><dt>Patched dependencies</dt><dd>Since 2.6.4, <code>spomky-labs/cbor-php</code> 3.5.2, which reads what a passkey sends at sign-in.</dd></dl>
   <dl><dt>A tidier panel</dt><dd>Settings last, in the bar and in every bucket, and the tools of the file browser together.</dd></dl>
 </div>
 

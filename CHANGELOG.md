@@ -2,6 +2,14 @@
 
 All notable changes to Johnny. Versions follow the release tags; the updater installs them on the stable channel.
 
+## 2.6.4 — 2027-01-01
+
+A security update of one package of the panel.
+
+### Security
+
+- **`spomky-labs/cbor-php` 3.5.2**: it reads what a passkey sends at sign-in, and the version before had a known vulnerability (the advisory is public).
+
 ## 2.6.3 — 2026-12-31
 
 When a mirror or a check runs, and how long the history stays: now the page says it.
